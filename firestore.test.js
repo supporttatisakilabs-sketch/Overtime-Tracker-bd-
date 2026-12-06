@@ -668,3 +668,151 @@ test("Hardened consentAudit allows valid timestamps and legacy partial backfill 
   );
 });
 
+test("Consent immutability prevents erasure or downgrade while preserving legitimate sync merges and data wipes", async () => {
+  const { FieldValue } = require("@firebase/rules-unit-testing");
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const userRef = aliceDb.collection("users").doc(ALICE_UID);
+  const now = Date.now();
+  const initialServerDate = new Date(now - 5000);
+
+  await assertSucceeds(
+    userRef.set(
+      {
+        hasAcceptedPrivacyPolicy: true,
+        privacyPolicyAcceptedAt: now - 5000,
+        consentAudit: {
+          isConsentGiven: true,
+          policyVersion: "2026-10-30",
+          appVersion: "1.1.4",
+          consentTimestamp: now - 5000,
+          consentServerTimestamp: initialServerDate,
+        },
+      },
+      { merge: true }
+    )
+  );
+
+  // Legitimate profileToMap merge omitting consentServerTimestamp preserves existing server timestamp
+  await assertSucceeds(
+    userRef.set(
+      {
+        userName: "Abdul Karim",
+        lastSyncTime: now,
+        hasAcceptedPrivacyPolicy: true,
+        privacyPolicyAcceptedAt: now - 5000,
+        consentAudit: {
+          isConsentGiven: true,
+          policyVersion: "2026-10-30",
+          appVersion: "1.1.4",
+          consentTimestamp: now - 5000,
+        },
+      },
+      { merge: true }
+    )
+  );
+
+  // Legitimate full non-merge profile wipe (deleteAllUserData) preserving consent & server timestamp
+  await assertSucceeds(
+    userRef.set({
+      userName: "",
+      companyName: "",
+      designation: "",
+      workerId: "",
+      grade: "",
+      isCustomSalary: false,
+      basicSalary: 0.0,
+      houseRent: 0.0,
+      medicalAllowance: 0.0,
+      conveyanceAllowance: 0.0,
+      foodAllowance: 0.0,
+      attendanceBonus: 0.0,
+      maxAbsentForBonus: 0,
+      maxLeaveForBonus: -1,
+      nightBillRate: 0.0,
+      tiffinBillRate: 0.0,
+      customOtRate: 0.0,
+      monthlyOtTargetHours: 0.0,
+      language: "bn",
+      lastSyncTime: 0,
+      hasAcceptedPrivacyPolicy: true,
+      privacyPolicyAcceptedAt: now - 5000,
+      consentAudit: {
+        isConsentGiven: true,
+        policyVersion: "2026-10-30",
+        appVersion: "1.1.4",
+        consentTimestamp: now - 5000,
+        consentServerTimestamp: initialServerDate,
+      },
+    })
+  );
+
+  // Downgrade / erase attempts MUST FAIL
+  await assertFails(userRef.update({ hasAcceptedPrivacyPolicy: false }));
+  await assertFails(userRef.update({ hasAcceptedPrivacyPolicy: null }));
+  await assertFails(userRef.update({ privacyPolicyAcceptedAt: 0 }));
+  await assertFails(userRef.update({ privacyPolicyAcceptedAt: null }));
+  await assertFails(userRef.update({ consentAudit: null }));
+  await assertFails(
+    userRef.set({ consentAudit: { isConsentGiven: false } }, { merge: true })
+  );
+  await assertFails(
+    userRef.set({
+      userName: "",
+      hasAcceptedPrivacyPolicy: true,
+      privacyPolicyAcceptedAt: now - 5000,
+    })
+  );
+  await assertFails(
+    userRef.set(
+      {
+        consentAudit: {
+          consentServerTimestamp: new Date(now - 1000),
+        },
+      },
+      { merge: true }
+    )
+  );
+  if (FieldValue && typeof FieldValue.delete === "function") {
+    await assertFails(userRef.update({ hasAcceptedPrivacyPolicy: FieldValue.delete() }));
+    await assertFails(userRef.update({ consentAudit: FieldValue.delete() }));
+  }
+});
+
+test("Rejects Infinity/overflow numbers, malformed doc IDs, and unknown root/nested collections", async () => {
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const userRef = aliceDb.collection("users").doc(ALICE_UID);
+
+  // Reject Infinity / oversized numeric poisoning
+  await assertFails(
+    userRef.set(validProfilePayload({ basicSalary: Number.POSITIVE_INFINITY }))
+  );
+  await assertFails(
+    userRef.set(validProfilePayload({ basicSalary: 1e16 }))
+  );
+  await assertFails(
+    userRef.collection("deduction_records").doc("500").set({
+      type: "ADVANCE",
+      date: "2026-12-06",
+      yearMonth: "2026-12",
+      amount: Number.POSITIVE_INFINITY,
+    })
+  );
+
+  // Reject invalid doc ID characters (whitespace / non-ASCII / control)
+  await assertFails(
+    userRef.collection("overtime_records").doc("2026 12 06").set({
+      date: "2026-12-06",
+      yearMonth: "2026-12",
+      otHours: 2.0,
+      shiftType: "REGULAR",
+    })
+  );
+
+  // Unknown root and nested subcollections are denied by default-deny catch-all
+  await assertFails(aliceDb.collection("admins").doc(ALICE_UID).get());
+  await assertFails(aliceDb.collection("admins").doc(ALICE_UID).set({ role: "admin" }));
+  await assertFails(userRef.collection("unknown_nested").doc("x").get());
+  await assertFails(userRef.collection("unknown_nested").doc("x").set({ ok: true }));
+});
+
+

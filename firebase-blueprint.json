@@ -140,6 +140,16 @@
         "updatedAt": { "type": "number" },
         "expireAt": { "type": "number" }
       }
+    },
+    "AppConfig": {
+      "path": "app_config/{docId}",
+      "fields": {
+        "min_version_code": { "type": "number" },
+        "latest_version_code": { "type": "number" },
+        "force_update": { "type": "boolean" },
+        "update_url": { "type": "string" },
+        "play_store_url": { "type": "string" }
+      }
     }
   }
 }
