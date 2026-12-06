@@ -1,0 +1,489 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAuthenticated() {
+      return request.auth != null && request.auth.uid != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isValidDocId(docId) {
+      return docId is string && docId.size() >= 1 && docId.size() <= 128;
+    }
+
+    function isNonNegNumber(val) {
+      return (val is int || val is float) && val >= 0;
+    }
+
+    function isBoundedString(val, maxLen) {
+      return val is string && val.size() <= maxLen;
+    }
+
+    function isNullableBoundedString(val, maxLen) {
+      return val == null || isBoundedString(val, maxLen);
+    }
+
+    function isNullableNonNegNumber(val) {
+      return val == null || isNonNegNumber(val);
+    }
+
+    function isNullableBool(val) {
+      return val == null || val is bool;
+    }
+
+    function consentAuditAllowedKeys() {
+      return [
+        'isConsentGiven', 'policyVersion', 'appVersion', 'consentDeclaration',
+        'consentTimestamp', 'consentDateTimeBD', 'consentDateTimeIso',
+        'consentServerTimestamp'
+      ];
+    }
+
+    function hasValidConsentAuditFields(audit, keysToCheck) {
+      return (!('isConsentGiven' in keysToCheck) || isNullableBool(audit.isConsentGiven))
+        && (!('policyVersion' in keysToCheck) || isNullableBoundedString(audit.policyVersion, 40))
+        && (!('appVersion' in keysToCheck) || isNullableBoundedString(audit.appVersion, 40))
+        && (!('consentDeclaration' in keysToCheck) || isNullableBoundedString(audit.consentDeclaration, 300))
+        && (!('consentTimestamp' in keysToCheck) || isNullableNonNegNumber(audit.consentTimestamp))
+        && (!('consentDateTimeBD' in keysToCheck) || isNullableBoundedString(audit.consentDateTimeBD, 80))
+        && (!('consentDateTimeIso' in keysToCheck) || isNullableBoundedString(audit.consentDateTimeIso, 50))
+        && (!('consentServerTimestamp' in keysToCheck) || audit.consentServerTimestamp == null || (audit.consentServerTimestamp is timestamp && audit.consentServerTimestamp <= request.time));
+    }
+
+    function isValidConsentAuditCreate(audit) {
+      return audit == null || (
+        audit is map
+        && audit.size() <= 12
+        && audit.keys().hasOnly(consentAuditAllowedKeys())
+        && hasValidConsentAuditFields(audit, audit.keys())
+      );
+    }
+
+    function isValidConsentAuditUpdate(audit, prevAudit) {
+      let diff = audit.diff(prevAudit);
+      let touched = diff.addedKeys().union(diff.changedKeys());
+      return audit.size() <= 20
+        && diff.addedKeys().hasOnly(consentAuditAllowedKeys())
+        && diff.changedKeys().hasOnly(consentAuditAllowedKeys())
+        && hasValidConsentAuditFields(audit, touched);
+    }
+
+    function isValidConsentAuditForUpdate(data, prev) {
+      return data.consentAudit == null || (
+        data.consentAudit is map && (
+          ('consentAudit' in prev && prev.consentAudit is map)
+            ? isValidConsentAuditUpdate(data.consentAudit, prev.consentAudit)
+            : isValidConsentAuditCreate(data.consentAudit)
+        )
+      );
+    }
+
+    function userProfileAllowedKeys() {
+      return [
+        'userName', 'companyName', 'designation', 'workerId', 'grade',
+        'isCustomSalary', 'basicSalary', 'houseRent', 'medicalAllowance',
+        'conveyanceAllowance', 'foodAllowance', 'attendanceBonus',
+        'maxAbsentForBonus', 'maxLeaveForBonus', 'nightBillRate',
+        'tiffinBillRate', 'customOtRate', 'monthlyOtTargetHours',
+        'language', 'lastSyncTime', 'hasAcceptedPrivacyPolicy',
+        'privacyPolicyAcceptedAt', 'consentAudit'
+      ];
+    }
+
+    function hasValidUserProfileFields(data, keysToCheck) {
+      return (!('userName' in keysToCheck) || isNullableBoundedString(data.userName, 120))
+        && (!('companyName' in keysToCheck) || isNullableBoundedString(data.companyName, 150))
+        && (!('designation' in keysToCheck) || isNullableBoundedString(data.designation, 120))
+        && (!('workerId' in keysToCheck) || isNullableBoundedString(data.workerId, 80))
+        && (!('grade' in keysToCheck) || isNullableBoundedString(data.grade, 60))
+        && (!('isCustomSalary' in keysToCheck) || isNullableBool(data.isCustomSalary))
+        && (!('basicSalary' in keysToCheck) || isNullableNonNegNumber(data.basicSalary))
+        && (!('houseRent' in keysToCheck) || isNullableNonNegNumber(data.houseRent))
+        && (!('medicalAllowance' in keysToCheck) || isNullableNonNegNumber(data.medicalAllowance))
+        && (!('conveyanceAllowance' in keysToCheck) || isNullableNonNegNumber(data.conveyanceAllowance))
+        && (!('foodAllowance' in keysToCheck) || isNullableNonNegNumber(data.foodAllowance))
+        && (!('attendanceBonus' in keysToCheck) || isNullableNonNegNumber(data.attendanceBonus))
+        && (!('maxAbsentForBonus' in keysToCheck) || data.maxAbsentForBonus == null || (data.maxAbsentForBonus is int && data.maxAbsentForBonus >= 0 && data.maxAbsentForBonus <= 31))
+        && (!('maxLeaveForBonus' in keysToCheck) || data.maxLeaveForBonus == null || (data.maxLeaveForBonus is int && data.maxLeaveForBonus >= -1 && data.maxLeaveForBonus <= 31))
+        && (!('nightBillRate' in keysToCheck) || isNullableNonNegNumber(data.nightBillRate))
+        && (!('tiffinBillRate' in keysToCheck) || isNullableNonNegNumber(data.tiffinBillRate))
+        && (!('customOtRate' in keysToCheck) || isNullableNonNegNumber(data.customOtRate))
+        && (!('monthlyOtTargetHours' in keysToCheck) || isNullableNonNegNumber(data.monthlyOtTargetHours))
+        && (!('language' in keysToCheck) || isNullableBoundedString(data.language, 16))
+        && (!('lastSyncTime' in keysToCheck) || isNullableNonNegNumber(data.lastSyncTime))
+        && (!('hasAcceptedPrivacyPolicy' in keysToCheck) || isNullableBool(data.hasAcceptedPrivacyPolicy))
+        && (!('privacyPolicyAcceptedAt' in keysToCheck) || isNullableNonNegNumber(data.privacyPolicyAcceptedAt));
+    }
+
+    function isValidUserProfileCreate(data) {
+      return data.keys().hasOnly(userProfileAllowedKeys())
+        && hasValidUserProfileFields(data, data.keys())
+        && (!('consentAudit' in data.keys()) || isValidConsentAuditCreate(data.consentAudit));
+    }
+
+    function isValidUserProfileUpdate(data, prev) {
+      let diff = data.diff(prev);
+      let touched = diff.addedKeys().union(diff.changedKeys());
+      return diff.addedKeys().hasOnly(userProfileAllowedKeys())
+        && diff.changedKeys().hasOnly(userProfileAllowedKeys())
+        && hasValidUserProfileFields(data, touched)
+        && (!('consentAudit' in touched) || isValidConsentAuditForUpdate(data, prev));
+    }
+
+    function overtimeAllowedKeys() {
+      return [
+        'id', 'date', 'yearMonth', 'otHours', 'hasNightBill', 'hasTiffinBill',
+        'isHoliday', 'shiftType', 'note', 'hourlyRateSnapshot',
+        'calculatedAmount', 'createdAt', 'updatedAt'
+      ];
+    }
+
+    function overtimeRequiredKeys() {
+      return ['date', 'yearMonth', 'otHours', 'shiftType'];
+    }
+
+    function hasValidOvertimeFields(data, keysToCheck) {
+      return (!('id' in keysToCheck) || isNullableNonNegNumber(data.id))
+        && (!('date' in keysToCheck) || (data.date is string && data.date.size() >= 8 && data.date.size() <= 20))
+        && (!('yearMonth' in keysToCheck) || (data.yearMonth is string && data.yearMonth.size() >= 7 && data.yearMonth.size() <= 10))
+        && (!('otHours' in keysToCheck) || (isNonNegNumber(data.otHours) && data.otHours <= 24))
+        && (!('hasNightBill' in keysToCheck) || isNullableBool(data.hasNightBill))
+        && (!('hasTiffinBill' in keysToCheck) || isNullableBool(data.hasTiffinBill))
+        && (!('isHoliday' in keysToCheck) || isNullableBool(data.isHoliday))
+        && (!('shiftType' in keysToCheck) || data.shiftType in ['REGULAR', 'DAY', 'NIGHT', 'HOLIDAY', 'LEAVE', 'ABSENT', 'WEEKLY_OFF'])
+        && (!('note' in keysToCheck) || isNullableBoundedString(data.note, 500))
+        && (!('hourlyRateSnapshot' in keysToCheck) || isNullableNonNegNumber(data.hourlyRateSnapshot))
+        && (!('calculatedAmount' in keysToCheck) || isNullableNonNegNumber(data.calculatedAmount))
+        && (!('createdAt' in keysToCheck) || isNullableNonNegNumber(data.createdAt))
+        && (!('updatedAt' in keysToCheck) || isNullableNonNegNumber(data.updatedAt));
+    }
+
+    function isValidOvertimeCreate(data) {
+      return data.keys().hasOnly(overtimeAllowedKeys())
+        && data.keys().hasAll(overtimeRequiredKeys())
+        && hasValidOvertimeFields(data, data.keys());
+    }
+
+    function isValidOvertimeUpdate(data, prev) {
+      let diff = data.diff(prev);
+      let touched = diff.addedKeys().union(diff.changedKeys());
+      return diff.addedKeys().hasOnly(overtimeAllowedKeys())
+        && diff.changedKeys().hasOnly(overtimeAllowedKeys())
+        && !diff.removedKeys().hasAny(overtimeRequiredKeys())
+        && hasValidOvertimeFields(data, touched);
+    }
+
+    function pieceRateAllowedKeys() {
+      return [
+        'id', 'date', 'yearMonth', 'itemName', 'pieceCount',
+        'ratePerPiece', 'totalAmount', 'note', 'createdAt', 'updatedAt'
+      ];
+    }
+
+    function pieceRateRequiredKeys() {
+      return ['date', 'yearMonth', 'itemName', 'pieceCount', 'ratePerPiece', 'totalAmount'];
+    }
+
+    function hasValidPieceRateFields(data, keysToCheck) {
+      return (!('id' in keysToCheck) || isNullableNonNegNumber(data.id))
+        && (!('date' in keysToCheck) || (data.date is string && data.date.size() >= 8 && data.date.size() <= 20))
+        && (!('yearMonth' in keysToCheck) || (data.yearMonth is string && data.yearMonth.size() >= 7 && data.yearMonth.size() <= 10))
+        && (!('itemName' in keysToCheck) || isBoundedString(data.itemName, 200))
+        && (!('pieceCount' in keysToCheck) || (data.pieceCount is int && data.pieceCount >= 0))
+        && (!('ratePerPiece' in keysToCheck) || isNonNegNumber(data.ratePerPiece))
+        && (!('totalAmount' in keysToCheck) || isNonNegNumber(data.totalAmount))
+        && (!('note' in keysToCheck) || isNullableBoundedString(data.note, 500))
+        && (!('createdAt' in keysToCheck) || isNullableNonNegNumber(data.createdAt))
+        && (!('updatedAt' in keysToCheck) || isNullableNonNegNumber(data.updatedAt));
+    }
+
+    function isValidPieceRateCreate(data) {
+      return data.keys().hasOnly(pieceRateAllowedKeys())
+        && data.keys().hasAll(pieceRateRequiredKeys())
+        && hasValidPieceRateFields(data, data.keys());
+    }
+
+    function isValidPieceRateUpdate(data, prev) {
+      let diff = data.diff(prev);
+      let touched = diff.addedKeys().union(diff.changedKeys());
+      return diff.addedKeys().hasOnly(pieceRateAllowedKeys())
+        && diff.changedKeys().hasOnly(pieceRateAllowedKeys())
+        && !diff.removedKeys().hasAny(pieceRateRequiredKeys())
+        && hasValidPieceRateFields(data, touched);
+    }
+
+    function monthlySalaryAllowedKeys() {
+      return [
+        'yearMonth', 'basicSalary', 'houseRent', 'medicalAllowance',
+        'conveyanceAllowance', 'foodAllowance', 'grossSalary', 'hourlyOtRate',
+        'attendanceBonus', 'maxAbsentForBonus', 'maxLeaveForBonus',
+        'nightBillRate', 'tiffinBillRate', 'isCustomSalary',
+        'userName', 'companyName', 'designation', 'workerId', 'grade',
+        'customOtRate', 'monthlyOtTargetHours', 'isLocked', 'lockedAt', 'updatedAt'
+      ];
+    }
+
+    function monthlySalaryRequiredKeys() {
+      return ['yearMonth'];
+    }
+
+    function hasValidMonthlySalaryFields(data, keysToCheck) {
+      return (!('yearMonth' in keysToCheck) || (data.yearMonth is string && data.yearMonth.size() >= 7 && data.yearMonth.size() <= 10))
+        && (!('basicSalary' in keysToCheck) || isNullableNonNegNumber(data.basicSalary))
+        && (!('houseRent' in keysToCheck) || isNullableNonNegNumber(data.houseRent))
+        && (!('medicalAllowance' in keysToCheck) || isNullableNonNegNumber(data.medicalAllowance))
+        && (!('conveyanceAllowance' in keysToCheck) || isNullableNonNegNumber(data.conveyanceAllowance))
+        && (!('foodAllowance' in keysToCheck) || isNullableNonNegNumber(data.foodAllowance))
+        && (!('grossSalary' in keysToCheck) || isNullableNonNegNumber(data.grossSalary))
+        && (!('hourlyOtRate' in keysToCheck) || isNullableNonNegNumber(data.hourlyOtRate))
+        && (!('attendanceBonus' in keysToCheck) || isNullableNonNegNumber(data.attendanceBonus))
+        && (!('maxAbsentForBonus' in keysToCheck) || data.maxAbsentForBonus == null || (data.maxAbsentForBonus is int && data.maxAbsentForBonus >= 0 && data.maxAbsentForBonus <= 31))
+        && (!('maxLeaveForBonus' in keysToCheck) || data.maxLeaveForBonus == null || (data.maxLeaveForBonus is int && data.maxLeaveForBonus >= -1 && data.maxLeaveForBonus <= 31))
+        && (!('nightBillRate' in keysToCheck) || isNullableNonNegNumber(data.nightBillRate))
+        && (!('tiffinBillRate' in keysToCheck) || isNullableNonNegNumber(data.tiffinBillRate))
+        && (!('isCustomSalary' in keysToCheck) || isNullableBool(data.isCustomSalary))
+        && (!('userName' in keysToCheck) || isNullableBoundedString(data.userName, 120))
+        && (!('companyName' in keysToCheck) || isNullableBoundedString(data.companyName, 150))
+        && (!('designation' in keysToCheck) || isNullableBoundedString(data.designation, 120))
+        && (!('workerId' in keysToCheck) || isNullableBoundedString(data.workerId, 80))
+        && (!('grade' in keysToCheck) || isNullableBoundedString(data.grade, 60))
+        && (!('customOtRate' in keysToCheck) || isNullableNonNegNumber(data.customOtRate))
+        && (!('monthlyOtTargetHours' in keysToCheck) || isNullableNonNegNumber(data.monthlyOtTargetHours))
+        && (!('isLocked' in keysToCheck) || isNullableBool(data.isLocked))
+        && (!('lockedAt' in keysToCheck) || isNullableNonNegNumber(data.lockedAt))
+        && (!('updatedAt' in keysToCheck) || isNullableNonNegNumber(data.updatedAt));
+    }
+
+    function isValidMonthlySalaryCreate(data) {
+      return data.keys().hasOnly(monthlySalaryAllowedKeys())
+        && data.keys().hasAll(monthlySalaryRequiredKeys())
+        && hasValidMonthlySalaryFields(data, data.keys());
+    }
+
+    function isValidMonthlySalaryUpdate(data, prev) {
+      let diff = data.diff(prev);
+      let touched = diff.addedKeys().union(diff.changedKeys());
+      return diff.addedKeys().hasOnly(monthlySalaryAllowedKeys())
+        && diff.changedKeys().hasOnly(monthlySalaryAllowedKeys())
+        && !diff.removedKeys().hasAny(monthlySalaryRequiredKeys())
+        && hasValidMonthlySalaryFields(data, touched);
+    }
+
+    function deductionAllowedKeys() {
+      return ['id', 'type', 'date', 'yearMonth', 'amount', 'description', 'createdAt', 'updatedAt'];
+    }
+
+    function deductionRequiredKeys() {
+      return ['type', 'date', 'yearMonth', 'amount'];
+    }
+
+    function hasValidDeductionFields(data, keysToCheck) {
+      return (!('id' in keysToCheck) || isNullableNonNegNumber(data.id))
+        && (!('type' in keysToCheck) || data.type in ['ADVANCE', 'APON_BAZAR', 'DEDUCTION'])
+        && (!('date' in keysToCheck) || (data.date is string && data.date.size() >= 8 && data.date.size() <= 20))
+        && (!('yearMonth' in keysToCheck) || (data.yearMonth is string && data.yearMonth.size() >= 7 && data.yearMonth.size() <= 10))
+        && (!('amount' in keysToCheck) || isNonNegNumber(data.amount))
+        && (!('description' in keysToCheck) || isNullableBoundedString(data.description, 500))
+        && (!('createdAt' in keysToCheck) || isNullableNonNegNumber(data.createdAt))
+        && (!('updatedAt' in keysToCheck) || isNullableNonNegNumber(data.updatedAt));
+    }
+
+    function isValidDeductionCreate(data) {
+      return data.keys().hasOnly(deductionAllowedKeys())
+        && data.keys().hasAll(deductionRequiredKeys())
+        && hasValidDeductionFields(data, data.keys());
+    }
+
+    function isValidDeductionUpdate(data, prev) {
+      let diff = data.diff(prev);
+      let touched = diff.addedKeys().union(diff.changedKeys());
+      return diff.addedKeys().hasOnly(deductionAllowedKeys())
+        && diff.changedKeys().hasOnly(deductionAllowedKeys())
+        && !diff.removedKeys().hasAny(deductionRequiredKeys())
+        && hasValidDeductionFields(data, touched);
+    }
+
+    function trashAllowedKeys() {
+      return [
+        'id', 'itemType', 'originalId', 'title', 'subtitle',
+        'date', 'jsonData', 'deletedAt', 'expireAt'
+      ];
+    }
+
+    function trashRequiredKeys() {
+      return ['itemType', 'jsonData', 'deletedAt'];
+    }
+
+    function hasValidTrashFields(data, keysToCheck) {
+      return (!('id' in keysToCheck) || isNullableNonNegNumber(data.id))
+        && (!('originalId' in keysToCheck) || isNullableNonNegNumber(data.originalId))
+        && (!('itemType' in keysToCheck) || data.itemType in ['OT', 'PIECE', 'ADVANCE', 'APON_BAZAR', 'DEDUCTION'])
+        && (!('title' in keysToCheck) || isNullableBoundedString(data.title, 300))
+        && (!('subtitle' in keysToCheck) || isNullableBoundedString(data.subtitle, 300))
+        && (!('date' in keysToCheck) || isNullableBoundedString(data.date, 20))
+        && (!('jsonData' in keysToCheck) || isBoundedString(data.jsonData, 5000))
+        && (!('deletedAt' in keysToCheck) || isNonNegNumber(data.deletedAt))
+        && (!('expireAt' in keysToCheck) || isNullableNonNegNumber(data.expireAt));
+    }
+
+    function isValidTrashCreate(data) {
+      return data.keys().hasOnly(trashAllowedKeys())
+        && data.keys().hasAll(trashRequiredKeys())
+        && hasValidTrashFields(data, data.keys());
+    }
+
+    function isValidTrashUpdate(data, prev) {
+      let diff = data.diff(prev);
+      let touched = diff.addedKeys().union(diff.changedKeys());
+      return diff.addedKeys().hasOnly(trashAllowedKeys())
+        && diff.changedKeys().hasOnly(trashAllowedKeys())
+        && !diff.removedKeys().hasAny(trashRequiredKeys())
+        && hasValidTrashFields(data, touched);
+    }
+
+    function festivalBonusAllowedKeys() {
+      return [
+        'yearMonth', 'isEnabled', 'bonusType', 'baseType',
+        'percentage', 'serviceMonths', 'customAmount', 'note', 'updatedAt'
+      ];
+    }
+
+    function festivalBonusRequiredKeys() {
+      return ['yearMonth', 'bonusType', 'baseType', 'percentage', 'serviceMonths'];
+    }
+
+    function hasValidFestivalBonusFields(data, keysToCheck) {
+      return (!('yearMonth' in keysToCheck) || (data.yearMonth is string && data.yearMonth.size() >= 7 && data.yearMonth.size() <= 10))
+        && (!('isEnabled' in keysToCheck) || isNullableBool(data.isEnabled))
+        && (!('bonusType' in keysToCheck) || data.bonusType in ['EID_UL_FITR', 'EID_UL_ADHA', 'OTHER_FESTIVAL'])
+        && (!('baseType' in keysToCheck) || data.baseType in ['BASIC', 'GROSS', 'CUSTOM'])
+        && (!('percentage' in keysToCheck) || (data.percentage is int && data.percentage >= 0 && data.percentage <= 200))
+        && (!('serviceMonths' in keysToCheck) || (data.serviceMonths is int && data.serviceMonths >= 0 && data.serviceMonths <= 12))
+        && (!('customAmount' in keysToCheck) || isNullableNonNegNumber(data.customAmount))
+        && (!('note' in keysToCheck) || isNullableBoundedString(data.note, 500))
+        && (!('updatedAt' in keysToCheck) || isNullableNonNegNumber(data.updatedAt));
+    }
+
+    function isValidFestivalBonusCreate(data) {
+      return data.keys().hasOnly(festivalBonusAllowedKeys())
+        && data.keys().hasAll(festivalBonusRequiredKeys())
+        && hasValidFestivalBonusFields(data, data.keys());
+    }
+
+    function isValidFestivalBonusUpdate(data, prev) {
+      let diff = data.diff(prev);
+      let touched = diff.addedKeys().union(diff.changedKeys());
+      return diff.addedKeys().hasOnly(festivalBonusAllowedKeys())
+        && diff.changedKeys().hasOnly(festivalBonusAllowedKeys())
+        && !diff.removedKeys().hasAny(festivalBonusRequiredKeys())
+        && hasValidFestivalBonusFields(data, touched);
+    }
+
+    function deletedRecordAllowedKeys() {
+      return ['collectionType', 'targetId', 'deletedAt', 'updatedAt', 'expireAt'];
+    }
+
+    function deletedRecordRequiredKeys() {
+      return ['collectionType', 'targetId', 'deletedAt', 'updatedAt'];
+    }
+
+    function hasValidDeletedRecordFields(data, keysToCheck) {
+      return (!('collectionType' in keysToCheck) || data.collectionType in ['OT', 'PIECE', 'DEDUCTION', 'FESTIVAL_BONUS', 'TRASH'])
+        && (!('targetId' in keysToCheck) || (data.targetId is string && data.targetId.size() >= 1 && data.targetId.size() <= 128))
+        && (!('deletedAt' in keysToCheck) || isNonNegNumber(data.deletedAt))
+        && (!('updatedAt' in keysToCheck) || isNonNegNumber(data.updatedAt))
+        && (!('expireAt' in keysToCheck) || isNullableNonNegNumber(data.expireAt));
+    }
+
+    function isValidDeletedRecordCreate(data) {
+      return data.keys().hasOnly(deletedRecordAllowedKeys())
+        && data.keys().hasAll(deletedRecordRequiredKeys())
+        && hasValidDeletedRecordFields(data, data.keys());
+    }
+
+    function isValidDeletedRecordUpdate(data, prev) {
+      let diff = data.diff(prev);
+      let touched = diff.addedKeys().union(diff.changedKeys());
+      return diff.addedKeys().hasOnly(deletedRecordAllowedKeys())
+        && diff.changedKeys().hasOnly(deletedRecordAllowedKeys())
+        && !diff.removedKeys().hasAny(deletedRecordRequiredKeys())
+        && hasValidDeletedRecordFields(data, touched);
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidDocId(userId);
+      allow list: if false;
+      allow create: if isOwner(userId) && isValidDocId(userId) && isValidUserProfileCreate(request.resource.data);
+      allow update: if isOwner(userId) && isValidDocId(userId) && isValidUserProfileUpdate(request.resource.data, resource.data);
+      allow delete: if isOwner(userId) && isValidDocId(userId);
+
+      match /overtime_records/{recordId} {
+        allow get: if isOwner(userId) && isValidDocId(recordId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidDocId(recordId) && isValidOvertimeCreate(request.resource.data);
+        allow update: if isOwner(userId) && isValidDocId(recordId) && isValidOvertimeUpdate(request.resource.data, resource.data);
+        allow delete: if isOwner(userId) && isValidDocId(recordId);
+      }
+
+      match /piece_rate_records/{recordId} {
+        allow get: if isOwner(userId) && isValidDocId(recordId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidDocId(recordId) && isValidPieceRateCreate(request.resource.data);
+        allow update: if isOwner(userId) && isValidDocId(recordId) && isValidPieceRateUpdate(request.resource.data, resource.data);
+        allow delete: if isOwner(userId) && isValidDocId(recordId);
+      }
+
+      match /monthly_salary_settings/{yearMonth} {
+        allow get: if isOwner(userId) && isValidDocId(yearMonth);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidDocId(yearMonth) && isValidMonthlySalaryCreate(request.resource.data);
+        allow update: if isOwner(userId) && isValidDocId(yearMonth) && isValidMonthlySalaryUpdate(request.resource.data, resource.data);
+        allow delete: if isOwner(userId) && isValidDocId(yearMonth);
+      }
+
+      match /deduction_records/{recordId} {
+        allow get: if isOwner(userId) && isValidDocId(recordId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidDocId(recordId) && isValidDeductionCreate(request.resource.data);
+        allow update: if isOwner(userId) && isValidDocId(recordId) && isValidDeductionUpdate(request.resource.data, resource.data);
+        allow delete: if isOwner(userId) && isValidDocId(recordId);
+      }
+
+      match /trash_records/{trashId} {
+        allow get: if isOwner(userId) && isValidDocId(trashId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidDocId(trashId) && isValidTrashCreate(request.resource.data);
+        allow update: if isOwner(userId) && isValidDocId(trashId) && isValidTrashUpdate(request.resource.data, resource.data);
+        allow delete: if isOwner(userId) && isValidDocId(trashId);
+      }
+
+      match /festival_bonuses/{yearMonth} {
+        allow get: if isOwner(userId) && isValidDocId(yearMonth);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidDocId(yearMonth) && isValidFestivalBonusCreate(request.resource.data);
+        allow update: if isOwner(userId) && isValidDocId(yearMonth) && isValidFestivalBonusUpdate(request.resource.data, resource.data);
+        allow delete: if isOwner(userId) && isValidDocId(yearMonth);
+      }
+
+      match /deleted_records/{tombstoneId} {
+        allow get: if isOwner(userId) && isValidDocId(tombstoneId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidDocId(tombstoneId) && isValidDeletedRecordCreate(request.resource.data);
+        allow update: if isOwner(userId) && isValidDocId(tombstoneId) && isValidDeletedRecordUpdate(request.resource.data, resource.data);
+        allow delete: if isOwner(userId) && isValidDocId(tombstoneId);
+      }
+    }
+
+    match /app_config/{docId} {
+      allow get: if docId == 'version_control';
+      allow list: if false;
+      allow write: if false;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

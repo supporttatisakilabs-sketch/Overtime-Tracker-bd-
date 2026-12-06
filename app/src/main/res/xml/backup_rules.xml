@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<full-backup-content>
+    <!-- Include local Room database directory (overtime_bd_database + WAL/SHM journals) -->
+    <include domain="database" path="." />
+
+    <!-- Include only safe non-token app preferences (excludes Firebase, AdMob, and volatile sync state) -->
+    <include domain="sharedpref" path="overtime_locale_prefs.xml" />
+    <include domain="sharedpref" path="app_update_prefs.xml" />
+</full-backup-content>

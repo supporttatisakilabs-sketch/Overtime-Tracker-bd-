@@ -1,0 +1,1063 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- App Identity -->
+    <string name="app_name">Overtime Tracker BD</string>
+    <string name="app_display_name">ওভারটাইম ট্র্যাকার বিডি</string>
+
+    <!-- Common Actions & Units -->
+    <string name="ok">ঠিক আছে</string>
+    <string name="cancel">বাতিল</string>
+    <string name="save">সংরক্ষণ করুন</string>
+    <string name="close">বন্ধ করুন</string>
+    <string name="done">সম্পন্ন</string>
+    <string name="delete">মুছে ফেলুন</string>
+    <string name="edit">এডিট</string>
+    <string name="add">যোগ করুন</string>
+    <string name="change">বদলান</string>
+    <string name="clear">মুছুন</string>
+    <string name="confirm">নিশ্চিত করুন</string>
+    <string name="restore">রিস্টোর</string>
+    <string name="delete_permanently">স্থায়ী মুছুন</string>
+    <string name="empty_all">সব মুছুন</string>
+    <string name="view_all">সব দেখুন</string>
+    <string name="locked">লকড</string>
+    <string name="unlock">আনলক</string>
+    <string name="lock">লক করুন</string>
+    <string name="hours_short">ঘ</string>
+    <string name="hours_unit">ঘণ্টা</string>
+    <string name="days_unit">দিন</string>
+    <string name="pieces_unit">পিস</string>
+    <string name="items_count_fmt">%1$dটি</string>
+    <string name="count_times_fmt">%1$sটি</string>
+    <string name="rate_per_hour_fmt">রেট: %1$s/ঘণ্টা</string>
+    <string name="currency_per_hour_suffix"> / ঘণ্টা</string>
+    <string name="currency_per_night_suffix"> /রাত</string>
+    <string name="currency_per_day_suffix"> /দিন</string>
+    <string name="grade_value_format">গ্রেড %1$s</string>
+    <string name="grade_fallback_label">গ্রেড</string>
+    <string name="not_set">সেট করা নেই</string>
+    <string name="not_applicable">প্রযোজ্য নয়</string>
+
+    <!-- Content Descriptions -->
+    <string name="cd_previous_month">পূর্ববর্তী মাস</string>
+    <string name="cd_next_month">পরবর্তী মাস</string>
+    <string name="cd_add_ot">ওটি যোগ করুন</string>
+    <string name="cd_add_piece">পিস যোগ করুন</string>
+    <string name="cd_edit">এডিট</string>
+    <string name="cd_delete">ডিলিট</string>
+    <string name="cd_app_logo">অ্যাপ লোগো</string>
+    <string name="cd_profile_photo">প্রোফাইল ছবি</string>
+    <string name="cd_select_date">তারিখ বেছে নিন</string>
+    <string name="cd_offline">অফলাইন</string>
+    <string name="cd_edit_profile">প্রোফাইল এডিট করুন</string>
+    <string name="cd_settings">সেটিংস</string>
+    <string name="cd_edit_leave_limit">ছুটির সীমা পরিবর্তন</string>
+
+    <!-- Bottom Navigation -->
+    <string name="tab_home">হোম</string>
+    <string name="tab_ot_list">ওটি খাতা</string>
+    <string name="tab_piece_rate">পিস রেট ও স্লিপ</string>
+    <string name="tab_info">তথ্য</string>
+    <string name="tab_profile">প্রোফাইল</string>
+
+    <!-- Language Picker -->
+    <string name="language_title">ভাষা (Language)</string>
+    <string name="app_language_label">অ্যাপের ভাষা</string>
+    <string name="current_language_fmt">বর্তমান: %1$s</string>
+    <string name="system_default_title">সিস্টেম ডিফল্ট (System Default)</string>
+    <string name="system_default_subtitle_fmt">মোবাইলের ভাষা (%1$s)</string>
+    <string name="language_picker_subtitle">আপনার পছন্দের ভাষা বেছে নিন। সিস্টেম ডিফল্ট চালু রাখলে মোবাইলের ভাষা অনুযায়ী অ্যাপ চলবে (অন্য ভাষায় ইংরেজি দেখাবে)।</string>
+    <string name="switch_language_btn">পরিবর্তন</string>
+    <string name="lang_chip_system_short">অটো</string>
+
+    <!-- Home Screen -->
+    <string name="set_info_from_profile">প্রোফাইল থেকে তথ্য সেট করুন</string>
+    <string name="estimated_income">মোট অনুমিত আয়</string>
+    <string name="rule_custom">কাস্টম নিয়ম</string>
+    <string name="rule_labor_law_2006">শ্রম আইন ২০০৬</string>
+    <string name="total_ot_hours">মোট ওটি সময়</string>
+    <string name="total_ot_amount">ওটি থেকে আয়</string>
+    <string name="hourly_rate">প্রতি ঘণ্টা রেট</string>
+    <string name="ot_target">মাসিক লক্ষ্যমাত্রা</string>
+    <string name="change_target">টার্গেট পরিবর্তন</string>
+    <string name="no_target_hint">কোনো মাসিক লক্ষ্যমাত্রা নির্ধারণ করা নেই। \'টার্গেট পরিবর্তন\' চাপ দিয়ে আপনার ওটি লক্ষ্য ও সম্ভাব্য আয় সেট করুন।</string>
+    <string name="target_ot_earnings">টার্গেটের সম্ভাব্য আয়</string>
+    <string name="target_hours_chip_fmt">%1$s ঘণ্টা লক্ষ্য</string>
+    <string name="target_hrs_ot_fmt">%1$s ঘণ্টা ওটি</string>
+    <string name="progress_percent_fmt">অগ্রগতি: %1$d%% পূরণ</string>
+    <string name="target_met">টার্গেট পূরণ</string>
+    <string name="target_ot_label">টার্গেট ওটি</string>
+    <string name="target_hrs_met_fmt">%1$s / %2$s ঘণ্টা পূর্ণ</string>
+    <string name="achieved_label">বর্তমান অর্জন</string>
+    <string name="hrs_earned_fmt">%1$s ঘণ্টা অর্জিত</string>
+    <string name="congrats">অভিনন্দন</string>
+    <string name="extra_ot">অতিরিক্ত ওটি</string>
+    <string name="hrs_extra_ot_fmt">+%1$s ঘণ্টা অতিরিক্ত ওটি</string>
+    <string name="remaining_label">টার্গেটে বাকি</string>
+    <string name="hrs_needed_fmt">%1$s ঘণ্টা প্রয়োজন</string>
+    <string name="target_based_total">টার্গেট অনুযায়ী মোট হিসাব</string>
+    <string name="est_total_pay_at_target">টার্গেট পূরণে মাস শেষে মোট আয়</string>
+    <string name="deductions_exceed_earnings">কর্তন মোট আয়ের চেয়ে বেশি</string>
+    <string name="salary_not_set_note">বেতন সেট না থাকায় শুধু ওটি/বোনাস/কর্তন হিসাব</string>
+    <string name="formula_with_extra_ot">বেতন + টার্গেট ওটি + অতিরিক্ত ওটি + বোনাস/বিল/পিস − কর্তন</string>
+    <string name="formula_standard">বেতন + টার্গেট ওটি + বোনাস/বিল/পিস − কর্তন</string>
+    <string name="deductions_summary_fmt">কর্তন: -%1$s</string>
+    <string name="bonus_lost_badge">হাজিরা বোনাস বাতিল</string>
+    <string name="action_todays_ot">আজকের ওটি</string>
+    <string name="action_add_ot">ওটি যোগ</string>
+    <string name="action_advance">অগ্রিম কর্তন</string>
+    <string name="action_withdraw">টাকা তুলুন</string>
+    <string name="action_apon_bazar">আপন বাজার</string>
+    <string name="action_grocery">বাজার খরচ</string>
+    <string name="attendance_bonus">হাজিরা বোনাস</string>
+    <string name="bonus_earned_short">অর্জিত</string>
+    <string name="bonus_lost_short">বাতিল</string>
+    <string name="night_bill_count_fmt">নাইট বিল (%1$sটি)</string>
+    <string name="tiffin_bill_count_fmt">টিফিন বিল (%1$sটি)</string>
+    <string name="piece_rate_earnings">পিস রেট আয়</string>
+    <string name="advance_deduction">অগ্রিম কর্তন</string>
+    <string name="apon_bazar">আপন বাজার</string>
+    <string name="recent_ot_entries">সাম্প্রতিক ওটি এন্ট্রি</string>
+    <string name="no_ot_this_month">এই মাসে এখনও কোনো ওটি যোগ করা হয়নি</string>
+    <string name="short_abs">অনুপ</string>
+    <string name="short_leave">ছুটি</string>
+    <string name="short_off">বন্ধ</string>
+    <string name="badge_night_dot">• নাইট</string>
+    <string name="badge_tiffin_dot">• টিফিন</string>
+    <string name="leave_reason_fmt">ছুটির কারণ: %1$s</string>
+    <string name="short_deduction_prefix">- কর্তন</string>
+    <string name="add_advance_deduction_title">অগ্রিম কর্তন যোগ করুন</string>
+    <string name="add_apon_bazar_title">আপন বাজার খরচ যোগ করুন</string>
+    <string name="amount_currency_label">টাকার পরিমাণ (৳)</string>
+    <string name="enter_valid_amount">সঠিক টাকার পরিমাণ দিন</string>
+    <string name="note_optional_label">বিবরণ / নোট (ঐচ্ছিক)</string>
+    <string name="apon_bazar_desc_label">বিবরণ (কী কী নিয়েছেন)</string>
+    <string name="apon_bazar_desc_placeholder">যেমন: চাল, ডাল, তেল</string>
+    <string name="advance_details_title_fmt">অগ্রিম কর্তন বিবরণ (%1$s)</string>
+    <string name="apon_bazar_details_title_fmt">আপন বাজার বিবরণ (%1$s)</string>
+    <string name="no_entries_this_month">চলতি মাসে কোনো এন্ট্রি নেই।</string>
+    <string name="total_deduction_label">সর্বমোট কর্তন:</string>
+
+    <!-- OT List Screen -->
+    <string name="ot_records_header_fmt">ওটি খাতা • %1$s</string>
+    <string name="total_days_label">মোট দিন</string>
+    <string name="ot_amount_label">ওটি টাকা</string>
+    <string name="bonus_earned_check">অর্জিত ✅</string>
+    <string name="bonus_deducted_cross">কর্তন ❌</string>
+    <string name="no_ot_records_title">এই মাসে এখনও কোনো ওটি রেকর্ড নেই</string>
+    <string name="no_ot_records_subtitle">নিচের \'+\' বাটনে ট্যাপ করে নতুন ওটি যোগ করুন</string>
+    <string name="badge_absent">অনুপস্থিত</string>
+    <string name="badge_leave">ছুটি</string>
+    <string name="badge_off_day">সাপ্তাহিক ছুটি</string>
+    <string name="badge_salary_deduction">- বেতন কর্তন</string>
+    <string name="badge_night_bill">🌙 নাইট বিল</string>
+    <string name="badge_tiffin_bill">☕ টিফিন বিল</string>
+    <string name="badge_holiday">🎉 ছুটির দিন</string>
+    <string name="delete_ot_title">ওটি রেকর্ড মুছবেন?</string>
+    <string name="delete_ot_message">এই ওটি রেকর্ডটি রিসাইকেল বিন (Trash)-এ চলে যাবে। সেখানে এটি ১ দিন জমা থাকবে এবং আপনি চাইলে যেকোনো সময় ফিরিয়ে আনতে পারবেন।</string>
+
+    <!-- Piece Rate & Pay Slip Screen -->
+    <string name="tab_piece_rate_ledger">পিস রেট খাতা</string>
+    <string name="tab_pay_slip">বেতন পে-স্লিপ</string>
+    <string name="piece_rate_summary_fmt">পিস রেট সারসংক্ষেপ • %1$s</string>
+    <string name="total_produced_pieces">মোট উৎপাদিত পিস</string>
+    <string name="total_piece_income">মোট পিস রেট আয়</string>
+    <string name="no_piece_records_title">এই মাসে কোনো পিস কাজের হিসাব নেই</string>
+    <string name="no_piece_records_subtitle">অপারেটর ও শ্রমিক ভাইদের কাজের পিস হিসেব যোগ করুন \'+\' বাটন চেপে</string>
+    <string name="piece_item_meta_fmt">%1$s • %2$s পিস × %3$s</string>
+    <string name="default_company_name">Garments &amp; Factory Ltd.</string>
+    <string name="pay_slip_subtitle_fmt">মাসিক বেতন ও ওভারটাইম স্লিপ • %1$s</string>
+    <string name="worker_name_colon_fmt">কর্মী নাম: %1$s</string>
+    <string name="designation_with_grade_fmt">পদবি: %1$s (%2$s)</string>
+    <string name="designation_colon_fmt">পদবি: %1$s</string>
+    <string name="card_id_colon_fmt">কার্ড / আইডি নং: %1$s</string>
+    <string name="net_payable_salary">মোট প্রদেয় বেতন:</string>
+    <string name="download_pdf">পিডিএফ ডাউনলোড করুন</string>
+    <string name="pdf_info_note">ডাউনলোড করা PDF ফাইলে মূল বেতন, বাড়িভাড়া, চিকিৎসা ভাতা, হাজিরা, ওভারটাইম, নাইট বিল ও কর্তনের সব হিসাব, ওভারটাইম ট্র্যাকার বিডি দ্বারা প্রস্তুতকৃত কপি থাকবে।</string>
+    <string name="share_pay_slip">স্লিপ শেয়ার করুন</string>
+    <string name="share_slip_chooser">বেতন স্লিপ শেয়ার করুন</string>
+    <string name="delete_piece_title">পিস রেট রেকর্ড মুছবেন?</string>
+    <string name="delete_piece_message_fmt">আপনি কি নিশ্চিত যে \'%1$s\' (%2$s) এর রেকর্ডটি রিসাইকেল বিন (Trash)-এ পাঠাতে চান? সেখানে এটি ১ দিন জমা থাকবে।</string>
+
+    <!-- Share Pay Slip Text -->
+    <string name="slip_share_id_designation_fmt">🆔 আইডি: %1$s | পদবি: %2$s%3$s</string>
+    <string name="slip_share_designation_fmt">🪪 পদবি: %1$s%2$s</string>
+    <string name="slip_share_total_salary_fmt">💵 মোট বেতন: %1$s</string>
+    <string name="slip_share_basic_salary_fmt">💵 মূল বেতন: %1$s</string>
+    <string name="slip_share_house_rent_fmt">🏠 বাড়িভাড়া: %1$s</string>
+    <string name="slip_share_medical_food_fmt">🩺 চিকিৎসা ও খাদ্য ভাতা: %1$s</string>
+    <string name="slip_share_subtitle_fmt">মাসিক বেতন ও ওভারটাইম স্লিপ (%1$s)</string>
+    <string name="slip_share_worker_fmt">👤 শ্রমিকের নাম: %1$s</string>
+    <string name="slip_share_ot_fmt">⏱️ ওভারটাইম (%1$s ঘ): %2$s</string>
+    <string name="slip_share_piece_fmt">🧵 পিস রেট আয়: %1$s</string>
+    <string name="slip_share_night_tiffin_fmt">🌙 নাইট/টিফিন বিল: %1$s</string>
+    <string name="slip_share_bonus_fmt">🎯 হাজিরা বোনাস: %1$s</string>
+    <string name="slip_share_absent_deduction_fmt">❌ অনুপস্থিতি কর্তন (%1$d দিন): - %2$s</string>
+    <string name="slip_share_advance_deduction_fmt">💸 অগ্রিম কর্তন: - %1$s</string>
+    <string name="slip_share_apon_deduction_fmt">🛒 আপন বাজার কর্তন: - %1$s</string>
+    <string name="slip_share_net_payable_fmt">✅ *মোট প্রদেয় বেতন:* %1$s</string>
+    <string name="slip_share_footer">_ওভারটাইম ট্র্যাকার বিডি অ্যাপ দ্বারা প্রস্তুতকৃত_</string>
+
+    <!-- PDF Pay Slip Generator -->
+    <string name="pdf_generated_by">ওভারটাইম ট্র্যাকার বিডি দ্বারা প্রস্তুতকৃত</string>
+    <string name="pdf_total_duty_fmt">মোট ডিউটি দিন: %1$d দিন | নাইট: %2$d দিন</string>
+    <string name="pdf_attendance_shift_title">হাজিরা ও শিফট বিবরণ:</string>
+    <string name="pdf_bonus_cancelled_paren"> (হাজিরা বোনাস বাতিল)</string>
+    <string name="pdf_weekly_holiday_fmt">সাপ্তাহিক ও সরকারি ছুটি: %1$d দিন</string>
+    <string name="pdf_weekly_off_days_fmt">সাপ্তাহিক ছুটি: %1$d দিন</string>
+    <string name="pdf_holiday_days_fmt">ছুটির দিন: %1$d দিন</string>
+    <string name="pdf_holiday_duty_days_fmt">ছুটির দিনে ওটি ডিউটি: %1$d দিন</string>
+    <string name="pdf_shift_holiday_ot_duty">ছুটির দিনে ওটি</string>
+    <string name="pdf_leave_days_fmt">সাময়িক ছুটি: %1$d দিন%2$s</string>
+    <string name="pdf_bonus_earned_paren">(হাজিরা বোনাস অর্জিত)</string>
+    <string name="pdf_bonus_deducted_paren">(হাজিরা বোনাস কর্তন)</string>
+    <string name="pdf_absent_days_fmt">অনুপস্থিত: %1$d দিন %2$s</string>
+    <string name="pdf_total_salary_allowances_title">মোট বেতন ও ভাতাসমূহ:</string>
+    <string name="pdf_basic_fixed_allowances_title">মূল বেতন ও নির্ধারিত ভাতাসমূহ:</string>
+    <string name="pdf_total_salary_row">মোট বেতন</string>
+    <string name="pdf_basic_salary_row">মূল বেতন</string>
+    <string name="pdf_house_rent_row">বাড়িভাড়া ভাতা (৫০%)</string>
+    <string name="pdf_medical_allowance_row">চিকিৎসা ভাতা</string>
+    <string name="pdf_conveyance_allowance_row">যাতায়াত ভাতা</string>
+    <string name="pdf_food_allowance_row">খাদ্য ভাতা</string>
+    <string name="pdf_attendance_bonus_allowed_fmt">হাজিরা বোনাস (%1$d দিন অনুপস্থিতি অনুমোদিত)</string>
+    <string name="pdf_attendance_bonus_regular">হাজিরা বোনাস (নিয়মিত উপস্থিতি)</string>
+    <string name="pdf_attendance_bonus_cancelled_both">হাজিরা বোনাস (অনুপস্থিতি ও সাময়িক ছুটির কারণে বাতিল)</string>
+    <string name="pdf_attendance_bonus_cancelled_leave_fmt">হাজিরা বোনাস (%1$d দিন সাময়িক ছুটির কারণে বাতিল)</string>
+    <string name="pdf_attendance_bonus_cancelled_absent_fmt">হাজিরা বোনাস (%1$d দিন অনুপস্থিতির জন্য বাতিল)</string>
+    <string name="pdf_attendance_bonus_row">হাজিরা বোনাস</string>
+    <string name="pdf_overtime_extra_title">অতিরিক্ত আয়:</string>
+    <string name="pdf_overtime_income_fmt">ওভারটাইম আয় (%1$s ঘণ্টা @ Tk %2$s/ঘণ্টা)</string>
+    <string name="pdf_night_bill_fmt">নাইট বিল (%1$dটি @ Tk %2$s)</string>
+    <string name="pdf_tiffin_bill_fmt">টিফিন বিল (%1$dটি @ Tk %2$s)</string>
+    <string name="pdf_piece_rate_row">পিস রেট আয়</string>
+    <string name="pdf_deductions_title">কর্তন:</string>
+    <string name="pdf_absent_deduction_fmt">অনুপস্থিতি কর্তন (%1$d দিন @ Tk %2$s/দিন)</string>
+    <string name="pdf_advance_deduction_row">অগ্রিম কর্তন</string>
+    <string name="pdf_apon_bazar_deduction_row">আপন বাজার কর্তন</string>
+    <string name="pdf_worker_signature">শ্রমিকের স্বাক্ষর</string>
+    <string name="pdf_authority_signature">অ্যাকাউন্টস / কারখানা কর্তৃপক্ষ</string>
+    <string name="pdf_save_error_fmt">পিডিএফ সংরক্ষণে সমস্যা: %1$s</string>
+    <string name="pdf_downloaded_fmt">পিডিএফ ডাউনলোড হয়েছে: %1$s</string>
+    <string name="pdf_open_chooser">PDF ওপেন করুন</string>
+    <string name="pdf_no_viewer">PDF খোলার জন্য কোনো অ্যাপ পাওয়া যায়নি</string>
+
+    <!-- Profile & Settings Screen -->
+    <string name="profile_header_title">প্রোফাইল ও বেতন সেটিংস</string>
+    <string name="google_account_title">গুগল অ্যাকাউন্ট</string>
+    <string name="signed_out_label">লগইন করা নেই</string>
+    <string name="signing_in_label">সাইন-ইন হচ্ছে…</string>
+    <string name="sign_in_with_google">Sign in with Google</string>
+    <string name="google_sign_in_short">Google Sign In</string>
+    <string name="google_user_fallback">গুগল ইউজার</string>
+    <string name="active_account_badge">সক্রিয় অ্যাকাউন্ট</string>
+    <string name="sign_out_btn">লগআউট</string>
+    <string name="your_name_placeholder">আপনার নাম</string>
+    <string name="company_placeholder">ফ্যাক্টরি</string>
+    <string name="designation_placeholder">পদবি</string>
+    <string name="id_short_label">আইডি</string>
+    <string name="worker_name_label">শ্রমিকের নাম</string>
+    <string name="company_factory_label">কোম্পানি / ফ্যাক্টরি</string>
+    <string name="designation_label">পদবি</string>
+    <string name="worker_id_label">আইডি নম্বর</string>
+    <string name="grade_label">গ্রেড</string>
+    <string name="salary_structure_title">বেতন কাঠামো ও হিসাব পদ্ধতি</string>
+    <string name="mode_auto_tab">স্বয়ংক্রিয় (আইন অনুযায়ী)</string>
+    <string name="mode_custom_tab">কাস্টম (নিজস্ব নিয়ম)</string>
+    <string name="mode_auto_note">⚖️ সরকারি নিয়ম অনুযায়ী মোট বেতন দিলে মূল বেতন, বাড়িভাড়া ও ভাতাসমূহ স্বয়ংক্রিয়ভাবে হিসাব হবে। ওটি হার = মূল বেতন ÷ ১০৪ (দ্বিগুণ হার)।</string>
+    <string name="mode_custom_note">⚙️ কাস্টম মোড: আপনার কারখানার নিয়ম অনুযায়ী মোট বেতন, নাইট/টিফিন বিল, বোনাস ও প্রতি ঘণ্টার ওটি রেট নিজের মতো বসিয়ে নিতে পারবেন (অনুপস্থিতি কর্তন: মোট বেতন ÷ ৩০ দিন)।</string>
+    <string name="gross_salary_input_label">মোট বেতন (Gross Salary ৳)</string>
+    <string name="total_salary_input_label">মোট বেতন (৳)</string>
+    <string name="auto_breakdown_locked_title">সরকারি নিয়মে স্বয়ংক্রিয় হিসাব (লকড):</string>
+    <string name="basic_salary_locked_label">মূল বেতন (লকড)</string>
+    <string name="house_rent_label">বাড়িভাড়া</string>
+    <string name="medical_allowance_fixed_750">চিকিৎসা ভাতা (স্থির ৭৫০)</string>
+    <string name="conveyance_allowance_label">যাতায়াত ভাতা</string>
+    <string name="food_allowance_label">খাদ্য ভাতা</string>
+    <string name="night_bill_rate_label">নাইট বিল (প্রতি রাত ৳)</string>
+    <string name="tiffin_bill_rate_label">টিফিন বিল (প্রতি দিন ৳)</string>
+    <string name="attendance_bonus_label">হাজিরা বোনাস (৳)</string>
+    <string name="bonus_absent_threshold_label">হাজিরা বোনাস কাটার শর্ত (অনুপস্থিতির দিন)</string>
+    <string name="bonus_absent_threshold_hint">আপনার অফিসের নিয়মানুযায়ী লিখুন (যেমন: ৩ দিন দিলে ৩ দিন পর্যন্ত বোনাস অক্ষত থাকবে, ৪র্থ দিন থেকে বাতিল হবে)।</string>
+    <string name="custom_ot_rate_label">কাস্টম ওটি রেট (প্রতি ঘণ্টা ৳)</string>
+    <string name="custom_ot_rate_hint">প্রতি ঘণ্টার ওটি রেট লিখুন (ইনপুট না দিলে কার্যকর রেট খালি থাকবে)</string>
+    <string name="effective_ot_rate_label">কার্যকর ওটি রেট:</string>
+    <string name="total_regular_salary_label">মোট সাধারণ বেতন:</string>
+    <string name="salary_allowances_view_title">বেতন ও ভাতা কাঠামো</string>
+    <string name="badge_labor_law">⚖️ সরকারি আইন অনুযায়ী</string>
+    <string name="badge_custom_rules">⚙️ কাস্টম নিয়ম</string>
+    <string name="allowances_breakdown_view_title">সরকারি নিয়মে ভাতার বিভাজন:</string>
+    <string name="row_basic_salary">মূল বেতন (Basic)</string>
+    <string name="row_house_rent">বাড়িভাড়া (House Rent)</string>
+    <string name="row_medical_allowance">চিকিৎসা ভাতা (Medical)</string>
+    <string name="row_conveyance">যাতায়াত ভাতা (Conveyance)</string>
+    <string name="row_food_allowance">খাদ্য ভাতা (Food)</string>
+    <string name="other_allowances_bills_title">অন্যান্য সুযোগ-সুবিধা ও বিল:</string>
+    <string name="night_bill_label">নাইট বিল</string>
+    <string name="tiffin_bill_label">টিফিন বিল</string>
+    <string name="leave_limit_inline_fmt">, ছুটি সীমা: %1$s দিন</string>
+    <string name="bonus_limit_summary_fmt">(অনুপস্থিতি সীমা: %1$s দিন%2$s)</string>
+    <string name="save_all_settings">সকল সেটিংস সংরক্ষণ করুন</string>
+    <string name="edit_profile_salary_settings">প্রোফাইল ও বেতন সেটিংস পরিবর্তন করুন</string>
+    <string name="profile_saved_toast">প্রোফাইল ও বেতন সেটিংস সংরক্ষিত হয়েছে!</string>
+    <string name="settings_support_title">সেটিংস ও সহায়তা (Settings &amp; Support)</string>
+    <string name="trash_bin_title">রিসাইকেল বিন (Trash)</string>
+    <string name="trash_bin_subtitle">ডিলিট করা রেকর্ড ১ দিন জমা থাকে</string>
+    <string name="whatsapp_support_btn">হোয়াটসঅ্যাপে সরাসরি সাহায্য নিন</string>
+    <string name="whatsapp_error_fmt">হোয়াটসঅ্যাপ ওপেন করা যায়নি। লিংক: %1$s</string>
+    <string name="view_privacy_policy">গোপনীয়তা নীতিমালা (Privacy Policy) দেখুন</string>
+    <string name="browser_open_error">ব্রাউজার খুলতে সমস্যা হয়েছে</string>
+    <string name="auto_cloud_sync_title">স্বয়ংক্রিয় ক্লাউড ব্যাকআপ</string>
+    <string name="not_synced">সিঙ্ক হয়নি</string>
+    <string name="delete_all_data_btn">Delete All (সকল ডেটা মুছুন)</string>
+    <string name="allowed_leave_days_title">হাজিরা বোনাসে ছুটির অনুমোদিত সীমা</string>
+    <string name="leave_limit_allowed_fmt">সর্বোচ্চ %1$s দিন পর্যন্ত ছুটি নেওয়া যাবে</string>
+    <string name="leave_limit_not_set">নির্ধারণ করা নেই (সীমাহীন)</string>
+    <string name="badge_bonus_protected">বোনাস অক্ষত</string>
+    <string name="badge_default">সাধারণ</string>
+    <string name="leave_days_placeholder">দিন সংখ্যা (যেমন: ২)</string>
+    <string name="leave_limit_saved_toast">সাময়িক ছুটির সীমা সংরক্ষিত হয়েছে!</string>
+    <string name="delete_all_dialog_title">সব ডেটা মুছে ফেলতে চান?</string>
+    <string name="delete_all_dialog_msg_cloud">সতর্কতা: এটি নিশ্চিত করলে আপনার ফোনের লোকাল ডেটাবেজ এবং গুগল ক্লাউড (Firestore)-এর সকল ওভারটাইম, পিস রেট ও বেতনের হিসাব স্থায়ীভাবে মুছে শূন্য (0) হয়ে যাবে। এটি আর ফিরিয়ে আনা সম্ভব হবে না। আপনি কি নিশ্চিত?</string>
+    <string name="delete_all_dialog_msg_local">সতর্কতা: এটি নিশ্চিত করলে আপনার ফোনের লোকাল ডেটাবেজে সংরক্ষিত সকল ওভারটাইম, পিস রেট ও বেতনের হিসাব স্থায়ীভাবে মুছে শূন্য (0) হয়ে যাবে। এটি আর ফিরিয়ে আনা সম্ভব হবে না। আপনি কি নিশ্চিত?</string>
+    <string name="delete_all_confirm_btn">হ্যাঁ, নিশ্চিত করুন</string>
+    <string name="offline_signout_title">অফলাইনে লগআউট নিষিদ্ধ</string>
+    <string name="offline_signout_msg">আপনি এখন অফলাইনে আছেন। লগআউট করতে হলে সক্রিয় ইন্টারনেট সংযোগ থাকা আবশ্যক।\n\nলগআউট করতে অনুগ্রহ করে আগে ইন্টারনেট সংযোগ চালু করুন।</string>
+    <string name="confirm_signout_title">লগআউট নিশ্চিতকরণ</string>
+    <string name="confirm_signout_msg">আপনি কি নিশ্চিত যে আপনার গুগল অ্যাকাউন্ট থেকে লগআউট করতে চান? ক্লাউডে নতুন কোনো সিঙ্ক রিকোয়েস্ট না পাঠিয়েই এই ডিভাইসের লোকাল ডেটা মুছে ফেলে লগআউট করা হবে।</string>
+    <string name="signout_unsynced_warning_fmt">%1$sটি অসিঙ্কড লোকাল পরিবর্তন রয়েছে। লগআউটের সময় ক্লাউড সিঙ্ক করা হবে না বলে এই পরিবর্তনগুলো ব্যাকআপ ছাড়াই এই ডিভাইস থেকে মুছে যাবে।</string>
+    <string name="no_internet_signout_warning">ইন্টারনেট সংযোগ বিচ্ছিন্ন! লগআউট করতে ইন্টারনেট চালু করুন।</string>
+    <string name="syncing_verifying_cloud">লগআউট হচ্ছে…</string>
+    <string name="signout_action_btn">লগআউট করুন</string>
+    <string name="trash_restored_toast">রেকর্ডটি সফলভাবে রিস্টোর করা হয়েছে!</string>
+    <string name="trash_deleted_toast">রেকর্ডটি স্থায়ীভাবে মুছে ফেলা হয়েছে</string>
+    <string name="trash_emptied_toast">রিসাইকেল বিন সম্পূর্ণ খালি করা হয়েছে</string>
+    <string name="trash_description">ডিলিট করা রেকর্ডগুলো এখানে ১ দিন (২৪ ঘণ্টা) জমা থাকে। এর মধ্যে রিস্টোর না করলে তা স্বয়ংক্রিয়ভাবে চিরতরে মুছে যাবে।</string>
+    <string name="trash_empty_title">রিসাইকেল বিন সম্পূর্ণ খালি!</string>
+    <string name="trash_empty_subtitle">কোনো ডিলিট করা ওটি বা পিস রেট নেই</string>
+    <string name="trash_type_ot">ওভারটাইম</string>
+    <string name="trash_type_piece">পিস রেট</string>
+    <string name="trash_type_advance">অগ্রিম কর্তন</string>
+    <string name="trash_type_apon">আপন বাজার</string>
+    <string name="trash_hours_left_fmt">বাকি: %1$d ঘণ্টা</string>
+    <string name="trash_delete_perm_title">স্থায়ীভাবে মুছে ফেলবেন?</string>
+    <string name="trash_delete_perm_msg">এই রেকর্ডটি চিরতরে মুছে ফেলা হবে এবং আর ফিরিয়ে আনা যাবে না।</string>
+    <string name="trash_empty_confirm_title">রিসাইকেল বিন খালি করবেন?</string>
+    <string name="trash_empty_confirm_msg">ট্র্যাশের সকল রেকর্ড চিরতরে মুছে যাবে। আপনি কি নিশ্চিত?</string>
+    <string name="trash_ot_title_fmt">ওভারটাইম: %1$s</string>
+    <string name="trash_ot_subtitle_fmt">%1$s ঘণ্টা • %2$s</string>
+    <string name="trash_piece_title_fmt">পিস রেট: %1$s</string>
+    <string name="trash_piece_subtitle_fmt">%1$s • %2$s পিস (%3$s)</string>
+    <string name="trash_advance_title_fmt">অগ্রিম কর্তন: %1$s</string>
+    <string name="trash_apon_title_fmt">আপন বাজার: %1$s</string>
+    <string name="delete_all_success_toast">সকল ডেটা সফলভাবে মুছে ফেলা হয়েছে</string>
+    <string name="delete_all_failed_toast">ডেটা মুছতে সমস্যা হয়েছে (ইন্টারনেট সংযোগ চেক করুন)</string>
+
+    <!-- Components & Dialogs -->
+    <string name="shift_regular">নিয়মিত</string>
+    <string name="shift_day">দিন</string>
+    <string name="shift_night">রাত</string>
+    <string name="shift_holiday">ছুটির দিন</string>
+    <string name="shift_weekly_off">সাপ্তাহিক ছুটি</string>
+    <string name="shift_leave">সাময়িক ছুটি</string>
+    <string name="shift_absent">অনুপস্থিত</string>
+    <string name="date_chip_today">📌 আজ</string>
+    <string name="date_chip_yesterday">⏪ গতকাল</string>
+    <string name="date_chip_calendar">📅 ক্যালেন্ডার</string>
+    <string name="selected_date_tap_label">নির্বাচিত তারিখ (চাপুন):</string>
+    <string name="select_date_dialog_title">তারিখ বেছে নিন</string>
+    <string name="suffix_today"> • আজকের দিন</string>
+    <string name="suffix_yesterday"> • গতকাল</string>
+    <string name="quick_ot_entry_title">আজকের ওটি যোগ করুন</string>
+    <string name="edit_ot_entry_title">ওটি তথ্য সম্পাদন</string>
+    <string name="shift_type_label">শিফট / উপস্থিতির ধরন:</string>
+    <string name="shift_info_absent">⚠️ আজকের দিনটি অনুপস্থিত হিসেবে রেকর্ড হবে (দৈনিক বেতন কর্তন হবে এবং শর্তানুযায়ী হাজিরা বোনাস হিসাব হবে)।</string>
+    <string name="shift_info_leave">🏖️ আজকের দিনটি ছুটি হিসেবে গণ্য হবে (হাজিরা কাটা যাবে না)।</string>
+    <string name="shift_info_weekly_off">🌴 আজকের দিনটি সাপ্তাহিক ছুটি হিসেবে সংরক্ষিত হবে (ওটি প্রযোজ্য নয়)।</string>
+    <string name="leave_reason_label">ছুটির কারণ</string>
+    <string name="leave_reason_placeholder">যেমন: অসুস্থতা, গ্রামের বাড়ি যাওয়া, পারিবারিক কাজ</string>
+    <string name="quick_ot_hours_label">দ্রুত ওটি ঘণ্টা নির্বাচন:</string>
+    <string name="hours_input_label">ঘণ্টা</string>
+    <string name="est_ot_amount_fmt">আনুমানিক ওটি টাকা: %1$s</string>
+    <string name="night_bill_check">নাইট বিল</string>
+    <string name="tiffin_bill_check">টিফিন বিল</string>
+    <string name="holiday_ot_check">ছুটির দিনের ওটি</string>
+    <string name="note_label">মন্তব্য / বিবরণ</string>
+    <string name="missing_night_bill_title">নাইট বিল রেট যোগ করা নেই!</string>
+    <string name="missing_tiffin_bill_title">টিফিন বিল রেট যোগ করা নেই!</string>
+    <string name="missing_salary_title">বেতন কাঠামো যোগ করা নেই!</string>
+    <string name="missing_night_bill_msg">আপনার প্রোফাইলে এখনও প্রতি রাতের নাইট বিল রেট যোগ করা হয়নি। দয়া করে প্রোফাইলে গিয়ে নাইট বিলের রেট বসিয়ে নিন।</string>
+    <string name="missing_tiffin_bill_msg">আপনার প্রোফাইলে এখনও প্রতি দিনের টিফিন বিল রেট যোগ করা হয়নি। দয়া করে প্রোফাইলে গিয়ে টিফিন বিল রেট বসিয়ে নিন।</string>
+    <string name="missing_salary_msg">আপনার প্রোফাইলে এখনও মোট বেতন বা ওটি রেট যোগ করা হয়নি। ওটি যোগ করার আগে দয়া করে প্রোফাইলে গিয়ে বেতন কাঠামো নির্ধারণ করুন, অন্যথায় ওটি টাকা হিসাব করা যাবে না।</string>
+    <string name="go_to_profile">প্রোফাইলে যান</string>
+    <string name="overwrite_title">এই তারিখে ইতিমধ্যে ওটি তথ্য আছে!</string>
+    <string name="overwrite_msg_fmt">আপনি %1$s তারিখের পূর্ববর্তী তথ্য পরিবর্তন করতে যাচ্ছেন:</string>
+    <string name="overwrite_current_fmt">• আগের তথ্য: %1$s ঘণ্টা (%2$s)</string>
+    <string name="overwrite_new_fmt">• নতুন তথ্য: %1$s ঘণ্টা (%2$s)</string>
+    <string name="overwrite_confirm_prompt">আপনি কি নিশ্চিতভাবে আগের তথ্যটি পরিবর্তন (ওভাররাইট) করতে চান?</string>
+    <string name="overwrite_confirm_btn">পরিবর্তন নিশ্চিত করুন</string>
+    <string name="overwrite_keep_btn">বাতিল (আগেরটি রাখুন)</string>
+    <string name="add_piece_work_title">নতুন পিস কাজ যোগ করুন</string>
+    <string name="popular_tasks_label">জনপ্রিয় কাজের নাম:</string>
+    <string name="piece_suggestion_collar">কলার তৈরি</string>
+    <string name="piece_suggestion_pocket">পকেট জয়েন্ট</string>
+    <string name="piece_suggestion_sleeve">স্লিভ এটাচ</string>
+    <string name="item_name_label">আইটেমের নাম</string>
+    <string name="item_name_placeholder">যেমন: শার্ট কলার জয়েন্ট</string>
+    <string name="item_name_error">কাজের নাম লিখুন</string>
+    <string name="piece_count_label">পিস সংখ্যা</string>
+    <string name="piece_count_error">পিস সংখ্যা দিন</string>
+    <string name="rate_per_piece_label">প্রতি পিসের দর (৳)</string>
+    <string name="rate_per_piece_error">সঠিক দর দিন</string>
+    <string name="total_piece_income_fmt">মোট পিস রেট আয়: %1$s</string>
+    <string name="set_target_hours_title">টার্গেট ঘণ্টা নির্ধারণ করুন</string>
+    <string name="target_goal_intro">মাসে আপনি মোট কত ঘণ্টা ওভারটাইম করার পরিকল্পনা করছেন? লক্ষ্য নির্ধারণ করলে প্রতিদিনের হিসাব সহজ হয়।</string>
+    <string name="target_hours_input_label">লক্ষ্যমাত্রা (ঘণ্টা)</string>
+    <string name="est_ot_earnings_label">সম্ভাব্য ওটি আয়</string>
+    <string name="salary_not_set_short">বেতন সেট করা নেই</string>
+    <string name="target_hours_earning_fmt">%1$s ঘণ্টা ওটি সম্পন্ন করলে এই টাকা আয় হবে।</string>
+    <string name="target_salary_unset_hint">প্রোফাইলে মূল বেতন সেট করলে ওটি আয়ের হিসাব দেখা যাবে।</string>
+    <string name="est_month_end_total_pay">সব মিলিয়ে মাস শেষে সম্ভাব্য আয়</string>
+    <string name="target_negative_warning">সতর্কতা: বর্তমান কর্তন মোট আয়ের চেয়ে বেশি।</string>
+    <string name="target_salary_unset_short_hint">বেতন সেট না থাকায় কেবল ওটি, বোনাস ও কর্তনের হিসাব দেখাচ্ছে।</string>
+    <string name="target_formula_summary">বেতন + টার্গেট ওটি + বোনাস/বিল/পিস − কর্তন</string>
+    <string name="privacy_consent_title">গোপনীয়তা নীতিমালায় সম্মতি</string>
+    <string name="privacy_consent_confirm_signin">সম্মত আছি ও সাইন ইন</string>
+    <string name="privacy_consent_decline_offline">বাতিল / অফলাইনে ব্যবহার</string>
+    <string name="privacy_consent_confirm_default">সম্মত আছি ও প্রবেশ করুন</string>
+    <string name="privacy_consent_decline_default">বাতিল (বেরিয়ে যান)</string>
+    <string name="privacy_consent_prefix">সাইন ইন করার মাধ্যমে আপনি আমাদের </string>
+    <string name="privacy_consent_link_text">গোপনীয়তা নীতিমালা</string>
+    <string name="privacy_consent_suffix"> পড়েছেন এবং তাতে সম্মতি দিচ্ছেন।</string>
+    <string name="past_month_locked_banner">বিগত মাসের হিসাব ও স্ন্যাপশট সংরক্ষিত (লকড)</string>
+    <string name="past_month_grace_banner">বকেয়া এন্ট্রির জন্য ৫ তারিখ পর্যন্ত খোলা আছে</string>
+    <string name="past_month_temp_unlocked_banner">সাময়িক আনলকড — কাজ শেষে লক করুন</string>
+    <string name="month_locked_dialog_title">মাসিক হিসাব লকড</string>
+    <string name="month_locked_dialog_msg">মাস সমাপ্ত হওয়ায় এই মাসের ওটি ও বেতনের চূড়ান্ত স্ন্যাপশট সংরক্ষিত ও লকড করা হয়েছে। বাদ পড়া ওটি বা তথ্য যোগ/সংশোধন করতে চাইলে সাময়িকভাবে আনলক করতে পারেন।</string>
+    <string name="unlock_temporarily_btn">সাময়িকভাবে আনলক করুন</string>
+    <string name="unlock_confirm_dialog_title">মাসটি আনলক করবেন?</string>
+    <string name="unlock_confirm_dialog_msg">বাদ পড়া ওটি বা তথ্য যোগ/সংশোধনের জন্য মাসটি সাময়িকভাবে আনলক হবে। ওই মাসের মূল বেতন ও ওটি রেট অপরিবর্তিত থাকবে। কাজ শেষে নিরাপত্তার জন্য আবার লক করে দিন।</string>
+
+    <!-- Force Update Dialog -->
+    <string name="update_required_badge">জরুরি আপডেট</string>
+    <string name="update_new_version_badge">নতুন ভার্সন</string>
+    <string name="update_force_title_fallback">নতুন আপডেট আবশ্যক!</string>
+    <string name="update_optional_title_fallback">নতুন আপডেট উপলব্ধ!</string>
+    <string name="update_force_desc_fallback">ওভারটাইম ট্র্যাকার বিডি অ্যাপটিতে নতুন ফিচার ও গুরুত্বপূর্ণ সংশোধন যুক্ত করা হয়েছে। অ্যাপটি ব্যবহার চালিয়ে যেতে অনুগ্রহ করে গুগল প্লে-স্টোর থেকে এখনই আপডেট করে নিন।</string>
+    <string name="update_optional_desc_fallback">ওভারটাইম ট্র্যাকার বিডি অ্যাপের নতুন ভার্সন এসেছে। নতুন সুবিধা ও স্মুথ পারফরম্যান্স পেতে অনুগ্রহ করে অ্যাপটি আপডেট করে নিন।</string>
+    <string name="update_force_hint">💡 আপডেট সম্পন্ন না করা পর্যন্ত অ্যাপটি ব্যবহার করা যাবে না। গুগল প্লে-স্টোর থেকে নিরাপদ ও সর্বশেষ ভার্সন ইন্সটল করুন।</string>
+    <string name="update_optional_hint">💡 এখনই আপডেট না করলেও অ্যাপটি ব্যবহার করতে পারবেন, তবে নতুন ফিচার পেতে আপডেট করে নেওয়া উত্তম।</string>
+    <string name="update_btn_play_store_fallback">গুগল প্লে-স্টোর থেকে আপডেট করুন</string>
+    <string name="update_btn_now_fallback">এখনই আপডেট করুন</string>
+    <string name="update_btn_exit_app">অ্যাপ থেকে বের হন</string>
+    <string name="update_btn_not_now_fallback">এখন নয় / পরে</string>
+    <string name="play_store_not_found_toast">Google Play Store / ব্রাউজার পাওয়া যায়নি</string>
+
+    <!-- Missing OT Reminder Dialog -->
+    <string name="missing_ot_dialog_title">বকেয়া ওটি এন্ট্রি রিমাইন্ডার</string>
+    <string name="missing_ot_single_msg_fmt">আপনি %1$s-এর কোনো ওভারটাইম বা ডিউটি এন্ট্রি করেননি। মাসিক বেতন হিসাব নির্ভুল রাখতে এখনই যোগ করুন।</string>
+    <string name="missing_ot_multi_msg_fmt">চলতি মাসে আপনার মোট %1$d দিনের ওটি এন্ট্রি বাকি রয়েছে। তালিকায় ক্লিক করে সহজে ওটি যোগ করুন:</string>
+    <string name="add_overtime_btn">ওটি যোগ করুন</string>
+    <string name="later_dismiss_btn">পরে করব / বাদ দিন</string>
+    <string name="yesterday_fmt">গতকাল (%1$s)</string>
+
+    <!-- Notifications -->
+    <string name="notif_channel_daily_name">দৈনিক ওটি রিমাইন্ডার</string>
+    <string name="notif_channel_daily_desc">ওভারটাইম ও ডিউটির দৈনিক হিসাব রাখার নোটিফিকেশন</string>
+    <string name="notif_reminder_1_title">🕒 আজকের ওভারটাইম এন্ট্রি করুন এখনই ✅</string>
+    <string name="notif_reminder_1_body">আজ কত ঘণ্টা ওভারটাইম করেছেন? এখনই এন্ট্রি করে আজকের অতিরিক্ত আয়ের হিসাব দেখে নিন। 💰</string>
+    <string name="notif_reminder_1_subtext">দৈনিক ওভারটাইম রিমাইন্ডার • Overtime Tracker BD</string>
+    <string name="notif_reminder_2_title">🌙 আজকের ডিউটি ও ওটি হিসাব যাচাই করুন</string>
+    <string name="notif_reminder_2_body">আজকের ডিউটি, ওভারটাইম এন্ট্রি কি সম্পন্ন হয়েছে? মাসিক বেতন নির্ভুল রাখতে এখনই রেকর্ড যাচাই করুন। ✍️</string>
+    <string name="notif_reminder_2_subtext">দৈনিক হিসাব যাচাই • Overtime Tracker BD</string>
+    <string name="notif_channel_fcm_name">গুরুত্বপূর্ণ ঘোষণা ও বার্তা</string>
+    <string name="notif_channel_fcm_desc">ফায়ারবেস থেকে পাঠানো নোটিশ ও বিশেষ নোটিফিকেশন</string>
+
+    <!-- ViewModel & Repository Messages -->
+    <string name="msg_past_month_locked">বিগত মাসের হিসাব লকড, পরিবর্তন করা যাবে না</string>
+    <string name="msg_month_locked_toast">মাসিক হিসাব লক করা হয়েছে 🔒</string>
+    <string name="msg_month_unlocked_toast">সাময়িকভাবে আনলক করা হয়েছে — কাজ শেষে লক করুন 🔓</string>
+    <string name="sync_status_local_unauthenticated">লগইন নেই (লোকাল)</string>
+    <string name="sync_status_active">স্বয়ংক্রিয় ব্যাকআপ সক্রিয় (Synced)</string>
+    <string name="sync_not_logged_in">লগইন করা নেই</string>
+    <string name="sync_success_toast">স্বয়ংক্রিয় ক্লাউড সিঙ্ক সফল হয়েছে!</string>
+    <string name="sync_connection_error_fmt">ক্লাউড সংযোগ ত্রুটি: %1$s</string>
+    <string name="signout_offline_blocked">অফলাইনে লগআউট করা যাবে না। লগআউট করতে প্রথমে সক্রিয় ইন্টারনেট সংযোগ চালু করুন।</string>
+    <string name="signout_sync_incomplete">ক্লাউডের সাথে ডেটা সিঙ্ক সম্পন্ন হয়নি। ডেটা সুরক্ষায় লগআউট বাতিল করা হয়েছে।</string>
+    <string name="signout_server_unreachable">ইন্টারনেট বা সার্ভারে সংযোগ পাওয়া যাচ্ছে না। ডেটা সুরক্ষায় লগআউট বাতিল করা হয়েছে।</string>
+    <string name="signout_no_account">কোনো অ্যাকাউন্ট লগইন করা নেই</string>
+    <string name="signout_backup_verified">ক্লাউড ব্যাকআপ যাচাই সম্পন্ন</string>
+    <string name="signout_connection_lost">ইন্টারনেট সংযোগ বিচ্ছিন্ন হয়েছে। লগআউট বাতিল করা হয়েছে।</string>
+    <string name="signout_success">সফলভাবে লগআউট করা হয়েছে</string>
+    <string name="signout_failed_fmt">লগআউট ব্যর্থ হয়েছে (%1$s)।</string>
+
+    <!-- Profile Hub & Categorized Settings -->
+    <string name="edit_identity_title">ব্যক্তিগত তথ্য পরিবর্তন</string>
+    <string name="setup_edit_salary_btn">বেতন কাঠামো সেটআপ / পরিবর্তন</string>
+    <string name="salary_not_configured_hint">আপনার বেতন, ওটি রেট ও ভাতা সেট করতে নিচে ট্যাপ করুন</string>
+    <string name="settings_general_section">সাধারণ (General)</string>
+    <string name="settings_account_backup_section">অ্যাকাউন্ট</string>
+    <string name="settings_data_support_section">ডাটা, সহায়তা ও নীতিমালা</string>
+    <string name="settings_danger_zone_section">ডেঞ্জার জোন (Danger Zone)</string>
+    <string name="sign_in_sync_subtitle">সব হিসাব নিরাপদে ব্যাকআপ রাখতে সাইন-ইন করুন</string>
+    <string name="save_identity_btn">তথ্য সংরক্ষণ করুন</string>
+    <string name="save_salary_btn">বেতন নিয়ম সংরক্ষণ করুন</string>
+    <string name="identity_saved_toast">ব্যক্তিগত তথ্য সংরক্ষিত হয়েছে!</string>
+    <string name="salary_saved_toast">বেতন কাঠামো সংরক্ষিত হয়েছে!</string>
+
+    <!-- Guided Salary Onboarding & Step-by-Step Sheet -->
+    <string name="salary_setup_card_title">বেতন ও ওটি সেটআপ</string>
+    <string name="badge_setup_pending">সেটআপ বাকি</string>
+    <string name="salary_setup_intro">অটোমেটিক ওভারটাইম হিসাব পেতে ১ মিনিটে বেতন সেট করুন:</string>
+    <string name="salary_guide_step_1_title">হিসাব পদ্ধতি ও মাসিক বেতন দিন</string>
+    <string name="salary_guide_step_1_desc">স্বয়ংক্রিয় (সরকারি আইন) অথবা নিজস্ব নিয়ম</string>
+    <string name="salary_guide_step_2_title">তাৎক্ষণিক প্রতি ঘণ্টা ওটি রেট দেখুন</string>
+    <string name="salary_guide_step_2_desc">বেতন লেখার সাথে সাথেই অ্যাপ হিসাব করবে</string>
+    <string name="salary_guide_step_3_title">নাইট, টিফিন ও বোনাস (ঐচ্ছিক)</string>
+    <string name="salary_guide_step_3_desc">আপনার জন্য প্রযোজ্য না হলে খালি রাখতে পারেন</string>
+    <string name="start_salary_setup_btn">এখনই বেতন সেটআপ শুরু করুন</string>
+    <string name="badge_required">প্রয়োজনীয়</string>
+    <string name="badge_optional">ঐচ্ছিক</string>
+    <string name="sheet_step_1_title">ধাপ ১ • হিসাবের ধরন বেছে নিন</string>
+    <string name="sheet_step_2_title">ধাপ ২ • আপনার মাসিক বেতন দিন</string>
+    <string name="sheet_step_3_title">ধাপ ৩ • অতিরিক্ত বিল ও হাজিরা বোনাস</string>
+    <string name="sheet_step_3_hint">এই অংশগুলো ঐচ্ছিক — আপনার কারখানায় প্রযোজ্য না হলে খালি রেখেই সংরক্ষণ করতে পারবেন।</string>
+    <string name="auto_breakdown_no_edit_hint">স্বয়ংক্রিয় হিসাব (এগুলোতে কিছু লিখতে হবে না):</string>
+    <string name="example_gross_salary">যেমন: 16000</string>
+    <string name="example_custom_ot_rate">যেমন: 85</string>
+    <string name="example_night_bill">যেমন: 100</string>
+    <string name="example_tiffin_bill">যেমন: 50</string>
+    <string name="example_attendance_bonus">যেমন: 1000</string>
+    <string name="example_absent_days">যেমন: 2</string>
+
+    <!-- Salary Field Help Dialog Strings -->
+    <string name="salary_help_example_badge">উদাহরণ</string>
+    <string name="salary_help_got_it">বুঝেছি</string>
+    <string name="cd_field_help_fmt">%1$s সম্পর্কে তথ্য</string>
+
+    <string name="help_gross_salary_title">মাসিক মোট বেতন (Gross Salary)</string>
+    <string name="help_gross_salary_desc">ওভারটাইম ছাড়া আপনার প্রতি মাসের নিয়মিত মোট বেতন (মূল বেতন + বাসাভাড়া + চিকিৎসা + যাতায়াত + খাদ্য ভাতা) এখানে লিখুন। বাংলাদেশ শ্রম আইন অনুযায়ী অ্যাপ নিজে থেকেই মূল বেতন ও প্রতি ঘণ্টা ওটি রেট (বেসিক ÷ ১০৪) বের করে নেবে।</string>
+    <string name="help_gross_salary_example">ধরুন আপনার মাসিক মোট বেতন ১৬,০০০ টাকা—তাহলে এখানে 16000 লিখুন। অ্যাপ অটো মূল বেতন ৯,০৩৩ টাকা ও ওটি রেট ঘণ্টায় ৮৬.৮৬ টাকা হিসাব করবে।</string>
+
+    <string name="help_custom_salary_title">মাসিক মোট বা নির্ধারিত বেতন</string>
+    <string name="help_custom_salary_desc">কাস্টম মোডে আপনার কারখানার সাথে ঠিক করা মাসিক মোট বেতন এখানে লিখুন। এখানে শ্রম আইনের ৪টি ভাতা আলাদাভাবে যোগ হবে না, আর অনুপস্থিত থাকলে দৈনিক কর্তন (বেতন ÷ ৩০) এই টাকার ওপর হিসাব হবে।</string>
+    <string name="help_custom_salary_example">আপনার মাসিক নির্ধারিত বেতন ১৪,০০০ টাকা হলে 14000 লিখুন; আর শুধু পিস-রেট বা ঘণ্টাভিত্তিক কাজ করলে খালি রাখুন বা 0 দিন।</string>
+
+    <string name="help_custom_ot_rate_title">কাস্টম ওটি রেট (প্রতি ঘণ্টা)</string>
+    <string name="help_custom_ot_rate_desc">আপনার কারখানা বা প্রতিষ্ঠান প্রতি ১ ঘণ্টা ওভারটাইমের জন্য সরাসরি যে টাকা দেয় তা এখানে লিখুন। প্রতিদিনের ওটি এন্ট্রিতে এই রেট দিয়ে গুণ করে আয় হিসাব হবে।</string>
+    <string name="help_custom_ot_rate_example">প্রতি ঘণ্টা ওভারটাইমে ৮৫ টাকা পেলে এখানে 85 লিখুন। কোনো দিন ২ ঘণ্টা ওটি করলে অটো ১৭০ টাকা যোগ হবে।</string>
+
+    <string name="help_night_bill_title">নাইট বিল রেট (প্রতি রাত)</string>
+    <string name="help_night_bill_desc">রাতের শিফট বা অতিরিক্ত রাতের ডিউটি করলে কারখানা থেকে প্রতি রাতে যে বাড়তি বিল দেয় তা লিখুন। ওটি যোগ করার সময় নাইট বিল টিক দিলে এই টাকা যোগ হবে। না পেলে খালি রাখুন।</string>
+    <string name="help_night_bill_example">প্রতি রাতে নাইট বিল ১০০ টাকা হলে 100 লিখুন। মাসে ৪ রাত নাইট বিল টিক দিলে মোট ৪০০ টাকা যোগ হবে।</string>
+
+    <string name="help_tiffin_bill_title">টিফিন বিল রেট (প্রতি দিন)</string>
+    <string name="help_tiffin_bill_desc">ওভারটাইম বা অতিরিক্ত ডিউটির দিনে নাস্তা বা টিফিন বাবদ প্রতি দিন যে টাকা দেয় তা এখানে লিখুন। ওটি এন্ট্রিতে টিফিন টিক দিলে এই টাকা যোগ হবে। প্রযোজ্য না হলে খালি রাখুন।</string>
+    <string name="help_tiffin_bill_example">প্রতিদিন টিফিন বিল ৫০ টাকা হলে 50 লিখুন। মাসে ১০ দিন টিফিন পেলে মোট ৫০০ টাকা আয় হিসেবে যোগ হবে।</string>
+
+    <string name="help_attendance_bonus_title">হাজিরা বোনাস (Attendance Bonus)</string>
+    <string name="help_attendance_bonus_desc">নিয়মিত অফিস করলে কারখানা থেকে মাসে যে হাজিরা বোনাস পান তার পরিমাণ লিখুন। নিচের অনুপস্থিতি বা ছুটির সীমা পার না হলে মাসের মোট আয়ে এই বোনাস স্বয়ংক্রিয়ভাবে যোগ থাকবে।</string>
+    <string name="help_attendance_bonus_example">মাসিক হাজিরা বোনাস ১,০০০ টাকা হলে 1000 লিখুন। শর্ত পূরণ করলে মাস শেষে ১,০০০ টাকা যোগ দেখাবে।</string>
+
+    <string name="help_max_absent_title">বোনাস পাওয়ার অনুপস্থিতি সীমা</string>
+    <string name="help_max_absent_desc">মাসে সর্বোচ্চ কত দিন অনুপস্থিত (Absent) থাকলেও আপনার হাজিরা বোনাস কাটা যাবে না তা লিখুন। ১ দিন অনুপস্থিত হলেই বোনাস কাটা গেলে এটি খালি রাখুন বা 0 দিন।</string>
+    <string name="help_max_absent_example">0 দিলে ১ দিন অনুপস্থিত হলেই বোনাস কাটা যাবে। আর 1 দিলে ১ দিন অনুপস্থিত থাকলেও বোনাস পাবেন, কিন্তু ২ দিন হলে কাটা যাবে।</string>
+
+    <string name="help_max_leave_title">বোনাস পাওয়ার ছুটির অনুমোদিত সীমা</string>
+    <string name="help_max_leave_desc">মাসে সর্বোচ্চ কত দিন অনুমোদিত ছুটি (Leave) নিলেও হাজিরা বোনাস কাটা যাবে না তা লিখুন। আপনার কারখানায় অনুমোদিত ছুটিতে বোনাস না কাটলে এই ঘরটি সম্পূর্ণ খালি রাখুন।</string>
+    <string name="help_max_leave_example">২ দিন পর্যন্ত ছুটিতে বোনাস থাকলে 2 লিখুন (৩ দিন হলে কাটা যাবে)। আর ছুটি সবসময় বোনাস-মুক্ত হলে পাশের Clear (×) চেপে খালি রাখুন।</string>
+
+    <!-- Pay Slip PDF Ad Preparation Overlay -->
+    <string name="pdf_preparing_ad_title">পে স্লিপ PDF প্রস্তুত হচ্ছে</string>
+    <string name="pdf_preparing_ad_subtitle">অনুগ্রহ করে একটু অপেক্ষা করুন, আপনার ডকুমেন্ট প্রস্তুত হচ্ছে...</string>
+
+    <!-- Missing Salary Onboarding Guide Popup -->
+    <string name="salary_popup_title">আপনার বেতন কাঠামো সেট করুন</string>
+    <string name="salary_popup_later_btn">পরে সেট করুন</string>
+
+    <!-- Salary Structure Auto vs Custom Mode Guide Popup -->
+    <string name="salary_mode_guide_title">বেতন হিসাবের সঠিক নিয়ম বেছে নিন</string>
+    <string name="salary_mode_guide_subtitle">আপনার কোম্পানির নিয়ম অনুযায়ী নিচের যেকোনো একটি মোডে ট্যাপ করুন:</string>
+    <string name="salary_mode_auto_badge">জনপ্রিয় • শ্রম আইন</string>
+    <string name="salary_mode_auto_for_label">কাদের জন্য:</string>
+    <string name="salary_mode_how_label">সুবিধা:</string>
+    <string name="salary_mode_auto_for_desc">গার্মেন্টস বা স্ট্যান্ডার্ড কোম্পানিতে শ্রম আইন অনুযায়ী মূল বেতন ও ২× ওটি রেট চালু থাকলে।</string>
+    <string name="salary_mode_auto_why_desc">শুধু মোট বেতন দিলেই বেসিক, ভাতা ও ঘণ্টাপ্রতি ওটি রেট নিজে থেকেই হিসাব হয়ে যাবে।</string>
+    <string name="salary_mode_auto_select_btn">স্বয়ংক্রিয় মোড বেছে নিন</string>
+    <string name="salary_mode_custom_badge">নিজস্ব • ফিক্সড রেট</string>
+    <string name="salary_mode_custom_for_desc">কোম্পানিতে শ্রম আইনের বদলে ফিক্সড ওটি রেট (যেমন ৫০ বা ৮০ টাকা) ও নিজস্ব নিয়ম চললে।</string>
+    <string name="salary_mode_custom_why_desc">মাসিক বেতন এবং কোম্পানির নিজস্ব ঘণ্টাপ্রতি ওটি রেট সরাসরি বসিয়ে নিখুঁত হিসাব রাখতে পারবেন।</string>
+    <string name="salary_mode_custom_select_btn">কাস্টম মোড বেছে নিন</string>
+    <string name="cd_salary_mode_help">স্বয়ংক্রিয় ও কাস্টম হিসাব পদ্ধতির নির্দেশিকা দেখুন</string>
+    <string name="profile_running_month_scope_note">পরিবর্তনগুলো রানিং মাস ও নতুন মাসে প্রযোজ্য হবে; পূর্বের বা আলাদা সেট করা মাস অপরিবর্তিত থাকবে।</string>
+
+    <!-- RMG Info & Worker Hub ("তথ্য" Tab) -->
+    <string name="info_hub_title">আরএমজি তথ্য ও টুলস</string>
+    <string name="info_hub_subtitle">ওটি হিসাব, বেতন গ্রেড ও শ্রম আইন</string>
+
+    <!-- Quick Action Buttons -->
+    <string name="info_quick_actions_title">কুইক অ্যাকশন</string>
+    <string name="info_quick_ot_btn">কুইক ওটি হিসাব</string>
+    <string name="info_quick_call_16357_btn">কল ১৬৩৫৭</string>
+    <string name="info_quick_grades_btn">গ্রেড ১–৪</string>
+    <string name="info_quick_slip_service_btn">স্লিপ ও সার্ভিস</string>
+
+    <!-- Section Filter Chips -->
+    <string name="info_filter_all">সব</string>
+    <string name="info_filter_calculator">কুইক ওটি</string>
+    <string name="info_filter_helplines">হেল্পলাইন</string>
+    <string name="info_filter_grades">গ্রেড ১–৪</string>
+    <string name="info_filter_labor_law">শ্রম আইন</string>
+    <string name="info_filter_slip_service">স্লিপ ও সার্ভিস</string>
+
+    <!-- Section 1: Quick OT & Wage Calculator -->
+    <string name="info_calc_section_title">কুইক ওটি ও মজুরি ক্যালকুলেটর</string>
+    <string name="info_calc_section_subtitle">মাসিক খাতা পরিবর্তন না করেই দ্রুত ওটি ও ভাতার হিসাব দেখুন</string>
+    <string name="info_calc_mode_basic">বেসিক থেকে</string>
+    <string name="info_calc_mode_gross">মোট (Gross) থেকে</string>
+    <string name="info_calc_fill_profile_btn">প্রোফাইল থেকে নিন</string>
+    <string name="info_calc_basic_label">মূল বেতন / বেসিক (৳)</string>
+    <string name="info_calc_gross_label">মোট বেতন / গ্রস (৳)</string>
+    <string name="info_calc_ot_hours_label">ওটি ঘণ্টা</string>
+    <string name="info_calc_hourly_rate_label">ওটি রেট / ঘণ্টা</string>
+    <string name="info_calc_ot_earnings_label">মোট ওটি আয়</string>
+    <string name="info_calc_gross_total_label">মোট গ্রস বেতন</string>
+    <string name="info_calc_total_with_ot_label">গ্রস + ওটি মোট</string>
+    <string name="info_calc_allowances_breakdown">বেসিক: %1$s  •  বাড়িভাড়া (৫০%%): %2$s  •  চিকিৎসা: %3$s  •  যাতায়াত: %4$s  •  খাদ্য: %5$s</string>
+    <string name="info_calc_no_profile_salary">আপনার বর্তমান মাসের প্রোফাইলে এখনো বেতন সেট করা হয়নি।</string>
+
+    <!-- Section 2: RMG Labor Support Helplines (16357 & 16430) -->
+    <string name="info_helpline_section_title">শ্রমিক অধিকার ও আইনি সহায়তা</string>
+    <string name="info_helpline_section_subtitle">সরাসরি সরকারি শ্রম ও আইন সহায়তা নম্বর (কোনো বাড়তি পারমিশন লাগবে না)</string>
+    <string name="info_helpline_toll_free">টোল-ফ্রি</string>
+    <string name="info_helpline_24x7">২৪/৭ খোলা</string>
+    <string name="info_helpline_office_hours">অফিস সময়</string>
+    <string name="info_helpline_call_btn">কল</string>
+    <string name="info_helpline_copy_btn">কপি</string>
+    <string name="info_helpline_copied_fmt">%1$s কপি হয়েছে</string>
+    <string name="info_helpline_dialer_unavailable">এই ফোনে কল ডায়ালার অ্যাপ পাওয়া যায়নি।</string>
+    <string name="info_helpline_checklist_title">শ্রমিক হেল্পলাইনে (১৬৩৫৭) কল করার আগে</string>
+    <string name="info_helpline_checklist_body">কারখানার আইডি কার্ড, হাজিরা কার্ড ও সর্বশেষ পে-স্লিপ হাতের কাছে রাখুন।</string>
+
+    <string name="helpline_dife_title">শ্রমিক হেল্পলাইন (DIFE)</string>
+    <string name="helpline_dife_dept">কলকারখানা ও প্রতিষ্ঠান পরিদর্শন অধিদপ্তর</string>
+    <string name="helpline_dife_desc">বেতন ও ওটি বকেয়া, অন্যায় ছাঁটাই, মাতৃত্বকালীন ছুটি বা নিরাপত্তাহীনতার অভিযোগ করুন।</string>
+    <string name="helpline_legal_title">সরকারি আইনি সহায়তা</string>
+    <string name="helpline_legal_dept">জাতীয় আইনগত সহায়তা সংস্থা (NLASO)</string>
+    <string name="helpline_legal_desc">শ্রম সংক্রান্ত মামলায় শ্রমিকদের জন্য সম্পূর্ণ বিনামূল্যে সরকারি আইনি পরামর্শ ও আইনজীবী সহায়তা।</string>
+
+    <!-- Section 3: RMG Grades 1-4 Gazette 2023 -->
+    <string name="info_grades_section_title">গার্মেন্টস গ্রেড ও বেতন কাঠামো (১–৪)</string>
+    <string name="info_grades_section_subtitle">সরকারি গেজেট (ডিসেম্বর ২০২৩): মূল বেতন, ৫০% বাড়িভাড়া, চিকিৎসা ৳৭৫০, যাতায়াত ৳৪৫০, খাদ্য ৳১,২৫০</string>
+    <string name="rmg_grade_1_title">গ্রেড ১ (সর্বোচ্চ)</string>
+    <string name="rmg_grade_1_roles">সিনিয়র অপারেটর, সিনিয়র কাটার, সিনিয়র কোয়ালিটি ইন্সপেক্টর</string>
+    <string name="rmg_grade_2_title">গ্রেড ২</string>
+    <string name="rmg_grade_2_roles">অপারেটর, কাটার ম্যান, কোয়ালিটি ইন্সপেক্টর, আয়রন ম্যান</string>
+    <string name="rmg_grade_3_title">গ্রেড ৩</string>
+    <string name="rmg_grade_3_roles">জুনিয়র অপারেটর, জুনিয়র কাটার, জুনিয়র কোয়ালিটি ইন্সপেক্টর</string>
+    <string name="rmg_grade_4_title">গ্রেড ৪ (এন্ট্রি লেভেল)</string>
+    <string name="rmg_grade_4_roles">হেলপার, সুতা কাটা, লাইন অ্যাসিস্ট্যান্ট</string>
+    <string name="info_grade_basic_label">মূল বেতন</string>
+    <string name="info_grade_house_rent_label">বাড়িভাড়া (৫০%)</string>
+    <string name="info_grade_medical_label">চিকিৎসা</string>
+    <string name="info_grade_transport_label">যাতায়াত</string>
+    <string name="info_grade_food_label">খাদ্য</string>
+    <string name="info_grade_gross_label">সর্বমোট ন্যূনতম</string>
+    <string name="info_grade_ot_rate_label">আইনগত ওটি রেট</string>
+    <string name="info_grade_use_in_calc_btn">কুইক ওটিতে বসান</string>
+
+    <!-- Section 4: Bangladesh Labor Law 2006 Guide -->
+    <string name="info_law_section_title">বাংলাদেশ শ্রম আইন ২০০৬ গাইড</string>
+    <string name="info_law_section_subtitle">যেকোনো বিষয়ে ট্যাপ করে শ্রমিকদের মূল অধিকার ও নিয়মাবলি দেখুন</string>
+    <string name="law_topic_ot_title">ওভারটাইম ও কর্মঘণ্টা</string>
+    <string name="law_topic_ot_ref">ধারা ১০০, ১০২ ও ১০৮</string>
+    <string name="law_topic_ot_summary">স্বাভাবিক ডিউটি ৮ ঘণ্টা/দিন ও ৪৮ ঘণ্টা/সপ্তাহ; ওটি মূল বেতনের দ্বিগুণ হারে।</string>
+    <string name="law_topic_ot_p1">স্বাভাবিক কর্মঘণ্টা দৈনিক ৮ ঘণ্টা (সপ্তাহে ৪৮ ঘণ্টা)। ওটিসহ সর্বোচ্চ দৈনিক ১০ ঘণ্টা ও সপ্তাহে ৬০ ঘণ্টা (বছরে গড়ে সপ্তাহে ৫৬ ঘণ্টা)।</string>
+    <string name="law_topic_ot_p2">আইনগত ওটি রেট = (মূল বেতন ÷ ২০৮) × ২ = মূল বেতন ÷ ১০৪ টাকা/ঘণ্টা।</string>
+    <string name="law_topic_ot_p3">সাপ্তাহিক বা উৎসব ছুটির দিনে কাজ করলে ১ দিন বিকল্প ছুটি ও দ্বিগুণ মজুরি প্রাপ্য।</string>
+
+    <string name="law_topic_leave_title">ছুটি ও উৎসব ছুটি</string>
+    <string name="law_topic_leave_ref">ধারা ১০৩ ও ১১৫–১১৮</string>
+    <string name="law_topic_leave_summary">নৈমিত্তিক ১০ দিন, অসুস্থতা ১৪ দিন, অর্জিত ছুটি (প্রতি ১৮ কর্মদিবসে ১ দিন) ও ১১+ উৎসব ছুটি।</string>
+    <string name="law_topic_leave_p1">নৈমিত্তিক ছুটি (CL): বছরে ১০ দিন পূর্ণ বেতনে (পরের বছরে জমা হয় না)।</string>
+    <string name="law_topic_leave_p2">অসুস্থতাজনিত ছুটি (SL): বছরে ১৪ দিন পূর্ণ বেতনে (মেডিকেল সনদ সাপেক্ষে)।</string>
+    <string name="law_topic_leave_p3">অর্জিত ছুটি (EL): ১ বছর পর প্রতি ১৮ কর্মদিবসে ১ দিন করে জমা হয়; চাকরি ছাড়ার সময় নগদায়নযোগ্য।</string>
+    <string name="law_topic_leave_p4">উৎসব ছুটি: বছরে কমপক্ষে ১১ দিন সবেতন উৎসব ছুটি প্রাপ্য।</string>
+
+    <string name="law_topic_maternity_title">মাতৃত্বকালীন ছুটি ও সুরক্ষা</string>
+    <string name="law_topic_maternity_ref">ধারা ৪৫–৫০</string>
+    <string name="law_topic_maternity_summary">১২০ দিন (১৬ সপ্তাহ) সবেতন মাতৃত্বকালীন ছুটি এবং চাকরির নিরাপত্তা।</string>
+    <string name="law_topic_maternity_p1">কারখানায় কমপক্ষে ৬ মাস অবিচ্ছিন্ন চাকরি পূর্ণ হলে এই সুবিধা প্রাপ্য।</string>
+    <string name="law_topic_maternity_p2">সন্তান প্রসবের আগে ও পরে মোট ১২০ দিন (১৬ সপ্তাহ) গড় দৈনিক মজুরি অনুযায়ী সবেতন ছুটি।</string>
+    <string name="law_topic_maternity_p3">মাতৃত্বকালীন ছুটিতে থাকাকালে কোনো নারী শ্রমিককে চাকরিচ্যুত বা ছাঁটাই করা আইনত নিষিদ্ধ।</string>
+
+    <string name="law_topic_bonus_title">উৎসব বোনাস ও হাজিরা বোনাস</string>
+    <string name="law_topic_bonus_ref">শ্রম বিধি ১১১ ও RMG নিয়ম</string>
+    <string name="law_topic_bonus_summary">বছরে ২টি উৎসব বোনাস (১ বছর পূর্ণ হলে মূল বেতনের ১০০%) ও হাজিরা বোনাস।</string>
+    <string name="law_topic_bonus_p1">কমপক্ষে ১ বছর চাকরি পূর্ণ হলে বছরে ২টি উৎসব বোনাস (প্রতিটিতে অন্তত ১ মাসের মূল বেতনের সমান) প্রাপ্য।</string>
+    <string name="law_topic_bonus_p2">১ বছরের কম চাকরির ক্ষেত্রে প্রতিষ্ঠানের নীতিমালা অনুযায়ী আনুপাতিক বোনাস দেওয়া হয়।</string>
+    <string name="law_topic_bonus_p3">হাজিরা বোনাস কারখানার নিজস্ব নিয়ম অনুযায়ী বিনা অনুপস্থিতিতে পূর্ণ মাস কাজের ভিত্তিতে প্রদেয়।</string>
+
+    <string name="law_topic_notice_title">পদত্যাগ ও নোটিশ পিরিয়ড</string>
+    <string name="law_topic_notice_ref">ধারা ২৬ ও ২৭</string>
+    <string name="law_topic_notice_summary">স্থায়ী শ্রমিকের পদত্যাগে ৬০ দিনের নোটিশ; ৫+ বছরে সার্ভিস বেনিফিট সুবিধা।</string>
+    <string name="law_topic_notice_p1">স্থায়ী শ্রমিক পদত্যাগ করতে চাইলে ৬০ দিনের লিখিত নোটিশ দিতে হবে (অথবা নোটিশের পরিবর্তে সমপরিমাণ মজুরি)।</string>
+    <string name="law_topic_notice_p2">পদত্যাগের ক্ষেত্রে: ৫ থেকে &lt;১০ বছর চাকরিতে প্রতি বছর ১৪ দিনের, এবং ১০+ বছরে প্রতি বছর ৩০ দিনের মূল বেতন।</string>
+    <string name="law_topic_notice_p3">মালিক কর্তৃক টার্মিনেশনে (১+ বছর চাকরি) প্রতি পূর্ণ বছরের জন্য ৩০ দিনের মূল বেতন ও অর্জিত ছুটি নগদায়ন প্রাপ্য।</string>
+
+    <!-- Section 5: Pay Slip Verifier & Service Benefit Calculator -->
+    <string name="info_slip_service_title">বেতন-স্লিপ যাচাই ও সার্ভিস বেনিফিট</string>
+    <string name="info_slip_service_subtitle">কারখানার পে-স্লিপ মিলিয়ে দেখুন বা চাকরি ছাড়ার প্রাপ্য হিসাব করুন</string>
+    <string name="info_subtab_slip_verify">স্লিপ যাচাই</string>
+    <string name="info_subtab_service_benefit">সার্ভিস বেনিফিট</string>
+    <string name="info_slip_load_month_btn">চলতি মাস লোড করুন</string>
+    <string name="info_slip_paid_ot_label">কারখানা প্রদত্ত ওটি (৳)</string>
+    <string name="info_slip_paid_net_label">কারখানা প্রদত্ত মোট/নিট বেতন (৳)</string>
+    <string name="info_slip_bonus_label">হাজিরা / অন্যান্য বোনাস (৳)</string>
+    <string name="info_slip_deductions_label">মোট কর্তন (৳)</string>
+    <string name="info_slip_expected_ot_label">প্রাপ্য ওটি (আইন অনুযায়ী)</string>
+    <string name="info_slip_expected_net_label">প্রাপ্য নিট বেতন</string>
+    <string name="info_slip_status_match">হিসাব সঠিক আছে</string>
+    <string name="info_slip_status_underpaid_fmt">প্রাপ্যের চেয়ে %1$s কম দেওয়া হয়েছে</string>
+    <string name="info_slip_status_overpaid_fmt">প্রাপ্যের চেয়ে %1$s বেশি হয়েছে</string>
+    <string name="info_slip_status_hint">যাচাই করতে মূল বেতন, ওটি ঘণ্টা ও কারখানা প্রদত্ত টাকার অঙ্ক লিখুন।</string>
+    <string name="info_slip_ot_diff_fmt">ওটি পার্থক্য: %1$s</string>
+
+    <string name="info_service_resignation">স্বেচ্ছায় পদত্যাগ</string>
+    <string name="info_service_termination">টার্মিনেশন (মালিক কর্তৃক)</string>
+    <string name="info_service_years_label">চাকরির পূর্ণ বছর</string>
+    <string name="info_service_el_days_label">জমা থাকা অর্জিত ছুটি (দিন)</string>
+    <string name="info_service_rate_per_year_fmt">আইনি হার: বছরে %1$d দিনের মূল বেতন</string>
+    <string name="info_service_benefit_amount_label">সার্ভিস বেনিফিট</string>
+    <string name="info_service_el_encashment_label">অর্জিত ছুটি নগদায়ন</string>
+    <string name="info_service_total_receivable_label">সম্ভাব্য মোট প্রাপ্য</string>
+    <string name="info_service_notice_hint_fmt">লিখিত নোটিশ পিরিয়ড: %1$d দিন। কারখানার গ্র্যাচুইটি এর বেশি হলে বড় অঙ্কটি প্রযোজ্য হবে।</string>
+    <string name="info_service_under_5y_note">ধারা ২৭ অনুযায়ী ৫ বছরের কম চাকরিতে পদত্যাগে সার্ভিস বেনিফিট প্রযোজ্য নয় (তবে জমা থাকা অর্জিত ছুটি নগদায়ন পাবেন)।</string>
+
+    <!-- Info Hub Modern Emerald-Slate & Floating Tool Dock -->
+    <string name="info_back_to_hub">হাব</string>
+    <string name="info_hub_live_rate_fmt">ওটি রেট: %1$s/ঘণ্টা</string>
+    <string name="info_hub_no_rate_prompt">প্রোফাইলে বেসিক সেট করুন</string>
+    <string name="info_hub_directory_title">গার্মেন্টস টুলস ও গাইড</string>
+    <string name="info_hub_tile_calc_sub">তাৎক্ষণিক ওটি ও ভাতার হিসাব</string>
+    <string name="info_hub_tile_grades_sub">গেজেট ২০২৩ (৳১২,৫০০ থেকে)</string>
+    <string name="info_hub_tile_law_sub">৫টি মূল শ্রম আইন</string>
+    <string name="info_hub_tile_slip_sub">পে-স্লিপ যাচাই ও সার্ভিস প্রাপ্য</string>
+    <string name="info_dock_hub">হাব</string>
+    <string name="info_dock_ot">ওটি</string>
+    <string name="info_dock_grades">গ্রেড</string>
+    <string name="info_dock_law">আইন</string>
+    <string name="info_dock_slip">স্লিপ</string>
+    <string name="info_slip_adjustments_toggle">বোনাস ও কর্তন (ঐচ্ছিক)</string>
+
+    <string name="info_grade_table_title">গ্রেড ৪–১ তুলনামূলক বেতন টেবিল</string>
+    <string name="info_grade_col_grade">গ্রেড</string>
+    <string name="info_grade_col_basic">বেসিক</string>
+    <string name="info_grade_col_gross">মোট (গ্রস)</string>
+    <string name="info_grade_col_ot">ওটি/ঘণ্টা</string>
+    <string name="info_grade_tap_hint">বিস্তারিত ভাতা দেখতে বা ক্যালকুলেটরে নিতে যেকোনো সারিতে ট্যাপ করুন</string>
+
+    <string name="info_law_search_hint">শ্রম আইন খুঁজুন (ছুটি, বোনাস, নোটিশ)…</string>
+    <string name="info_law_no_results">কোনো মিল পাওয়া যায়নি</string>
+    <string name="info_law_no_results_hint">অন্য কীওয়ার্ড লিখুন বা সার্চ মুছুন।</string>
+
+    <string name="info_copy_summary_btn">রেজাল্ট কপি</string>
+    <string name="info_share_summary_btn">শেয়ার করুন</string>
+    <string name="info_summary_copied_toast">হিসাবের সারাংশ ক্লিপবোর্ডে কপি হয়েছে</string>
+    <string name="info_share_chooser_title">হিসাবের সারাংশ শেয়ার করুন</string>
+
+    <!-- গ্লোবাল অ্যাপ সার্চ (Android 13 স্টাইল) -->
+    <string name="global_search_hint">যেকোনো সেটিং, ওটি রেকর্ড বা তথ্য খুঁজুন…</string>
+    <string name="global_search_input_placeholder">যেকোনো শব্দ লিখুন (যেমন: ওটি, বেতন, বোনাস, ১৬৩৫৭)…</string>
+    <string name="global_search_shortcut_badge">সার্চ</string>
+    <string name="global_search_matches_fmt">%1$dটি মিল পাওয়া গেছে</string>
+    <string name="global_search_empty_title">কোনো মিল পাওয়া যায়নি</string>
+    <string name="global_search_empty_hint">ছোট একটি শব্দ, তারিখ বা বাংলা/ইংরেজি শব্দ লিখে চেষ্টা করুন।</string>
+    <string name="global_search_clear_btn">সার্চ মুছুন</string>
+    <string name="global_search_quick_chips_title">দ্রুত সার্চ</string>
+    <string name="global_search_popular_title">সব ফিচার ও সেটিংস</string>
+    <string name="global_search_filter_all">সব</string>
+    <string name="global_search_filter_settings">সেটিংস</string>
+    <string name="global_search_filter_records">রেকর্ড</string>
+    <string name="global_search_filter_info">হিসাব ও তথ্য</string>
+    <string name="global_search_cd_verified">ম্যাচ নিশ্চিত</string>
+    <string name="global_search_cd_back">সার্চ বন্ধ করুন</string>
+
+    <string name="search_crumb_home">হোম</string>
+    <string name="search_crumb_ot_list">ওটি তালিকা</string>
+    <string name="search_crumb_piece_slip">পিস ও স্লিপ</string>
+    <string name="search_crumb_info">তথ্য ও হিসাব</string>
+    <string name="search_crumb_profile">প্রোফাইল</string>
+    <string name="search_crumb_settings">প্রোফাইল › সেটিংস</string>
+
+    <string name="search_item_auto_mode_sub">বেসিক, বাড়ি ভাড়া, চিকিৎসা ৳৭৫০, খাদ্য ও যাতায়াত ভাতা</string>
+    <string name="search_item_custom_mode_sub">কারখানার নিজস্ব বেতন ও কাস্টম ওটি রেট</string>
+    <string name="search_item_identity_sub">নাম, কারখানা, পদবী, আইডি নম্বর ও গ্রেড পরিবর্তন</string>
+    <string name="search_item_ot_record_title_fmt">%1$s • %2$s</string>
+    <string name="search_item_ot_record_sub_fmt">%1$s • %2$s</string>
+    <string name="search_item_piece_record_sub_fmt">%1$s • %2$s পিস • %3$s</string>
+    <string name="search_item_deduction_sub_fmt">%1$s • %2$s</string>
+    <string name="search_item_pay_slip_pdf_title">পে-স্লিপ ও PDF ডাউনলোড</string>
+    <string name="search_item_pay_slip_pdf_sub">মাসিক বেতন-স্লিপ, PDF সেভ ও হোয়াটসঅ্যাপ শেয়ার</string>
+    <string name="search_item_bonus_rules_title">হাজিরা বোনাস ও অনুপস্থিতি/ছুটির সীমা</string>
+    <string name="search_item_bonus_rules_sub">মাসিক হাজিরা বোনাস ও বোনাস কাটার শর্ত সেট করুন</string>
+    <string name="search_item_night_bill_sub">প্রতি রাতের নাইট বিল রেট সেট করুন</string>
+    <string name="search_item_tiffin_bill_sub">প্রতি শিফটের টিফিন বিল রেট সেট করুন</string>
+    <string name="search_item_language_sub">সিস্টেম ডিফল্ট, বাংলা, ইংরেজি, হিন্দি, তামিল বা আরবি বেছে নিন</string>
+    <string name="search_item_cloud_sync_sub">গুগল অ্যাকাউন্টে অটো ব্যাকআপ ও রিস্টোর চালু করুন</string>
+
+    <!-- Bank-Statement PDF Export Strings -->
+    <string name="pdf_page_fmt">পৃষ্ঠা %1$d</string>
+    <string name="pdf_statement_header_title">মাসিক ওটি ও পিস-রেট স্টেটমেন্ট (%1$s)</string>
+    <string name="pdf_ot_statement_title">১. দৈনিক ওভারটাইম ও শিফট স্টেটমেন্ট</string>
+    <string name="pdf_piece_statement_title">২. পিস-রেট কাজের বিস্তারিত স্টেটমেন্ট</string>
+    <string name="pdf_deduction_statement_title">৩. অগ্রিম ও আপন বাজার লেনদেন</string>
+    <string name="pdf_col_date">তারিখ</string>
+    <string name="pdf_col_shift_allowances">শিফট ও ভাতা</string>
+    <string name="pdf_col_ot_hours">ওটি ঘণ্টা</string>
+    <string name="pdf_col_amount">মোট টাকা</string>
+    <string name="pdf_col_work_item">কাজের নাম</string>
+    <string name="pdf_col_pieces">পিস</string>
+    <string name="pdf_col_rate">দর/পিস</string>
+    <string name="pdf_col_type">ধরন</string>
+    <string name="pdf_col_description">বিবরণ</string>
+    <string name="pdf_col_deduction">কর্তন টাকা</string>
+    <string name="pdf_total_ot_summary_fmt">মোট ওটি (নাইট: %1$s | টিফিন: %2$s)</string>
+    <string name="pdf_total_piece_summary">মোট পিস-রেট আয়</string>
+    <string name="pdf_total_deduction_summary">মোট অগ্রিম ও আপন বাজার কর্তন</string>
+    <string name="pdf_no_ot_entries">এই মাসে কোনো ওভারটাইম বা শিফট এন্ট্রি নেই।</string>
+    <string name="pdf_no_piece_entries">এই মাসে কোনো পিস-রেট কাজের এন্ট্রি নেই।</string>
+    <string name="pdf_hrs_short_fmt">%1$s ঘ.</string>
+    <string name="pdf_pcs_short_fmt">%1$s পিস</string>
+    <string name="pdf_type_advance">অগ্রিম</string>
+    <string name="pdf_type_apon_bazar">আপন বাজার</string>
+
+    <!-- Annual Earned Leave Strings -->
+    <string name="el_card_title_fmt">অর্জিত ছুটি (%1$s)</string>
+    <string name="el_card_earned_badge_fmt">%1$s দিন জমা</string>
+    <string name="el_card_present_days_fmt">উপস্থিতি: %1$s দিন</string>
+    <string name="el_card_next_leave_fmt">পরবর্তী ছুটি: %1$s দিন বাকি</string>
+    <string name="el_card_cycle_progress_fmt">%1$s / %2$s দিন</string>
+    <string name="el_card_law_rule_short">প্রতি ১৮ দিনে ১ দিন</string>
+    <string name="el_dialog_title_fmt">অর্জিত ছুটির হিসাব (%1$s)</string>
+    <string name="el_dialog_earned_summary_fmt">%2$s দিন উপস্থিতিতে %1$s দিন অর্জিত ছুটি</string>
+    <string name="el_dialog_row_regular_shifts">নিয়মিত, দিন ও রাত শিফট</string>
+    <string name="el_dialog_row_holiday_worked">ছুটির দিনে ওটি (০+ ঘণ্টা)</string>
+    <string name="el_dialog_row_holiday_zero_ot">ছুটির দিনে ০ ওটি (অনুপস্থিত গণ্য)</string>
+    <string name="el_dialog_row_absent">অনুপস্থিত (গণ্য নয়)</string>
+    <string name="el_dialog_row_leave_off">ছুটি ও সাপ্তাহিক ছুটি (গণ্য নয়)</string>
+    <string name="el_days_value_fmt">%1$s দিন</string>
+    <string name="el_dialog_law_note">বাংলাদেশ শ্রম আইন ধারা ১১৭ অনুযায়ী ১ জানুয়ারি–৩১ ডিসেম্বর %1$s সালের মধ্যে প্রতি ১৮ কর্মদিবসে ১ দিন অর্জিত ছুটি গণনা করা হয়েছে।</string>
+    <string name="el_dialog_open_service_benefit">সার্ভিস বেনিফিট দেখুন</string>
+    <string name="el_holiday_zero_ot_hint">অর্জিত ছুটি নোট: ছুটির দিনে ওটি ঘণ্টা ০-এর বেশি থাকলে তবেই উপস্থিত হিসেবে গণনা হবে; ০.০ থাকলে অনুপস্থিত ধরা হবে।</string>
+    <string name="info_service_el_auto_badge_fmt">অটো হিসাব (%1$s: %2$s দিন উপস্থিত → %3$s দিন অর্জিত ছুটি)। প্রয়োজনে হাতে বদলাতে পারবেন।</string>
+    <string name="info_service_el_reset_auto_fmt">হাতে পরিবর্তিত • অটো হিসাবে ফিরুন (%1$s দিন)</string>
+
+    <!-- Privacy Security & Stealth Cover Mode -->
+    <string name="app_name_calc">ক্যালকুলেটর</string>
+    <string name="app_name_ledger">দৈনিক খরচ খাতা</string>
+    <string name="settings_privacy_security_section">প্রাইভেসি সিকিউরিটি</string>
+    <string name="privacy_security_title">প্রাইভেসি সিকিউরিটি</string>
+    <string name="privacy_security_status_off">বন্ধ (স্বাভাবিক মোড)</string>
+    <string name="privacy_security_status_on_fmt">চালু • %1$s</string>
+    <string name="privacy_security_dialog_desc">কোনো পিন লক ছাড়াই অ্যাপটি স্বাভাবিক ক্যালকুলেটর বা খরচ খাতার ছদ্মবেশে চলবে। কভারে গোপন কোড লিখে = চাপলেই আসল অ্যাপ খুলবে। যেকোনো সময় এখান থেকে বন্ধ করলে আবার স্বাভাবিক অ্যাপ হয়ে যাবে।</string>
+    <string name="privacy_master_switch_label">প্রাইভেসি সিকিউরিটি চালু করুন</string>
+    <string name="privacy_cover_type_title">ছদ্মবেশের ধরন</string>
+    <string name="privacy_cover_calc">রিয়েল ক্যালকুলেটর</string>
+    <string name="privacy_cover_calc_sub">স্বাভাবিক কাজের পকেট ক্যালকুলেটর হিসেবে খুলবে</string>
+    <string name="privacy_cover_ledger">দৈনিক বাজার ও খরচ খাতা</string>
+    <string name="privacy_cover_ledger_sub">ব্যক্তিগত দৈনিক বাজার ও খরচের খাতা হিসেবে খুলবে</string>
+    <string name="privacy_secret_code_title">গোপন প্রবেশ কোড (৪–৬ সংখ্যা)</string>
+    <string name="privacy_secret_code_configured">গোপন কোড সেট করা আছে (কভারে কোড লিখে = চাপুন)</string>
+    <string name="privacy_secret_code_hint">৪–৬ সংখ্যার গোপন কোড লিখুন</string>
+    <string name="privacy_secret_code_confirm_hint">কোডটি আবার লিখুন</string>
+    <string name="privacy_secret_code_invalid">অনুগ্রহ করে ৪ থেকে ৬ ডিজিটের সংখ্যা দিন।</string>
+    <string name="privacy_secret_code_mismatch">দুটি কোড মেলেনি।</string>
+    <string name="privacy_secret_code_saved">গোপন কোড সেভ হয়েছে</string>
+    <string name="privacy_save_code_btn">কোড সেভ করুন</string>
+    <string name="privacy_change_code_btn">গোপন কোড পরিবর্তন করুন</string>
+    <string name="privacy_recents_toggle">রিসেন্ট অ্যাপসে অটো কভার সুরক্ষা</string>
+    <string name="privacy_recents_sub">অ্যাপ ছাড়ার আগেই কভারে সুইচ করবে (কোনো ব্ল্যাক স্ক্রিন ঝুঁকি নেই)</string>
+    <string name="privacy_notif_toggle">নিরপেক্ষ নোটিফিকেশন</string>
+    <string name="privacy_notif_sub">দৈনিক রিমাইন্ডার নোটিফিকেশনে ওভারটাইম কথাটি দেখাবে না</string>
+    <string name="privacy_preview_cover_btn">এখনই কভার টেস্ট করুন</string>
+    <string name="privacy_turn_on_need_code">চালু করতে আগে ৪–৬ সংখ্যার গোপন কোড ও রিকভারি প্রশ্ন সেভ করুন।</string>
+    <string name="privacy_enabled_toast">প্রাইভেসি সিকিউরিটি চালু হয়েছে</string>
+    <string name="privacy_disabled_toast">প্রাইভেসি সিকিউরিটি বন্ধ হয়েছে — স্বাভাবিক মোড চালু</string>
+    <string name="privacy_active_bar_label">প্রাইভেসি সিকিউরিটি চালু</string>
+    <string name="privacy_quick_hide_btn">এখনই লুকান</string>
+
+    <!-- Security Question & Zero-Data-Loss Recovery -->
+    <string name="privacy_recovery_title">কোড ভুলে গেলে রিকভারি সুরক্ষা</string>
+    <string name="privacy_recovery_configured">রিকভারি সিকিউরিটি প্রশ্ন সেট করা আছে</string>
+    <string name="privacy_recovery_change_btn">সিকিউরিটি প্রশ্ন পরিবর্তন করুন</string>
+    <string name="privacy_recovery_question_label">সিকিউরিটি প্রশ্ন বাছাই করুন</string>
+    <string name="privacy_q_mother_nickname">আপনার মায়ের ডাকনাম কী?</string>
+    <string name="privacy_q_birth_year">আপনার জন্ম সাল কত?</string>
+    <string name="privacy_q_home_district">আপনার নিজ জেলার নাম কী?</string>
+    <string name="privacy_q_favorite_food">আপনার প্রিয় খাবার কী?</string>
+    <string name="privacy_q_custom">নিজের প্রশ্ন লিখুন</string>
+    <string name="privacy_custom_question_hint">আপনার নিজস্ব প্রশ্ন লিখুন</string>
+    <string name="privacy_answer_hint">রিকভারি উত্তর লিখুন (কমপক্ষে ২ অক্ষর)</string>
+    <string name="privacy_answer_invalid">অনুগ্রহ করে কমপক্ষে ২ অক্ষরের উত্তর লিখুন।</string>
+    <string name="privacy_custom_q_invalid">অনুগ্রহ করে আগে নিজস্ব প্রশ্নটি লিখুন।</string>
+    <string name="privacy_save_recovery_btn">সিকিউরিটি প্রশ্ন সেভ করুন</string>
+    <string name="privacy_recovery_saved">সিকিউরিটি প্রশ্ন সেভ হয়েছে</string>
+    <string name="privacy_recovery_how_to_tip">কখনো গোপন কোড ভুলে গেলে: কভার স্ক্রিনের উপরের টাইটেলে কিছুক্ষণ চেপে ধরে রাখুন (Long Press)। সিকিউরিটি প্রশ্ন অথবা গুগল অ্যাকাউন্ট যাচাই করে কোনো ডাটা না হারিয়েই প্রবেশ করতে পারবেন।</string>
+    <string name="recovery_sheet_title">অ্যাক্সেস যাচাই ও রিসেট</string>
+    <string name="recovery_sheet_desc">নতুন কোড সেট করতে বা স্বাভাবিক মোডে ফিরতে আপনার পরিচয় যাচাই করুন। আপনার সব সেভ করা ডাটা ১০০% সুরক্ষিত থাকবে।</string>
+    <string name="recovery_method_question_title">পদ্ধতি ১: সিকিউরিটি প্রশ্ন (অফলাইন)</string>
+    <string name="recovery_no_question_note">এই প্রোফাইলে কোনো সিকিউরিটি প্রশ্ন সেট করা হয়নি।</string>
+    <string name="recovery_answer_input_label">আপনার উত্তর</string>
+    <string name="recovery_verify_answer_btn">উত্তর যাচাই করুন</string>
+    <string name="recovery_wrong_answer">উত্তরটি সঠিক নয়। আবার চেষ্টা করুন।</string>
+    <string name="recovery_method_google_title">পদ্ধতি ২: গুগল অ্যাকাউন্ট যাচাই</string>
+    <string name="recovery_google_account_fmt">সাইন-ইন করা অ্যাকাউন্ট: %1$s</string>
+    <string name="recovery_google_verify_btn">গুগল দিয়ে যাচাই করুন</string>
+    <string name="recovery_google_verifying">গুগল অ্যাকাউন্ট যাচাই করা হচ্ছে…</string>
+    <string name="recovery_google_not_signed_in">অ্যাপে কোনো গুগল অ্যাকাউন্ট সাইন-ইন করা নেই। উপরের সিকিউরিটি প্রশ্ন ব্যবহার করুন।</string>
+    <string name="recovery_google_mismatch">বাছাই করা গুগল অ্যাকাউন্ট সাইন-ইন করা অ্যাকাউন্টের সাথে মেলেনি।</string>
+    <string name="recovery_verified_badge">পরিচয় যাচাই সফল — সব ডাটা অক্ষত আছে</string>
+    <string name="recovery_new_code_hint">নতুন ৪–৬ সংখ্যার কোড লিখুন</string>
+    <string name="recovery_save_unlock_btn">নতুন কোড সেভ করে খুলুন</string>
+    <string name="recovery_disable_open_btn">প্রাইভেসি সিকিউরিটি বন্ধ করে খুলুন</string>
+
+    <!-- Neutral Stealth Notifications -->
+    <string name="notif_stealth_title">দৈনিক হিসাব রিমাইন্ডার</string>
+    <string name="notif_stealth_body">আজকের ব্যক্তিগত দৈনিক হিসাব আপডেট করতে ভুলবেন না।</string>
+    <string name="notif_stealth_subtext">দৈনিক নোট</string>
+
+    <!-- Decoy Covers -->
+    <string name="calc_cover_title">ক্যালকুলেটর</string>
+    <string name="ledger_cover_title">দৈনিক খরচ খাতা</string>
+    <string name="ledger_total_expense_label">মোট খরচ</string>
+    <string name="ledger_quick_calc_label">টাকা / দ্রুত হিসাব</string>
+    <string name="ledger_quick_calc_hint">যেমন: ২৫০+১৫০</string>
+    <string name="ledger_item_title_hint">বিবরণ (যেমন: চাল, সবজি, যাতায়াত)</string>
+    <string name="ledger_add_btn">খরচে যোগ করুন</string>
+    <string name="ledger_empty_hint">এখনো কোনো খরচ যোগ করা হয়নি। ওপরে দৈনিক খরচ লিখুন।</string>
+    <string name="ledger_delete_cd">এন্ট্রি মুছুন</string>
+    <string name="ledger_default_item_name">দৈনিক খরচ</string>
+
+    <!-- Punch-Time Auto OT -->
+    <string name="ot_mode_quick_hours">দ্রুত ঘণ্টা</string>
+    <string name="ot_mode_punch_time">পাঞ্চ টাইম</string>
+    <string name="punch_in_time_label">প্রবেশ সময় (In)</string>
+    <string name="punch_out_time_label">প্রস্থান সময় (Out)</string>
+    <string name="punch_break_label">বিরতি / লাঞ্চ</string>
+    <string name="punch_break_none">০ মি.</string>
+    <string name="punch_break_30">৩০ মি.</string>
+    <string name="punch_break_60">১ ঘণ্টা</string>
+    <string name="punch_duty_hours_fmt">%1$d ঘ. রেগুলার ডিউটি</string>
+    <string name="punch_summary_fmt">মোট %1$s • বিরতি %2$s • ওটি %3$s ঘ.</string>
+    <string name="punch_midnight_cross_hint">রাত পার হওয়া নাইট শিফট শনাক্ত হয়েছে</string>
+    <string name="punch_tiffin_suggested_hint">রাত ৯টার পর ডিউটি — টিফিন বিল সাজেস্টেড</string>
+    <string name="punch_zero_ot_hint">মোট কাজ রেগুলার ডিউটির বেশি হয়নি</string>
+    <string name="punch_apply_btn">হিসাবকৃত ঘণ্টা বসান</string>
+
+    <!-- OT Calendar Grid & Shift Filters -->
+    <string name="ot_view_list">তালিকা</string>
+    <string name="ot_view_calendar">ক্যালেন্ডার</string>
+    <string name="filter_all">সবগুলো</string>
+    <string name="filter_overtime">ওটি দিন</string>
+    <string name="filter_night">নাইট</string>
+    <string name="filter_holiday">ছুটির দিন</string>
+    <string name="filter_absent">অনুপস্থিত</string>
+    <string name="filter_leave">ছুটি</string>
+    <string name="filter_weekly_off">সাপ্তাহিক ছুটি</string>
+    <string name="filter_summary_fmt">দেখানো হচ্ছে %1$s দিন • %2$s ঘণ্টা</string>
+    <string name="filter_empty_msg">এই ফিল্টারে কোনো এন্ট্রি পাওয়া যায়নি</string>
+    <string name="calendar_tap_hint">তারিখে ট্যাপ করে ওটি যোগ বা এডিট করুন</string>
+    <string name="weekday_sun_short">রবি</string>
+    <string name="weekday_mon_short">সোম</string>
+    <string name="weekday_tue_short">মঙ্গল</string>
+    <string name="weekday_wed_short">বুধ</string>
+    <string name="weekday_thu_short">বৃহঃ</string>
+    <string name="weekday_fri_short">শুক্র</string>
+    <string name="weekday_sat_short">শনি</string>
+
+    <!-- Home Screen Simplification -->
+    <string name="home_section_earnings_allowances">ভাতা ও অতিরিক্ত আয়</string>
+    <string name="home_section_deductions_adj">কর্তন ও অগ্রিম</string>
+    <string name="home_absent_deduction_short">অনুপস্থিত কর্তন</string>
+    <string name="home_expand_more">বিস্তারিত</string>
+    <string name="home_collapse_less">সংক্ষেপ</string>
+
+    <!-- Annual Analytics & Eid Bonus Tracker -->
+    <string name="annual_chart_title">বার্ষিক আয় ও ওটি তুলনা</string>
+    <string name="annual_chart_income_tab">মোট আয়</string>
+    <string name="annual_chart_ot_tab">ওটি ঘণ্টা</string>
+    <string name="annual_chart_empty">%1$s সালের কোনো রেকর্ড এখনো নেই</string>
+    <string name="annual_chart_tap_hint">বিস্তারিত দেখতে যেকোনো মাসের বারে ট্যাপ করুন</string>
+    <string name="annual_chart_total_fmt">বছরের মোট: %1$s</string>
+    <string name="annual_chart_month_detail_fmt">%1$s • %2$s • %3$s ঘ. ওটি</string>
+    <string name="annual_chart_jump_btn">মাস দেখুন</string>
+    <string name="festival_bonus_title">ঈদ ও উৎসব বোনাস</string>
+    <string name="festival_bonus_subtitle">এই মাসের বেতনের সাথে ঈদ বা উৎসব বোনাস হিসাব ও যোগ করুন</string>
+    <string name="festival_type_fitr">ঈদ-উল-ফিতর</string>
+    <string name="festival_type_adha">ঈদ-উল-আযহা</string>
+    <string name="festival_type_other">অন্যান্য উৎসব</string>
+    <string name="festival_base_basic">বেসিক (আইন)</string>
+    <string name="festival_base_gross">গ্রস বেতন</string>
+    <string name="festival_base_custom">কাস্টম টাকা</string>
+    <string name="festival_service_months_fmt">চাকরির বয়স: %1$s মাস</string>
+    <string name="festival_bonus_percent_fmt">বোনাস হার: %1$s%%</string>
+    <string name="festival_percent_input_label">বোনাস হার (%)</string>
+    <string name="festival_percent_input_hint">০–২০০% লিখুন অথবা উপরের প্রিসেট চাপুন</string>
+    <string name="festival_formula_breakdown_fmt">%1$s: %2$s × %3$s%% × (%4$s/%5$s মাস) = %6$s</string>
+    <string name="festival_zero_base_hint">স্বয়ংক্রিয় হিসাবের জন্য প্রোফাইলে বেসিক বা গ্রস বেতন সেট করুন।</string>
+    <string name="cd_decrease_service_age">চাকরির বয়স কমান</string>
+    <string name="cd_increase_service_age">চাকরির বয়স বাড়ান</string>
+    <string name="festival_custom_amount_label">কাস্টম বোনাসের পরিমাণ</string>
+    <string name="festival_calculated_bonus_fmt">হিসাবকৃত বোনাস: %1$s</string>
+    <string name="festival_add_edit_btn">বোনাস সেট করুন</string>
+    <string name="festival_active_badge">স্লিপে যুক্ত</string>
+    <string name="festival_save_btn">এই মাসে যোগ করুন</string>
+    <string name="festival_remove_btn">বাদ দিন</string>
+    <string name="pdf_festival_bonus_row">ঈদ / উৎসব বোনাস</string>
+
+    <!-- PDF Upgrade & Weekly/Monthly Share Card -->
+    <string name="share_summary_card_btn">শেয়ার কার্ড</string>
+    <string name="share_sheet_title">হিসাব শেয়ার কার্ড</string>
+    <string name="share_period_monthly">মাসিক সারাংশ</string>
+    <string name="share_period_weekly">সাপ্তাহিক (৭ দিন)</string>
+    <string name="share_as_image_btn">ছবি শেয়ার</string>
+    <string name="share_as_text_btn">টেক্সট শেয়ার</string>
+    <string name="share_card_subtitle_weekly">সাপ্তাহিক ওটি ও আয় সারাংশ</string>
+    <string name="share_card_subtitle_monthly">মাসিক বেতন ও ওটি সারাংশ</string>
+    <string name="share_card_date_range_fmt">সময়কাল: %1$s</string>
+    <string name="share_card_no_entries">এই সময়কালে কোনো এন্ট্রি এখনো নেই।</string>
+    <string name="pdf_kpi_total_earnings">মোট প্রাপ্য আয়</string>
+    <string name="pdf_kpi_total_deductions">মোট কর্তন</string>
+    <string name="pdf_kpi_net_payable">নিট প্রাপ্য বেতন</string>
+
+    <!-- Profile & Settings Clean Grouping -->
+    <string name="profile_group_identity">১. পরিচয় ও অ্যাকাউন্ট</string>
+    <string name="profile_group_salary">২. বেতন ও ডিউটি নিয়ম</string>
+    <string name="settings_security_reminders_section">গোপনীয়তা ও নিরাপত্তা</string>
+    <string name="settings_app_version_fmt">ভার্সন %1$s (%2$s)</string>
+    <string name="settings_app_customize_title">অ্যাপ কাস্টমাইজ</string>
+    <string name="settings_app_customize_sub_fmt">খাতা: %1$s • এন্ট্রি: %2$s</string>
+    <string name="cd_back">ফিরে যান</string>
+    <string name="app_customize_screen_subtitle">প্রদর্শন ও এন্ট্রি পছন্দ • শুধু ফোনে সেভ থাকে</string>
+    <string name="app_customize_dialog_subtitle">ওটি খাতা তালিকা নাকি ক্যালেন্ডার আকারে দেখবে তা বেছে নিন। এটি আপনার ডিভাইসে স্থায়ীভাবে সেভ থাকবে।</string>
+    <string name="app_customize_ot_section">ওটি খাতার প্রদর্শন ধরন</string>
+    <string name="app_customize_list_desc">তারিখ অনুযায়ী প্রতিদিনের ওটি, শিফট ও বিলের কার্ড তালিকা।</string>
+    <string name="app_customize_calendar_desc">পুরো মাসের রঙিন ক্যালেন্ডার গ্রিড; যেকোনো তারিখে ট্যাপ করে ওটি দেখুন বা লিখুন।</string>
+    <string name="app_customize_ot_entry_section">ওটি এন্ট্রি পদ্ধতি</string>
+    <string name="app_customize_quick_hours_desc">এক ট্যাপে ১–৮ ঘণ্টার বাটন ও নিচে ম্যানুয়াল ঘণ্টার ঘর।</string>
+    <string name="app_customize_punch_time_desc">ইন/আউট ও বিরতি থেকে স্বয়ংক্রিয় ওটি হিসাব এবং ম্যানুয়াল ঘণ্টার ঘর।</string>
+    <string name="app_customize_default_badge">ডিফল্ট</string>
+    <string name="app_customize_saved_toast_fmt">ওটি খাতার ধরন ‘%1$s’ হিসেবে সেভ হয়েছে</string>
+    <string name="app_customize_instant_saved_fmt">সেভ হয়েছে: %1$s</string>
+    <string name="app_customize_future_note">পর্যায়ক্রমে এখানে আরও কাস্টমাইজ অপশন যুক্ত হবে।</string>
+
+    <!-- Auto Cloud Sync Diagnostics -->
+    <string name="sync_err_app_check_fmt">App Check / Play Integrity সিঙ্ক আটকে দিয়েছে (%1$s)। Firebase Console-এ Play App Signing SHA-256 ও Play Integrity যুক্ত আছে কিনা নিশ্চিত করুন।</string>
+    <string name="sync_err_rules_fmt">Firestore Rules অনুমতি দেয়নি (%1$s)। অনুগ্রহ করে সর্বশেষ Firestore Rules পাবলিশ করা আছে কিনা দেখুন।</string>
+    <string name="sync_err_validation_fmt">ক্লাউড ডেটা ভ্যালিডেশন ব্যর্থ হয়েছে (%1$s)।</string>
+    <string name="sync_err_unauthenticated">গুগল লগইন সেশন মেয়াদোত্তীর্ণ হয়েছে। অনুগ্রহ করে পুনরায় সাইন ইন করুন।</string>
+    <string name="sync_in_progress_label">স্বয়ংক্রিয়ভাবে সিঙ্ক হচ্ছে…</string>
+    <string name="sync_pending_count_fmt">স্বয়ংক্রিয় সিঙ্ক বাকি: %1$sটি পরিবর্তন</string>
+    <string name="sync_diag_banner_title">কেন সিঙ্ক বা লগআউট আটকেছে</string>
+</resources>
