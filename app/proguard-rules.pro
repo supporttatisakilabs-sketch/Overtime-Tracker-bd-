@@ -20,11 +20,18 @@
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
 
-# Firebase App Check, Core, Firestore, Tasks & Google Play Integrity rules
+# Firebase App Check, Core, Auth, Firestore, Tasks & Google Play Integrity
 -keep class com.google.firebase.appcheck.** { *; }
 -keep class com.google.android.play.core.integrity.** { *; }
 -keep class com.google.firebase.FirebaseApp { *; }
 -keep class com.google.firebase.FirebaseException { *; }
+-keep class com.google.firebase.FirebaseNetworkException { *; }
+-keep class com.google.firebase.auth.FirebaseAuth { public *; }
+-keep class com.google.firebase.auth.FirebaseUser { public *; }
+-keep class com.google.firebase.auth.GoogleAuthProvider { public *; }
+-keep class com.google.firebase.auth.AuthResult { public *; }
+-keep class com.google.firebase.auth.AuthCredential { public *; }
+-keep class * extends com.google.firebase.auth.FirebaseAuthException { public *; }
 -keep class com.google.firebase.firestore.** { *; }
 -keep class com.google.android.gms.tasks.** { *; }
 
@@ -38,23 +45,34 @@
 -keep class com.example.data.local.** { *; }
 -keepclassmembers class com.example.data.local.** { *; }
 
-# Firebase & Reflection Attributes Protection
+# Annotations, Generic Signatures & Deobfuscation Metadata
 -keepattributes *Annotation*,Signature,InnerClasses,EnclosingMethod
 -keepattributes SourceFile,LineNumberTable
 -renamesourcefileattribute SourceFile
 
-# Kotlin Coroutines Protection
--keep class kotlinx.coroutines.** { *; }
+# Kotlin Coroutines (consumer rules in coroutines.pro handle volatile AFU fields & Dispatchers)
+-keep class * implements kotlinx.coroutines.CoroutineExceptionHandler
 
-# Google AdMob (Google Mobile Ads SDK) & R8 Full Mode Protection
--keep class com.google.android.gms.ads.** { *; }
--keep interface com.google.android.gms.ads.** { *; }
+# Google AdMob (Google Mobile Ads SDK) - Targeted API & Callbacks for R8 Full Mode
 -keep public class com.google.android.gms.ads.AdView {
     public <init>(android.content.Context);
     public <init>(android.content.Context, android.util.AttributeSet);
     public <init>(android.content.Context, android.util.AttributeSet, int);
     public *;
 }
+-keep public class com.google.android.gms.ads.MobileAds { public *; }
+-keep public class com.google.android.gms.ads.AdRequest { public *; }
+-keep public class com.google.android.gms.ads.AdRequest$Builder { public *; }
+-keep public class com.google.android.gms.ads.AdSize { public *; }
+-keep public class com.google.android.gms.ads.AdError { public *; }
+-keep public class com.google.android.gms.ads.LoadAdError { public *; }
+-keep public class com.google.android.gms.ads.ResponseInfo { public *; }
+-keep public class com.google.android.gms.ads.AdapterResponseInfo { public *; }
+-keep public class com.google.android.gms.ads.AdInspectorError { public *; }
+-keep public class com.google.android.gms.ads.interstitial.InterstitialAd { public *; }
+-keep public class com.google.android.gms.ads.initialization.InitializationStatus { public *; }
+-keep public class com.google.android.gms.ads.initialization.AdapterStatus { public *; }
+-keep public class com.google.android.gms.ads.initialization.AdapterStatus$State { public *; }
 -keepclassmembers class * extends com.google.android.gms.ads.AdListener {
     public *;
 }
@@ -70,16 +88,24 @@
 -keepclassmembers class * implements com.google.android.gms.ads.initialization.OnInitializationCompleteListener {
     public *;
 }
+-keepclassmembers class * implements com.google.android.gms.ads.OnAdInspectorClosedListener {
+    public *;
+}
 
 # Jetpack Credential Manager & Google Identity Services (R8 Full Mode Safe)
--keep class androidx.credentials.** { *; }
--keep interface androidx.credentials.** { *; }
+-keep class androidx.credentials.CredentialManager { public *; }
+-keep class androidx.credentials.GetCredentialRequest { public *; }
+-keep class androidx.credentials.GetCredentialRequest$Builder { public *; }
+-keep class androidx.credentials.GetCredentialResponse { public *; }
+-keep class androidx.credentials.ClearCredentialStateRequest { public *; }
+-keep class androidx.credentials.Credential { public *; }
+-keep class androidx.credentials.CustomCredential { public *; }
+-keep class androidx.credentials.exceptions.** { public *; }
+-keep class androidx.credentials.playservices.** { public *; }
 -keep class com.google.android.libraries.identity.googleid.** { *; }
 
 # Firebase Cloud Messaging
--keep class com.google.firebase.messaging.** { *; }
+-keep class com.google.firebase.messaging.FirebaseMessaging { public *; }
+-keep class com.google.firebase.messaging.RemoteMessage { public *; }
 -keep class com.example.receiver.MyFirebaseMessagingService { *; }
-
-# Remote Update Checker Model
--keep class com.example.util.AppUpdateInfo { *; }
 

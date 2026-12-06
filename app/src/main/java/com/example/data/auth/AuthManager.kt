@@ -45,10 +45,12 @@ object AuthManager {
     }
 
     fun getServerClientId(context: Context): String {
-        val resId = context.resources.getIdentifier("default_web_client_id", "string", context.packageName)
-        return if (resId != 0) {
-            context.getString(resId)
-        } else {
+        val resolved = try {
+            context.getString(com.example.R.string.default_web_client_id).trim()
+        } catch (_: Exception) {
+            ""
+        }
+        return resolved.ifBlank {
             "259151216518-9dc92cd0por9n5emi280be9enc5ki75v.apps.googleusercontent.com"
         }
     }
