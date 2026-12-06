@@ -2358,6 +2358,96 @@ class ExampleUnitTest {
     assertFalse(com.example.util.SalaryOnboardingPolicy.shouldAutoShowModeGuide(isSalaryConfigured = false, hasDismissedOrCompletedGuide = true))
     assertTrue(com.example.util.SalaryOnboardingPolicy.shouldAutoShowModeGuide(isSalaryConfigured = false, hasDismissedOrCompletedGuide = false))
   }
+
+  @Test
+  fun testCloudWipe_deletesAllSubcollectionsIncludingTombstonesBeforeRootWipe() = kotlinx.coroutines.runBlocking {
+    val subcollections = com.example.data.repository.CLOUD_USER_SUBCOLLECTIONS
+    assertTrue(subcollections.contains("overtime_records"))
+    assertTrue(subcollections.contains("piece_rate_records"))
+    assertTrue(subcollections.contains("monthly_salary_settings"))
+    assertTrue(subcollections.contains("deduction_records"))
+    assertTrue(subcollections.contains("trash_records"))
+    assertTrue(subcollections.contains("festival_bonuses"))
+    assertTrue(subcollections.contains("deleted_records"))
+
+    val callOrder = mutableListOf<String>()
+    val ok = com.example.data.repository.executeSubcollectionFirstCloudWipe(
+      subcollections = subcollections,
+      deleteSubcollection = { name -> callOrder.add("sub:$name") },
+      wipeRootProfile = { callOrder.add("root") }
+    )
+    assertTrue(ok)
+    assertEquals("root", callOrder.last())
+    assertEquals(subcollections.size + 1, callOrder.size)
+
+    // Abort on mid-way failure: root profile MUST NOT be wiped if any subcollection deletion throws
+    var rootWipedAfterFailure = false
+    val threw = try {
+      com.example.data.repository.executeSubcollectionFirstCloudWipe(
+        subcollections = subcollections,
+        deleteSubcollection = { name ->
+          if (name == "deleted_records") {
+            throw RuntimeException("Simulated network timeout")
+          }
+        },
+        wipeRootProfile = { rootWipedAfterFailure = true }
+      )
+      false
+    } catch (_: RuntimeException) {
+      true
+    }
+    assertTrue(threw)
+    assertFalse(rootWipedAfterFailure)
+  }
+
+  @Test
+  fun testGuardedDeleteAllData_enforcesStrictOnlineAndOrder() = kotlinx.coroutines.runBlocking {
+    // 1. Signed-in + offline/captive-portal -> blocked before cloud/local wipe or sign-out
+    var deleteCalled = false
+    var signOutCalled = false
+    val offlineCloudBlocked = com.example.ui.viewmodel.executeGuardedDeleteAllData(
+      isCloudSignedIn = true,
+      isStrictlyOnline = { false },
+      deleteAllUserData = { deleteCalled = true; true },
+      performAuthSignOut = { signOutCalled = true }
+    )
+    assertFalse(offlineCloudBlocked)
+    assertFalse(deleteCalled)
+    assertFalse(signOutCalled)
+
+    // 2. Signed-in + online + cloud wipe fails -> never sign out
+    val failedCloudWipe = com.example.ui.viewmodel.executeGuardedDeleteAllData(
+      isCloudSignedIn = true,
+      isStrictlyOnline = { true },
+      deleteAllUserData = { deleteCalled = true; false },
+      performAuthSignOut = { signOutCalled = true }
+    )
+    assertFalse(failedCloudWipe)
+    assertTrue(deleteCalled)
+    assertFalse(signOutCalled)
+
+    // 3. Signed-in + online + cloud & local wipe succeed -> sign out executes
+    val steps = mutableListOf<String>()
+    val cloudSuccess = com.example.ui.viewmodel.executeGuardedDeleteAllData(
+      isCloudSignedIn = true,
+      isStrictlyOnline = { true },
+      deleteAllUserData = { cloud -> steps.add("wipe:$cloud"); true },
+      performAuthSignOut = { steps.add("signOut") }
+    )
+    assertTrue(cloudSuccess)
+    assertEquals(listOf("wipe:true", "signOut"), steps)
+
+    // 4. Signed-out + offline -> local wipe allowed immediately without sign-out
+    var localOnlySignOut = false
+    val localSuccess = com.example.ui.viewmodel.executeGuardedDeleteAllData(
+      isCloudSignedIn = false,
+      isStrictlyOnline = { false },
+      deleteAllUserData = { cloud -> !cloud },
+      performAuthSignOut = { localOnlySignOut = true }
+    )
+    assertTrue(localSuccess)
+    assertFalse(localOnlySignOut)
+  }
 }
 
 

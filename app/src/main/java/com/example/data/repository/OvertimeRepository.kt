@@ -970,53 +970,62 @@ class OvertimeRepository(private val database: AppDatabase, private val context:
         }
     }
 
-    suspend fun clearAllLocalData(): Boolean {
+    suspend fun clearAllLocalData(resetPrivacyLock: Boolean = false): Boolean {
         return try {
-            overtimeDao.deleteAllRecords()
-            pieceRateDao.deleteAllPieceRecords()
-            monthlySalaryDao.deleteAll()
-            deductionDao.deleteAll()
-            festivalBonusDao.deleteAll()
-            trashDao.clearAllTrash()
+            val statusText = localizedString(R.string.sync_status_local_unauthenticated, "Not logged in (Local)")
+            database.withTransaction {
+                val current = userProfileDao.getUserProfileOnce()
+                overtimeDao.deleteAllRecords()
+                pieceRateDao.deleteAllPieceRecords()
+                monthlySalaryDao.deleteAll()
+                deductionDao.deleteAll()
+                festivalBonusDao.deleteAll()
+                trashDao.clearAllTrash()
+
+                val cleanProfile = UserProfile(
+                    id = 1,
+                    userName = "",
+                    companyName = "",
+                    designation = "",
+                    workerId = "",
+                    grade = "",
+                    isCustomSalary = false,
+                    basicSalary = 0.0,
+                    houseRent = 0.0,
+                    medicalAllowance = 0.0,
+                    conveyanceAllowance = 0.0,
+                    foodAllowance = 0.0,
+                    attendanceBonus = 0.0,
+                    maxAbsentForBonus = 0,
+                    maxLeaveForBonus = null,
+                    nightBillRate = 0.0,
+                    tiffinBillRate = 0.0,
+                    customOtRate = 0.0,
+                    monthlyOtTargetHours = 0.0,
+                    language = if (current != null) LanguageManager.normalizeProfileLanguage(current.language) else LanguageManager.DEFAULT_INSTALL_TAG,
+                    hasAcceptedPrivacyPolicy = false,
+                    privacyPolicyAcceptedAt = 0L,
+                    lastCloudSyncTime = 0L,
+                    cloudSyncStatus = statusText
+                )
+                userProfileDao.insertOrUpdateProfile(cleanProfile)
+            }
+
             clearAllTombstones()
             clearAllSyncPrefs()
             resolveContext()?.let { ctx ->
                 com.example.util.FestivalBonusStore.clearAll(ctx)
                 com.example.util.AppCustomizeManager.resetToDefault(ctx)
+                if (resetPrivacyLock) {
+                    com.example.util.PrivacySecurityManager.resetAll(ctx)
+                }
             }
             scheduleTrashAutoDelete()
             refreshSmartReminders()
-
-            val current = userProfileDao.getUserProfileOnce()
-            val cleanProfile = UserProfile(
-                id = 1,
-                userName = "",
-                companyName = "",
-                designation = "",
-                workerId = "",
-                grade = "",
-                isCustomSalary = false,
-                basicSalary = 0.0,
-                houseRent = 0.0,
-                medicalAllowance = 0.0,
-                conveyanceAllowance = 0.0,
-                foodAllowance = 0.0,
-                attendanceBonus = 0.0,
-                maxAbsentForBonus = 0,
-                maxLeaveForBonus = null,
-                nightBillRate = 0.0,
-                tiffinBillRate = 0.0,
-                customOtRate = 0.0,
-                monthlyOtTargetHours = 0.0,
-                language = if (current != null) LanguageManager.normalizeProfileLanguage(current.language) else LanguageManager.DEFAULT_INSTALL_TAG,
-                hasAcceptedPrivacyPolicy = false,
-                privacyPolicyAcceptedAt = 0L,
-                lastCloudSyncTime = 0L,
-                cloudSyncStatus = localizedString(R.string.sync_status_local_unauthenticated, "Not logged in (Local)")
-            )
-            userProfileDao.insertOrUpdateProfile(cleanProfile)
             _syncDiagnostics.value = CloudSyncDiagnosticState()
             true
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.e("OvertimeRepository", "Error clearing local data", e)
             false
@@ -1228,102 +1237,100 @@ class OvertimeRepository(private val database: AppDatabase, private val context:
 
             if (isCloudSignedIn) {
                 val uid = auth.currentUser?.uid
-                if (!uid.isNullOrBlank()) {
-                    val userDocRef = firestore.collection("users").document(uid)
+                if (uid.isNullOrBlank()) {
+                    return@withLock false
+                }
+                val userDocRef = firestore.collection("users").document(uid)
 
-                // STEP 1 (PROFILE WIPE WITH CONSENT PRESERVED IN CLOUD):
-                // Reset and wipe all personal records (factory name, title, id, grade, salary, bonus, bills, etc.)
-                // BUT preserve the Privacy Policy Consent record in Firestore so the user is never asked again.
-                try {
-                    val existingCloudData = try {
-                        userDocRef.get().awaitResult().data
-                    } catch (_: Exception) {
-                        null
-                    }
-                    val existingCloudAudit = existingCloudData?.get("consentAudit") as? Map<*, *>
-                    val existingServerTimestamp = existingCloudAudit?.get("consentServerTimestamp")
-                    val existingCloudTime = extractConsentTimestampMillis(existingCloudData)
+                cloudSuccess = try {
+                    executeSubcollectionFirstCloudWipe(
+                        subcollections = CLOUD_USER_SUBCOLLECTIONS,
+                        deleteSubcollection = { collectionName ->
+                            try {
+                                deleteCollectionInBatches(userDocRef.collection(collectionName))
+                            } catch (e: FirebaseFirestoreException) {
+                                if (collectionName != "festival_bonuses" ||
+                                    e.code != FirebaseFirestoreException.Code.PERMISSION_DENIED
+                                ) {
+                                    throw e
+                                }
+                            }
+                        },
+                        wipeRootProfile = {
+                            // Only wipe root profile fields AFTER all subcollections (including tombstones) succeed,
+                            // while preserving Privacy Policy consent audit so returning users aren't re-prompted.
+                            val existingCloudData = try {
+                                userDocRef.get().awaitResult().data
+                            } catch (_: Exception) {
+                                null
+                            }
+                            val existingCloudAudit = existingCloudData?.get("consentAudit") as? Map<*, *>
+                            val existingServerTimestamp = existingCloudAudit?.get("consentServerTimestamp")
+                            val existingCloudTime = extractConsentTimestampMillis(existingCloudData)
 
-                    val currentLocal = userProfileDao.getUserProfileOnce()
-                    val localConsentTime = currentLocal?.privacyPolicyAcceptedAt?.takeIf { it > 0L } ?: 0L
-                    val consentTime = when {
-                        existingCloudTime > 0L && localConsentTime > 0L -> minOf(existingCloudTime, localConsentTime)
-                        existingCloudTime > 0L -> existingCloudTime
-                        else -> localConsentTime
-                    }
+                            val currentLocal = userProfileDao.getUserProfileOnce()
+                            val localConsentTime = currentLocal?.privacyPolicyAcceptedAt?.takeIf { it > 0L } ?: 0L
+                            val consentTime = when {
+                                existingCloudTime > 0L && localConsentTime > 0L -> minOf(existingCloudTime, localConsentTime)
+                                existingCloudTime > 0L -> existingCloudTime
+                                else -> localConsentTime
+                            }
 
-                    val preservedLanguage = currentLocal?.language?.takeIf { it.isNotBlank() }
-                        ?.let { LanguageManager.normalizeProfileLanguage(it) }
-                        ?: LanguageManager.DEFAULT_INSTALL_TAG
+                            val preservedLanguage = currentLocal?.language?.takeIf { it.isNotBlank() }
+                                ?.let { LanguageManager.normalizeProfileLanguage(it) }
+                                ?: LanguageManager.DEFAULT_INSTALL_TAG
 
-                    val emptyProfileWithConsent = hashMapOf<String, Any>(
-                        "userName" to "",
-                        "companyName" to "",
-                        "designation" to "",
-                        "workerId" to "",
-                        "grade" to "",
-                        "isCustomSalary" to false,
-                        "basicSalary" to 0.0,
-                        "houseRent" to 0.0,
-                        "medicalAllowance" to 0.0,
-                        "conveyanceAllowance" to 0.0,
-                        "foodAllowance" to 0.0,
-                        "attendanceBonus" to 0.0,
-                        "maxAbsentForBonus" to 0,
-                        "maxLeaveForBonus" to -1,
-                        "nightBillRate" to 0.0,
-                        "tiffinBillRate" to 0.0,
-                        "customOtRate" to 0.0,
-                        "monthlyOtTargetHours" to 0.0,
-                        "language" to preservedLanguage,
-                        "lastSyncTime" to 0L,
-                        // CONSENT IS PERMANENTLY PRESERVED IN FIRESTORE PER USER REQUIREMENT:
-                        "hasAcceptedPrivacyPolicy" to true,
-                        "consentAudit" to buildConsentAuditMap(
-                            isGiven = true,
-                            consentMillis = consentTime,
-                            includeServerTimestamp = (existingServerTimestamp == null),
-                            existingServerTimestamp = existingServerTimestamp
-                        )
+                            val emptyProfileWithConsent = hashMapOf<String, Any>(
+                                "userName" to "",
+                                "companyName" to "",
+                                "designation" to "",
+                                "workerId" to "",
+                                "grade" to "",
+                                "isCustomSalary" to false,
+                                "basicSalary" to 0.0,
+                                "houseRent" to 0.0,
+                                "medicalAllowance" to 0.0,
+                                "conveyanceAllowance" to 0.0,
+                                "foodAllowance" to 0.0,
+                                "attendanceBonus" to 0.0,
+                                "maxAbsentForBonus" to 0,
+                                "maxLeaveForBonus" to -1,
+                                "nightBillRate" to 0.0,
+                                "tiffinBillRate" to 0.0,
+                                "customOtRate" to 0.0,
+                                "monthlyOtTargetHours" to 0.0,
+                                "language" to preservedLanguage,
+                                "lastSyncTime" to 0L,
+                                "hasAcceptedPrivacyPolicy" to true,
+                                "consentAudit" to buildConsentAuditMap(
+                                    isGiven = true,
+                                    consentMillis = consentTime,
+                                    includeServerTimestamp = (existingServerTimestamp == null),
+                                    existingServerTimestamp = existingServerTimestamp
+                                )
+                            )
+                            if (consentTime > 0L) {
+                                emptyProfileWithConsent["privacyPolicyAcceptedAt"] = consentTime
+                            }
+                            userDocRef.set(emptyProfileWithConsent).awaitResult()
+                            Log.d("OvertimeRepository", "Root profile wiped while preserving consent in Firestore")
+                        }
                     )
-                    if (consentTime > 0L) {
-                        emptyProfileWithConsent["privacyPolicyAcceptedAt"] = consentTime
-                    }
-                    userDocRef.set(emptyProfileWithConsent).awaitResult()
-                    Log.d("OvertimeRepository", "Root profile wiped while preserving consent in Firestore")
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
-                    cloudSuccess = false
-                    Log.e("OvertimeRepository", "Failed wiping profile fields in root user doc: ${e.message}", e)
+                    Log.e("OvertimeRepository", "Failed wiping cloud user data safely: ${e.message}", e)
+                    false
                 }
-
-                // STEP 2: Delete subcollections using safe batched writes (400 items per batch)
-                try {
-                    deleteCollectionInBatches(userDocRef.collection("overtime_records"))
-                    deleteCollectionInBatches(userDocRef.collection("piece_rate_records"))
-                    deleteCollectionInBatches(userDocRef.collection("monthly_salary_settings"))
-                    deleteCollectionInBatches(userDocRef.collection("deduction_records"))
-                    deleteCollectionInBatches(userDocRef.collection("trash_records"))
-                    try {
-                        deleteCollectionInBatches(userDocRef.collection("festival_bonuses"))
-                    } catch (e: FirebaseFirestoreException) {
-                        if (e.code != FirebaseFirestoreException.Code.PERMISSION_DENIED) throw e
-                    }
-                } catch (e: Exception) {
-                    cloudSuccess = false
-                    Log.e("OvertimeRepository", "Failed deleting cloud subcollections: ${e.message}", e)
-                }
-            } else {
-                cloudSuccess = false
             }
-        }
 
             if (isCloudSignedIn && !cloudSuccess) {
-                // Cloud wipe failed (e.g. no internet). Do NOT wipe local data to prevent silent desync!
+                // Cloud wipe failed (e.g. no internet). Do NOT wipe local data or privacy lock!
                 return@withLock false
             }
 
-            // Clear all local data in Room database
-            clearAllLocalData()
+            // Atomic local Room clear + privacy lock & decoy reset
+            clearAllLocalData(resetPrivacyLock = true)
         }
     }
 
@@ -3157,7 +3164,38 @@ class OvertimeRepository(private val database: AppDatabase, private val context:
         if (expiredIds.isNotEmpty()) {
             triggerPendingSync()
         }
-        scheduleTrashAutoDelete()
+        val ctx = resolveContext()
+        if (ctx != null) {
+            try {
+                com.example.receiver.TrashAutoDeleteScheduler.scheduleNextAutoDeleteSuspend(ctx)
+            } catch (e: Exception) {
+                Log.w("OvertimeRepository", "Failed scheduling next trash auto-delete: ${e.message}")
+            }
+        } else {
+            scheduleTrashAutoDelete()
+        }
         purgedCount
     }
+}
+
+internal val CLOUD_USER_SUBCOLLECTIONS = listOf(
+    "overtime_records",
+    "piece_rate_records",
+    "monthly_salary_settings",
+    "deduction_records",
+    "trash_records",
+    "festival_bonuses",
+    "deleted_records"
+)
+
+internal suspend fun executeSubcollectionFirstCloudWipe(
+    subcollections: List<String> = CLOUD_USER_SUBCOLLECTIONS,
+    deleteSubcollection: suspend (String) -> Unit,
+    wipeRootProfile: suspend () -> Unit
+): Boolean {
+    for (collectionName in subcollections) {
+        deleteSubcollection(collectionName)
+    }
+    wipeRootProfile()
+    return true
 }

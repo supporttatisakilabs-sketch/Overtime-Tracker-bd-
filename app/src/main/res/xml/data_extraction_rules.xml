@@ -1,13 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <data-extraction-rules>
-    <!-- Automatic Cloud Backup to Google Drive (Android 12+) -->
+    <!--
+        Automatic Cloud Backup to Google Drive (Android 12+).
+        Strict allowlist intentionally excludes privacy_security_prefs.xml (Stealth Lock),
+        overtime_tombstones.xml, overtime_sync_prefs.xml, Firebase Auth tokens, and AdMob prefs.
+    -->
     <cloud-backup>
         <include domain="database" path="." />
         <include domain="sharedpref" path="overtime_locale_prefs.xml" />
         <include domain="sharedpref" path="app_update_prefs.xml" />
     </cloud-backup>
 
-    <!-- Direct Device-to-Device Transfer (Android 12+) -->
+    <!-- Direct Device-to-Device Transfer (Android 12+) with same safe allowlist -->
     <device-transfer>
         <include domain="database" path="." />
         <include domain="sharedpref" path="overtime_locale_prefs.xml" />

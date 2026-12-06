@@ -3,7 +3,11 @@
     <!-- Include local Room database directory (overtime_bd_database + WAL/SHM journals) -->
     <include domain="database" path="." />
 
-    <!-- Include only safe non-token app preferences (excludes Firebase, AdMob, and volatile sync state) -->
+    <!--
+        Strict allowlist: intentionally excludes privacy_security_prefs.xml (Stealth Lock PIN/recovery),
+        overtime_tombstones.xml, overtime_sync_prefs.xml, Firebase Auth tokens, and AdMob prefs
+        so new-device restores never lock out users or replay stale sync tombstones.
+    -->
     <include domain="sharedpref" path="overtime_locale_prefs.xml" />
     <include domain="sharedpref" path="app_update_prefs.xml" />
 </full-backup-content>

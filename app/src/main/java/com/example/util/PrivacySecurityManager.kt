@@ -104,6 +104,12 @@ object PrivacySecurityManager {
         saveConfig(context, current.copy(isEnabled = false))
     }
 
+    fun resetAll(context: Context) {
+        prefs(context).edit().clear().commit()
+        _configFlow.value = PrivacySecurityConfig()
+        isInitialized = true
+    }
+
     fun getDecoyExpenses(context: Context): List<DecoyExpenseEntry> {
         val raw = prefs(context).getString(KEY_DECOY_EXPENSES, null) ?: return emptyList()
         return parseDecoyExpensesJson(raw)

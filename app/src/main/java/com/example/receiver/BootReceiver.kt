@@ -18,7 +18,7 @@ class BootReceiver : BroadcastReceiver() {
             CoroutineScope(Dispatchers.IO).launch {
                 try {
                     ReminderScheduler.syncSmartDailyRemindersSuspend(appContext)
-                    TrashAutoDeleteScheduler.scheduleNextAutoDelete(appContext)
+                    TrashAutoDeleteScheduler.scheduleNextAutoDeleteSuspend(appContext)
                 } finally {
                     pendingResult.finish()
                 }

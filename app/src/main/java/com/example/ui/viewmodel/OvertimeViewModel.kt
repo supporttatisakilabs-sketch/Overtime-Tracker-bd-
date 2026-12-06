@@ -952,19 +952,17 @@ class OvertimeViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch {
             try {
                 val isCloud = currentUser.value != null
-                if (isCloud && !com.example.util.NetworkMonitor.hasAnyInternetConnection(getApplication())) {
-                    onComplete(false)
-                    return@launch
-                }
-                val success = repository.deleteAllUserData(isCloud)
+                val success = executeGuardedDeleteAllData(
+                    isCloudSignedIn = isCloud,
+                    isStrictlyOnline = { com.example.util.NetworkMonitor.isStrictlyOnline(getApplication()) },
+                    deleteAllUserData = { cloud -> repository.deleteAllUserData(cloud) },
+                    performAuthSignOut = { com.example.data.auth.AuthManager.signOutSuspend(getApplication()) }
+                )
                 if (success) {
                     _hasDismissedModeGuide.value = repository.hasDismissedModeGuidePref()
+                    val currentCalendarYm = java.text.SimpleDateFormat("yyyy-MM", java.util.Locale.US).format(java.util.Date())
+                    _selectedYearMonth.value = currentCalendarYm
                 }
-                if (isCloud && success) {
-                    com.example.data.auth.AuthManager.signOutSuspend(getApplication())
-                }
-                val currentCalendarYm = java.text.SimpleDateFormat("yyyy-MM", java.util.Locale.US).format(java.util.Date())
-                _selectedYearMonth.value = currentCalendarYm
                 onComplete(success)
             } catch (e: CancellationException) {
                 throw e
@@ -1529,4 +1527,20 @@ suspend fun executeGuardedSignOutLocalized(
     } catch (e: Exception) {
         Pair(false, failedMsgBuilder(e.localizedMessage ?: "Network error"))
     }
+}
+
+suspend fun executeGuardedDeleteAllData(
+    isCloudSignedIn: Boolean,
+    isStrictlyOnline: () -> Boolean,
+    deleteAllUserData: suspend (Boolean) -> Boolean,
+    performAuthSignOut: suspend () -> Unit
+): Boolean {
+    if (isCloudSignedIn && !isStrictlyOnline()) {
+        return false
+    }
+    val success = deleteAllUserData(isCloudSignedIn)
+    if (isCloudSignedIn && success) {
+        performAuthSignOut()
+    }
+    return success
 }
