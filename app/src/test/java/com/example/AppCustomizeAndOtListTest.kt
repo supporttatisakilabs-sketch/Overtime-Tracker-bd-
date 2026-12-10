@@ -394,18 +394,21 @@ class AppCustomizeAndOtListTest {
     @Test
     fun profileGoogleAccountSection_collapsesToCalmEmailOnlyStripAfterSignIn() {
         var signedInEmail by mutableStateOf<String?>(null)
+        var signOutRequested = false
         composeTestRule.setContent {
             MaterialTheme {
                 ProfileGoogleAccountSection(
                     signedInLabel = signedInEmail,
                     isAuthLoading = false,
                     cardRadius = 14.dp,
-                    onSignInWithGoogle = { signedInEmail = "worker@example.com" }
+                    onSignInWithGoogle = { signedInEmail = "worker@example.com" },
+                    onRequestSignOut = { signOutRequested = true }
                 )
             }
         }
         composeTestRule.waitForIdle()
 
+        assertTrue(composeTestRule.onAllNodesWithTag("profile_google_signout_button").fetchSemanticsNodes().isEmpty())
         composeTestRule.onNodeWithTag("profile_google_signin_button")
             .assertIsDisplayed()
             .assertTextContains("Google Sign In")
@@ -413,11 +416,52 @@ class AppCustomizeAndOtListTest {
         composeTestRule.waitForIdle()
 
         assertTrue(composeTestRule.onAllNodesWithTag("profile_google_signin_button").fetchSemanticsNodes().isEmpty())
-        composeTestRule.onNodeWithTag("profile_google_signed_in_strip")
+        val emailStripNode = composeTestRule.onNodeWithTag("profile_google_signed_in_strip")
             .assertIsDisplayed()
-            .assertTextContains("worker@example.com")
+        emailStripNode.assertTextContains("worker@example.com")
+
+        val signOutBtnNode = composeTestRule.onNodeWithTag("profile_google_signout_button")
+            .assertIsDisplayed()
+        val emailStripBounds = emailStripNode.fetchSemanticsNode().boundsInRoot
+        val signOutBounds = signOutBtnNode.fetchSemanticsNode().boundsInRoot
+        assertTrue(
+            "Sign out button should appear below the signed-in Gmail strip",
+            signOutBounds.top >= emailStripBounds.bottom
+        )
+        assertTrue(
+            "Sign out button should be compact and narrower than the full Gmail strip",
+            signOutBounds.width < emailStripBounds.width
+        )
+
         assertTrue(composeTestRule.onAllNodesWithText("সিঙ্ক", substring = true, useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
         assertTrue(composeTestRule.onAllNodesWithText("Sync", substring = true, useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
+
+        signOutBtnNode.performClick()
+        assertTrue(signOutRequested)
+    }
+
+    @Test
+    fun profileGoogleAccountSection_disablesSignOutButtonWhileSigningOut() {
+        var signOutClicks = 0
+        composeTestRule.setContent {
+            MaterialTheme {
+                ProfileGoogleAccountSection(
+                    signedInLabel = "worker@example.com",
+                    isAuthLoading = false,
+                    isSigningOut = true,
+                    isOnline = true,
+                    cardRadius = 14.dp,
+                    onSignInWithGoogle = {},
+                    onRequestSignOut = { signOutClicks++ }
+                )
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithTag("profile_google_signout_button")
+            .assertIsDisplayed()
+            .performClick()
+        assertEquals(0, signOutClicks)
     }
 }
 

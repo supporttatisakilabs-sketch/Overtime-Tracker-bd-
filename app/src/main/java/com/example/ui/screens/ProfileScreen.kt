@@ -9,6 +9,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -88,6 +89,15 @@ fun ProfileScreen(
     var showDeleteAllConfirmDialog by remember { mutableStateOf(false) }
     var showSignOutConfirmDialog by remember { mutableStateOf(false) }
     var showOfflineSignOutAlert by remember { mutableStateOf(false) }
+    val requestSignOutWithOfflineCheck = {
+        if (!isSigningOut) {
+            if (NetworkMonitor.isStrictlyOnline(context)) {
+                showSignOutConfirmDialog = true
+            } else {
+                showOfflineSignOutAlert = true
+            }
+        }
+    }
 
     var pendingSalaryHighlight by rememberSaveable { mutableStateOf<String?>(null) }
     var lastHandledTriggerId by rememberSaveable { mutableIntStateOf(0) }
@@ -631,7 +641,7 @@ fun ProfileScreen(
                 }
             }
 
-            // Card 3: Direct Google Sign In (Signed-out) -> Calm Compact Email Strip (Signed-in, no sync text)
+            // Card 3: Direct Google Sign In (Signed-out) -> Calm Compact Email Strip + Small Sign Out Button (Signed-in)
             item(key = "profile_google_sign_in_item") {
                 val signedInLabel = currentUser?.let { user ->
                     user.email?.takeIf { it.isNotBlank() }
@@ -641,8 +651,11 @@ fun ProfileScreen(
                 ProfileGoogleAccountSection(
                     signedInLabel = signedInLabel,
                     isAuthLoading = isAuthLoading,
+                    isSigningOut = isSigningOut,
+                    isOnline = isOnline,
                     cardRadius = spacing.cardRadius,
-                    onSignInWithGoogle = onSignInWithGoogle
+                    onSignInWithGoogle = onSignInWithGoogle,
+                    onRequestSignOut = requestSignOutWithOfflineCheck
                 )
             }
         }
@@ -698,13 +711,7 @@ fun ProfileScreen(
                 hasBlockingDialogOpen = showDeleteAllConfirmDialog || showSignOutConfirmDialog || showOfflineSignOutAlert || showTrashDialog,
                 onOpenLanguagePicker = onOpenLanguagePicker,
                 onSignInWithGoogle = onSignInWithGoogle,
-                onRequestSignOut = {
-                    if (NetworkMonitor.isStrictlyOnline(context)) {
-                        showSignOutConfirmDialog = true
-                    } else {
-                        showOfflineSignOutAlert = true
-                    }
-                },
+                onRequestSignOut = requestSignOutWithOfflineCheck,
                 onOpenTrash = { showTrashDialog = true },
                 onRequestDeleteAll = { showDeleteAllConfirmDialog = true },
                 onTestStealthCover = onStealthTestCover,
@@ -916,8 +923,11 @@ private fun OnboardingStepRow(
 internal fun ProfileGoogleAccountSection(
     signedInLabel: String?,
     isAuthLoading: Boolean,
+    isSigningOut: Boolean = false,
+    isOnline: Boolean = true,
     cardRadius: Dp,
-    onSignInWithGoogle: () -> Unit
+    onSignInWithGoogle: () -> Unit,
+    onRequestSignOut: () -> Unit = {}
 ) {
     AnimatedContent(
         targetState = signedInLabel,
@@ -982,36 +992,94 @@ internal fun ProfileGoogleAccountSection(
                 }
             }
         } else {
-            Surface(
-                shape = RoundedCornerShape(cardRadius),
-                color = SuccessGreen.copy(alpha = 0.08f),
-                border = BorderStroke(0.8.dp, SuccessGreen.copy(alpha = 0.28f)),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .semantics(mergeDescendants = true) {}
-                    .testTag("profile_google_signed_in_strip")
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Row(
+                Surface(
+                    shape = RoundedCornerShape(cardRadius),
+                    color = SuccessGreen.copy(alpha = 0.08f),
+                    border = BorderStroke(0.8.dp, SuccessGreen.copy(alpha = 0.28f)),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center
+                        .semantics(mergeDescendants = true) {}
+                        .testTag("profile_google_signed_in_strip")
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.CheckCircle,
-                        contentDescription = null,
-                        tint = SuccessGreen,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.CheckCircle,
+                            contentDescription = null,
+                            tint = SuccessGreen,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        AutoFitSingleLineText(
+                            text = accountLabel,
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f),
+                            maxFontSize = 12.5.sp,
+                            minFontSize = 9.5.sp
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(4.dp))
+
+                OutlinedButton(
+                    onClick = { if (!isSigningOut) onRequestSignOut() },
+                    enabled = !isSigningOut,
+                    shape = CircleShape,
+                    border = BorderStroke(
+                        0.9.dp,
+                        if (isOnline) {
+                            MaterialTheme.colorScheme.error.copy(alpha = 0.38f)
+                        } else {
+                            MaterialTheme.colorScheme.outlineVariant
+                        }
+                    ),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        contentColor = if (isOnline) {
+                            MaterialTheme.colorScheme.error
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f)
+                        }
+                    ),
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                    modifier = Modifier.testTag("profile_google_signout_button")
+                ) {
+                    if (isSigningOut) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(13.dp),
+                            strokeWidth = 2.dp
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                    } else if (!isOnline) {
+                        Icon(
+                            imageVector = Icons.Default.WifiOff,
+                            contentDescription = stringResource(R.string.cd_offline),
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                    } else {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.Logout,
+                            contentDescription = null,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                    }
                     AutoFitSingleLineText(
-                        text = accountLabel,
-                        style = MaterialTheme.typography.bodySmall,
-                        fontWeight = FontWeight.Medium,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f),
-                        maxFontSize = 12.5.sp,
-                        minFontSize = 9.5.sp
+                        text = stringResource(R.string.sign_out_btn),
+                        maxFontSize = 12.sp,
+                        minFontSize = 9.5.sp,
+                        fontWeight = FontWeight.SemiBold
                     )
                 }
             }
