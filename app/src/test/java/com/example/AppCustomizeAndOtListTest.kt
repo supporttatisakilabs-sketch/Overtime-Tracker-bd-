@@ -6,6 +6,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -462,6 +464,358 @@ class AppCustomizeAndOtListTest {
             .assertIsDisplayed()
             .performClick()
         assertEquals(0, signOutClicks)
+    }
+
+    @Test
+    fun appCustomizeManager_featureTogglesDefaultTrue_persistAndResetSafely() {
+        assertTrue(AppCustomizeManager.getShowPaydayCountdown(context))
+        assertTrue(AppCustomizeManager.getShowLeaveBalanceCard(context))
+        assertTrue(AppCustomizeManager.getShowPersonalExpenseCard(context))
+        assertTrue(AppCustomizeManager.getShowBdHolidayHighlights(context))
+
+        AppCustomizeManager.setShowPaydayCountdown(context, false)
+        AppCustomizeManager.setShowLeaveBalanceCard(context, false)
+        AppCustomizeManager.setShowPersonalExpenseCard(context, false)
+        AppCustomizeManager.setShowBdHolidayHighlights(context, false)
+
+        assertFalse(AppCustomizeManager.getShowPaydayCountdown(context))
+        assertFalse(AppCustomizeManager.showPaydayCountdownFlow.value)
+        assertFalse(AppCustomizeManager.getShowLeaveBalanceCard(context))
+        assertFalse(AppCustomizeManager.showLeaveBalanceCardFlow.value)
+        assertFalse(AppCustomizeManager.getShowPersonalExpenseCard(context))
+        assertFalse(AppCustomizeManager.showPersonalExpenseCardFlow.value)
+        assertFalse(AppCustomizeManager.getShowBdHolidayHighlights(context))
+        assertFalse(AppCustomizeManager.showBdHolidayHighlightsFlow.value)
+
+        AppCustomizeManager.resetToDefault(context)
+        assertTrue(AppCustomizeManager.getShowPaydayCountdown(context))
+        assertTrue(AppCustomizeManager.showPaydayCountdownFlow.value)
+        assertTrue(AppCustomizeManager.getShowLeaveBalanceCard(context))
+        assertTrue(AppCustomizeManager.showLeaveBalanceCardFlow.value)
+        assertTrue(AppCustomizeManager.getShowPersonalExpenseCard(context))
+        assertTrue(AppCustomizeManager.showPersonalExpenseCardFlow.value)
+        assertTrue(AppCustomizeManager.getShowBdHolidayHighlights(context))
+        assertTrue(AppCustomizeManager.showBdHolidayHighlightsFlow.value)
+    }
+
+    @Test
+    fun appCustomizeScreen_rendersAndTogglesAllFourFeatureSwitchesAcrossLocales() {
+        listOf("en", "bn", "hi", "ta", "ar").forEach { tag ->
+            val lctx = LanguageManager.getLocalizedContext(context, tag)
+            assertTrue(lctx.getString(R.string.app_customize_features_section).isNotBlank())
+            assertTrue(lctx.getString(R.string.app_customize_feature_payday_title).isNotBlank())
+            assertTrue(lctx.getString(R.string.app_customize_feature_payday_desc).isNotBlank())
+            assertTrue(lctx.getString(R.string.app_customize_feature_leave_title).isNotBlank())
+            assertTrue(lctx.getString(R.string.app_customize_feature_leave_desc).isNotBlank())
+            assertTrue(lctx.getString(R.string.app_customize_feature_expense_title).isNotBlank())
+            assertTrue(lctx.getString(R.string.app_customize_feature_expense_desc).isNotBlank())
+            assertTrue(lctx.getString(R.string.app_customize_feature_holiday_title).isNotBlank())
+            assertTrue(lctx.getString(R.string.app_customize_feature_holiday_desc).isNotBlank())
+            assertTrue(lctx.getString(R.string.app_customize_toggle_on_fmt, "Test").isNotBlank())
+            assertTrue(lctx.getString(R.string.app_customize_toggle_off_fmt, "Test").isNotBlank())
+            assertTrue(lctx.getString(R.string.app_customize_data_safe_note).isNotBlank())
+        }
+
+        composeTestRule.setContent {
+            MaterialTheme {
+                com.example.ui.screens.AppCustomizeScreen(
+                    effectiveLang = "bn",
+                    onBack = {}
+                )
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        val tags = listOf(
+            "app_customize_toggle_payday",
+            "app_customize_toggle_leave",
+            "app_customize_toggle_expense",
+            "app_customize_toggle_holiday"
+        )
+        tags.forEach { tag ->
+            composeTestRule.onNodeWithTag(tag)
+                .performScrollTo()
+                .assertIsDisplayed()
+                .assertIsOn()
+                .performClick()
+            composeTestRule.waitForIdle()
+            composeTestRule.onNodeWithTag(tag).assertIsOff()
+        }
+
+        assertFalse(AppCustomizeManager.getShowPaydayCountdown(context))
+        assertFalse(AppCustomizeManager.getShowLeaveBalanceCard(context))
+        assertFalse(AppCustomizeManager.getShowPersonalExpenseCard(context))
+        assertFalse(AppCustomizeManager.getShowBdHolidayHighlights(context))
+    }
+
+    @Test
+    fun homeScreen_paydayAndLeaveBalanceToggles_hideAndRestoreWithoutLosingData() {
+        val sampleProfile = UserProfile(
+            userName = "Rahim",
+            basicSalary = 10_000.0,
+            customPayDayOfMonth = 12
+        )
+        val sampleSummary = com.example.ui.viewmodel.MonthlySummaryState()
+        val sampleLeaveBalance = com.example.util.AnnualLeaveBalanceSummary(
+            year = "2026",
+            casualUsed = 2,
+            sickUsed = 1,
+            earnedAccrued = 4,
+            earnedUsed = 1
+        )
+
+        composeTestRule.setContent {
+            MaterialTheme {
+                com.example.ui.screens.HomeScreen(
+                    selectedMonth = "2026-04",
+                    summary = sampleSummary,
+                    profile = sampleProfile,
+                    recentRecords = emptyList(),
+                    effectiveLang = "bn",
+                    onPreviousMonth = {},
+                    onNextMonth = {},
+                    onOpenLanguagePicker = {},
+                    onQuickAddOtClick = {},
+                    onEditTargetClick = {},
+                    onRecordClick = {},
+                    onViewAllClick = {},
+                    annualLeaveBalance = sampleLeaveBalance
+                )
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        // Default ON -> both visible
+        composeTestRule.onNodeWithTag("payday_countdown_strip").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("home_screen").performScrollToKey("home_annual_leave_balance_card")
+        composeTestRule.onNodeWithTag("annual_leave_balance_card").assertIsDisplayed()
+
+        // Toggle OFF both
+        composeTestRule.runOnIdle {
+            AppCustomizeManager.setShowPaydayCountdown(context, false)
+            AppCustomizeManager.setShowLeaveBalanceCard(context, false)
+        }
+        composeTestRule.waitForIdle()
+
+        assertTrue(composeTestRule.onAllNodesWithTag("payday_countdown_strip").fetchSemanticsNodes().isEmpty())
+        assertTrue(composeTestRule.onAllNodesWithTag("annual_leave_balance_card").fetchSemanticsNodes().isEmpty())
+
+        // Underlying data intact
+        assertEquals(12, sampleProfile.customPayDayOfMonth)
+        assertEquals(2, sampleLeaveBalance.casualUsed)
+        assertEquals(1, sampleLeaveBalance.sickUsed)
+
+        // Toggle ON -> both restore immediately
+        composeTestRule.runOnIdle {
+            AppCustomizeManager.setShowPaydayCountdown(context, true)
+            AppCustomizeManager.setShowLeaveBalanceCard(context, true)
+        }
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("home_screen").performScrollToKey("home_payday_countdown_strip")
+        composeTestRule.onNodeWithTag("payday_countdown_strip").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("home_screen").performScrollToKey("home_annual_leave_balance_card")
+        composeTestRule.onNodeWithTag("annual_leave_balance_card").assertIsDisplayed()
+    }
+
+    @Test
+    fun homeAndPaySlip_personalExpenseToggle_hidesAndRestoresBothCardsWithoutDataLoss() {
+        val sampleExpenses = listOf(
+            com.example.data.model.PersonalExpenseRecord(
+                id = 10L,
+                category = "HOME_REMITTANCE",
+                date = "2026-04-08",
+                yearMonth = "2026-04",
+                amount = 4500.0,
+                note = "Sent home"
+            )
+        )
+        val sampleProfile = UserProfile(userName = "Salma", basicSalary = 10_000.0)
+        val sampleSummary = com.example.ui.viewmodel.MonthlySummaryState(
+            basicSalary = 10_000.0,
+            totalEstimatedEarnings = 18_500.0
+        )
+
+        var showPaySlipInsteadOfHome by mutableStateOf(false)
+        composeTestRule.setContent {
+            MaterialTheme {
+                if (!showPaySlipInsteadOfHome) {
+                    com.example.ui.screens.HomeScreen(
+                        selectedMonth = "2026-04",
+                        summary = sampleSummary,
+                        profile = sampleProfile,
+                        recentRecords = emptyList(),
+                        effectiveLang = "bn",
+                        onPreviousMonth = {},
+                        onNextMonth = {},
+                        onOpenLanguagePicker = {},
+                        onQuickAddOtClick = {},
+                        onEditTargetClick = {},
+                        onRecordClick = {},
+                        onViewAllClick = {},
+                        personalExpenses = sampleExpenses
+                    )
+                } else {
+                    com.example.ui.screens.PieceRateScreen(
+                        selectedMonth = "2026-04",
+                        pieceRecords = emptyList(),
+                        profile = sampleProfile,
+                        summary = sampleSummary,
+                        lang = "bn",
+                        onAddPieceClick = {},
+                        onDeletePieceClick = {},
+                        requestedSubTab = 1,
+                        requestedSubTabTriggerId = 1,
+                        personalExpenses = sampleExpenses
+                    )
+                }
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        // Default ON -> Home card visible
+        composeTestRule.onNodeWithTag("home_screen").performScrollToKey("home_personal_expense_card")
+        composeTestRule.onNodeWithTag("personal_expense_card").assertIsDisplayed()
+
+        // Switch to Pay Slip -> Pay Slip budget card visible
+        showPaySlipInsteadOfHome = true
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("payslip_lazy_column").performScrollToKey("pay_slip_personal_budget")
+        composeTestRule.onNodeWithTag("payslip_personal_budget_card").assertIsDisplayed()
+
+        // Toggle OFF -> Pay Slip hides card & underlying data stays intact
+        composeTestRule.runOnIdle {
+            AppCustomizeManager.setShowPersonalExpenseCard(context, false)
+        }
+        composeTestRule.waitForIdle()
+        assertTrue(composeTestRule.onAllNodesWithTag("payslip_personal_budget_card").fetchSemanticsNodes().isEmpty())
+        assertEquals(1, sampleExpenses.size)
+        assertEquals(4500.0, sampleExpenses.first().amount, 0.01)
+
+        // Back to Home while OFF -> Home card also hidden
+        showPaySlipInsteadOfHome = false
+        composeTestRule.waitForIdle()
+        assertTrue(composeTestRule.onAllNodesWithTag("personal_expense_card").fetchSemanticsNodes().isEmpty())
+
+        // Toggle ON -> Home card restores immediately
+        composeTestRule.runOnIdle {
+            AppCustomizeManager.setShowPersonalExpenseCard(context, true)
+        }
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("home_screen").performScrollToKey("home_personal_expense_card")
+        composeTestRule.onNodeWithTag("personal_expense_card").assertIsDisplayed()
+
+        // Pay Slip also restores immediately
+        showPaySlipInsteadOfHome = true
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("payslip_lazy_column").performScrollToKey("pay_slip_personal_budget")
+        composeTestRule.onNodeWithTag("payslip_personal_budget_card").assertIsDisplayed()
+    }
+
+    @Test
+    fun otListAndQuickOtDialog_bdHolidayToggle_controlsHolidayIndicatorsAndQuickBanner() {
+        val mayDayRecord = OvertimeRecord(
+            id = 5L,
+            date = "2026-05-01",
+            yearMonth = "2026-05",
+            otHours = 2.0,
+            shiftType = "REGULAR"
+        )
+        AppCustomizeManager.setOtDisplayMode(context, OtListDisplayMode.CALENDAR)
+
+        var showQuickDialogInsteadOfList by mutableStateOf(false)
+        composeTestRule.setContent {
+            MaterialTheme {
+                if (!showQuickDialogInsteadOfList) {
+                    OtListScreen(
+                        selectedMonth = "2026-05",
+                        records = listOf(mayDayRecord),
+                        hourlyRate = 100.0,
+                        lang = "bn",
+                        onPreviousMonth = {},
+                        onNextMonth = {},
+                        onAddClick = {},
+                        onEditClick = {},
+                        onDeleteClick = {}
+                    )
+                } else {
+                    QuickOtEntryDialog(
+                        initialRecord = mayDayRecord,
+                        hourlyRate = 100.0,
+                        profile = UserProfile(),
+                        lang = "bn",
+                        onDismiss = {},
+                        onSave = { _, _, _, _, _, _, _ -> }
+                    )
+                }
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        // Default ON -> OT List holiday button and calendar legend dot visible
+        composeTestRule.onNodeWithTag("open_bd_holiday_calendar_btn").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("ot_list_screen").performScrollToKey("ot_list_calendar_grid")
+        composeTestRule.onNodeWithTag("calendar_legend_bd_holiday", useUnmergedTree = true)
+            .performScrollTo()
+            .assertIsDisplayed()
+
+        // Quick OT Dialog on May Day -> holiday banner visible
+        showQuickDialogInsteadOfList = true
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("quick_ot_bd_holiday_banner", useUnmergedTree = true)
+            .performScrollTo()
+            .assertIsDisplayed()
+
+        // Toggle OFF -> Quick OT banner hides immediately
+        composeTestRule.runOnIdle {
+            AppCustomizeManager.setShowBdHolidayHighlights(context, false)
+        }
+        composeTestRule.waitForIdle()
+        assertTrue(composeTestRule.onAllNodesWithTag("quick_ot_bd_holiday_banner", useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
+
+        // Back to OT List while OFF -> holiday button and calendar legend hidden
+        showQuickDialogInsteadOfList = false
+        composeTestRule.waitForIdle()
+        assertTrue(composeTestRule.onAllNodesWithTag("open_bd_holiday_calendar_btn").fetchSemanticsNodes().isEmpty())
+        composeTestRule.onNodeWithTag("ot_list_screen").performScrollToKey("ot_list_calendar_grid")
+        assertTrue(
+            composeTestRule.onAllNodesWithTag("calendar_legend_bd_holiday", useUnmergedTree = true)
+                .fetchSemanticsNodes().isEmpty()
+        )
+
+        // Toggle ON -> restores cleanly
+        composeTestRule.runOnIdle {
+            AppCustomizeManager.setShowBdHolidayHighlights(context, true)
+        }
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("ot_list_screen").performScrollToKey("ot_list_filter_chips")
+        composeTestRule.onNodeWithTag("open_bd_holiday_calendar_btn").assertIsDisplayed()
+    }
+
+    @Test
+    fun globalSearchEngine_hidesDisabledShortcuts_whileKeepingAppCustomizeSearchable() {
+        val disabledCatalog = GlobalSearchEngine.buildCatalog(
+            context = context,
+            effectiveLang = "bn",
+            profile = UserProfile(),
+            otRecords = emptyList(),
+            pieceRecords = emptyList(),
+            deductions = emptyList(),
+            hourlyRateFallback = 100.0,
+            showPaydayCountdown = false,
+            showLeaveBalanceCard = false,
+            showPersonalExpenseCard = false,
+            showBdHolidayHighlights = false
+        )
+
+        assertTrue(disabledCatalog.none { it.id == "action_payday_countdown" })
+        assertTrue(disabledCatalog.none { it.id == "action_leave_balance" })
+        assertTrue(disabledCatalog.none { it.id == "action_personal_expense" })
+        assertTrue(disabledCatalog.none { it.id == "action_bd_holiday_calendar" })
+
+        val customizeItem = disabledCatalog.firstOrNull { it.id == "setting_app_customize" }
+        assertTrue(customizeItem != null)
+        assertTrue(customizeItem!!.keywords.contains("বেতন কাউন্টডাউন"))
+        assertTrue(customizeItem.keywords.contains("সরকারি ছুটি"))
     }
 }
 

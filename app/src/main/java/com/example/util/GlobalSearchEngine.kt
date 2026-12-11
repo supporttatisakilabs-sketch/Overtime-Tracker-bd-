@@ -410,7 +410,11 @@ object GlobalSearchEngine {
         otRecords: List<OvertimeRecord>,
         pieceRecords: List<PieceRateRecord>,
         deductions: List<DeductionRecord>,
-        hourlyRateFallback: Double
+        hourlyRateFallback: Double,
+        showPaydayCountdown: Boolean = true,
+        showLeaveBalanceCard: Boolean = true,
+        showPersonalExpenseCard: Boolean = true,
+        showBdHolidayHighlights: Boolean = true
     ): List<GlobalSearchItem> {
         val lctx = LanguageManager.getLocalizedContext(context, effectiveLang)
         val isBnDigits = LanguageManager.isBengaliDigits(effectiveLang)
@@ -446,12 +450,14 @@ object GlobalSearchEngine {
                 category = SearchCategory.SETTINGS,
                 icon = GlobalSearchIcon.OT_LIST,
                 title = lctx.getString(R.string.settings_app_customize_title),
-                subtitle = "${lctx.getString(R.string.app_customize_ot_section)} • ${lctx.getString(R.string.app_customize_ot_entry_section)}",
+                subtitle = "${lctx.getString(R.string.app_customize_ot_section)} • ${lctx.getString(R.string.app_customize_features_section)}",
                 breadcrumb = settingsCrumb,
                 keywords = listOf(
                     "customize", "app customize", "calendar", "list", "view mode", "ot ledger",
                     "quick hours", "punch time", "punch in", "punch out",
-                    "কাস্টমাইজ", "অ্যাপ কাস্টমাইজ", "ক্যালেন্ডার", "তালিকা", "ওটি খাতা", "দ্রুত ঘণ্টা", "পাঞ্চ টাইম"
+                    "payday", "countdown", "leave balance", "personal expense", "remittance", "bd holiday",
+                    "কাস্টমাইজ", "অ্যাপ কাস্টমাইজ", "ক্যালেন্ডার", "তালিকা", "ওটি খাতা", "দ্রুত ঘণ্টা", "পাঞ্চ টাইম",
+                    "বেতন কাউন্টডাউন", "ছুটির ব্যালেন্স", "ব্যক্তিগত খরচ", "বাড়িতে টাকা", "সরকারি ছুটি"
                 ),
                 destination = GlobalSearchDestination.OpenSettingsHub
             )
@@ -623,42 +629,48 @@ object GlobalSearchEngine {
                 destination = GlobalSearchDestination.OpenTab(0)
             )
         )
-        items.add(
-            GlobalSearchItem(
-                id = "action_payday_countdown",
-                category = SearchCategory.ACTIONS,
-                icon = GlobalSearchIcon.SALARY,
-                title = lctx.getString(R.string.search_item_payday_title),
-                subtitle = lctx.getString(R.string.search_item_payday_sub),
-                breadcrumb = homeCrumb,
-                keywords = listOf("payday", "countdown", "7th working day", "123", "বেতন দিন", "কাউন্টডাউন", "৭ম কর্মদিবস", "ধারা ১২৩", "বেতন কবে"),
-                destination = GlobalSearchDestination.OpenTab(0)
+        if (showPaydayCountdown) {
+            items.add(
+                GlobalSearchItem(
+                    id = "action_payday_countdown",
+                    category = SearchCategory.ACTIONS,
+                    icon = GlobalSearchIcon.SALARY,
+                    title = lctx.getString(R.string.search_item_payday_title),
+                    subtitle = lctx.getString(R.string.search_item_payday_sub),
+                    breadcrumb = homeCrumb,
+                    keywords = listOf("payday", "countdown", "7th working day", "123", "বেতন দিন", "কাউন্টডাউন", "৭ম কর্মদিবস", "ধারা ১২৩", "বেতন কবে"),
+                    destination = GlobalSearchDestination.OpenTab(0)
+                )
             )
-        )
-        items.add(
-            GlobalSearchItem(
-                id = "action_leave_balance",
-                category = SearchCategory.ACTIONS,
-                icon = GlobalSearchIcon.OT_LIST,
-                title = lctx.getString(R.string.search_item_leave_balance_title),
-                subtitle = lctx.getString(R.string.search_item_leave_balance_sub),
-                breadcrumb = homeCrumb,
-                keywords = listOf("casual leave", "sick leave", "earned leave", "balance", "10", "14", "নৈমিত্তিক ছুটি", "চিকিৎসা ছুটি", "ছুটির ব্যালেন্স", "অর্জিত ছুটি"),
-                destination = GlobalSearchDestination.OpenTab(0)
+        }
+        if (showLeaveBalanceCard) {
+            items.add(
+                GlobalSearchItem(
+                    id = "action_leave_balance",
+                    category = SearchCategory.ACTIONS,
+                    icon = GlobalSearchIcon.OT_LIST,
+                    title = lctx.getString(R.string.search_item_leave_balance_title),
+                    subtitle = lctx.getString(R.string.search_item_leave_balance_sub),
+                    breadcrumb = homeCrumb,
+                    keywords = listOf("casual leave", "sick leave", "earned leave", "balance", "10", "14", "নৈমিত্তিক ছুটি", "চিকিৎসা ছুটি", "ছুটির ব্যালেন্স", "অর্জিত ছুটি"),
+                    destination = GlobalSearchDestination.OpenTab(0)
+                )
             )
-        )
-        items.add(
-            GlobalSearchItem(
-                id = "action_personal_expense",
-                category = SearchCategory.ACTIONS,
-                icon = GlobalSearchIcon.ADVANCE,
-                title = lctx.getString(R.string.search_item_personal_expense_title),
-                subtitle = lctx.getString(R.string.search_item_personal_expense_sub),
-                breadcrumb = homeCrumb,
-                keywords = listOf("personal expense", "remittance", "home", "savings", "dps", "rent", "food", "ব্যক্তিগত খরচ", "বাড়িতে টাকা", "রেমিট্যান্স", "সঞ্চয়", "বাসা ভাড়া"),
-                destination = GlobalSearchDestination.OpenTab(0)
+        }
+        if (showPersonalExpenseCard) {
+            items.add(
+                GlobalSearchItem(
+                    id = "action_personal_expense",
+                    category = SearchCategory.ACTIONS,
+                    icon = GlobalSearchIcon.ADVANCE,
+                    title = lctx.getString(R.string.search_item_personal_expense_title),
+                    subtitle = lctx.getString(R.string.search_item_personal_expense_sub),
+                    breadcrumb = homeCrumb,
+                    keywords = listOf("personal expense", "remittance", "home", "savings", "dps", "rent", "food", "ব্যক্তিগত খরচ", "বাড়িতে টাকা", "রেমিট্যান্স", "সঞ্চয়", "বাসা ভাড়া"),
+                    destination = GlobalSearchDestination.OpenTab(0)
+                )
             )
-        )
+        }
         items.add(
             GlobalSearchItem(
                 id = "action_ot_list",
@@ -671,18 +683,20 @@ object GlobalSearchEngine {
                 destination = GlobalSearchDestination.OpenTab(1)
             )
         )
-        items.add(
-            GlobalSearchItem(
-                id = "action_bd_holiday_calendar",
-                category = SearchCategory.ACTIONS,
-                icon = GlobalSearchIcon.OT_LIST,
-                title = lctx.getString(R.string.search_item_holiday_cal_title),
-                subtitle = lctx.getString(R.string.search_item_holiday_cal_sub),
-                breadcrumb = otListCrumb,
-                keywords = listOf("bd holiday", "govt holiday", "festival", "calendar", "may day", "eid", "103", "সরকারি ছুটি", "ছুটির ক্যালেন্ডার", "ঈদ ছুটি", "মে দিবস"),
-                destination = GlobalSearchDestination.OpenTab(1)
+        if (showBdHolidayHighlights) {
+            items.add(
+                GlobalSearchItem(
+                    id = "action_bd_holiday_calendar",
+                    category = SearchCategory.ACTIONS,
+                    icon = GlobalSearchIcon.OT_LIST,
+                    title = lctx.getString(R.string.search_item_holiday_cal_title),
+                    subtitle = lctx.getString(R.string.search_item_holiday_cal_sub),
+                    breadcrumb = otListCrumb,
+                    keywords = listOf("bd holiday", "govt holiday", "festival", "calendar", "may day", "eid", "103", "সরকারি ছুটি", "ছুটির ক্যালেন্ডার", "ঈদ ছুটি", "মে দিবস"),
+                    destination = GlobalSearchDestination.OpenTab(1)
+                )
             )
-        )
+        }
         items.add(
             GlobalSearchItem(
                 id = "action_piece_ledger",

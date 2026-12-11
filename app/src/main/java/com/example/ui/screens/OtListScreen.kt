@@ -72,6 +72,13 @@ fun OtListScreen(
     }
     val initialDisplayMode = remember { AppCustomizeManager.getOtDisplayMode(context) }
     val displayMode by AppCustomizeManager.otDisplayModeFlow.collectAsStateWithLifecycle(initialValue = initialDisplayMode)
+    val initialShowBdHolidays = remember { AppCustomizeManager.getShowBdHolidayHighlights(context) }
+    val showBdHolidayHighlights by AppCustomizeManager.showBdHolidayHighlightsFlow.collectAsStateWithLifecycle(
+        initialValue = initialShowBdHolidays
+    )
+    LaunchedEffect(showBdHolidayHighlights) {
+        if (!showBdHolidayHighlights) showBdHolidayDialog = false
+    }
     var selectedFilter by rememberSaveable { mutableStateOf(OtFilterCategory.ALL) }
     val filteredRecords = remember(records, selectedFilter) {
         OtCalendarHelper.filterRecords(records, selectedFilter)
@@ -281,30 +288,32 @@ fun OtListScreen(
                                 onSelectFilter = { selectedFilter = it }
                             )
                         }
-                        FilledTonalButton(
-                            onClick = { showBdHolidayDialog = true },
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
-                            shape = RoundedCornerShape(10.dp),
-                            modifier = Modifier
-                                .heightIn(min = 48.dp)
-                                .testTag("open_bd_holiday_calendar_btn")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.EventAvailable,
-                                contentDescription = stringResource(R.string.bd_holiday_calendar_btn),
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            AutoFitSingleLineText(
-                                text = if (monthHolidaysCount > 0) {
-                                    "${stringResource(R.string.bd_holiday_calendar_btn)} (${LaborLawCalculator.formatNumber(monthHolidaysCount.toDouble(), isBnDigits, 0)})"
-                                } else {
-                                    stringResource(R.string.bd_holiday_calendar_btn)
-                                },
-                                maxFontSize = 11.5.sp,
-                                minFontSize = 8.5.sp,
-                                fontWeight = FontWeight.SemiBold
-                            )
+                        if (showBdHolidayHighlights) {
+                            FilledTonalButton(
+                                onClick = { showBdHolidayDialog = true },
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("open_bd_holiday_calendar_btn")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.EventAvailable,
+                                    contentDescription = stringResource(R.string.bd_holiday_calendar_btn),
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                AutoFitSingleLineText(
+                                    text = if (monthHolidaysCount > 0) {
+                                        "${stringResource(R.string.bd_holiday_calendar_btn)} (${LaborLawCalculator.formatNumber(monthHolidaysCount.toDouble(), isBnDigits, 0)})"
+                                    } else {
+                                        stringResource(R.string.bd_holiday_calendar_btn)
+                                    },
+                                    maxFontSize = 11.5.sp,
+                                    minFontSize = 8.5.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
                         }
                     }
                     if (selectedFilter != OtFilterCategory.ALL) {
@@ -331,6 +340,7 @@ fun OtListScreen(
                         records = records,
                         selectedFilter = selectedFilter,
                         isBnDigits = isBnDigits,
+                        showBdHolidays = showBdHolidayHighlights,
                         onDayCellClick = { cell ->
                             if (isLocked) {
                                 showLockedInfoDialog = true
@@ -721,7 +731,7 @@ fun OtListScreen(
         )
     }
 
-    if (showBdHolidayDialog) {
+    if (showBdHolidayHighlights && showBdHolidayDialog) {
         BdHolidayCalendarDialog(
             selectedMonth = selectedMonth,
             lang = lang,

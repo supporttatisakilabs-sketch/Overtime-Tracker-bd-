@@ -1031,6 +1031,18 @@
     <string name="app_customize_saved_toast_fmt">ओटी खाता दृश्य ‘%1$s’ पर सहेजा गया</string>
     <string name="app_customize_instant_saved_fmt">सहेजा गया: %1$s</string>
     <string name="app_customize_future_note">आगे चलकर यहाँ और कस्टमाइज़ेशन विकल्प जोड़े जाएंगे।</string>
+    <string name="app_customize_features_section">होम और डिस्प्ले सुविधाएँ</string>
+    <string name="app_customize_feature_payday_title">वेतन उलटी गिनती पट्टी</string>
+    <string name="app_customize_feature_payday_desc">होम पर 7वां कार्यदिवस या कस्टम वेतन दिवस दिखाएं। सहेजी गई तारीख सुरक्षित रहेगी।</string>
+    <string name="app_customize_feature_leave_title">आकस्मिक व चिकित्सा अवकाश कार्ड</string>
+    <string name="app_customize_feature_leave_desc">होम पर वार्षिक आकस्मिक (10), चिकित्सा (14) व अर्जित अवकाश दिखाएं। रिकॉर्ड सुरक्षित रहेंगे।</string>
+    <string name="app_customize_feature_expense_title">व्यक्तिगत खर्च व घर भेजे पैसे</string>
+    <string name="app_customize_feature_expense_desc">होम व पे-स्लिप पर व्यक्तिगत खर्च, घर भेजे पैसे व बचत कार्ड दिखाएं। डेटा सुरक्षित रहेगा।</string>
+    <string name="app_customize_feature_holiday_title">सरकारी अवकाश कैलेंडर हाइलाइट</string>
+    <string name="app_customize_feature_holiday_desc">ओटी कैलेंडर में सरकारी छुट्टियाँ हाइलाइट करें और त्वरित प्रविष्टि में अलर्ट दिखाएं।</string>
+    <string name="app_customize_toggle_on_fmt">चालू किया गया: %1$s</string>
+    <string name="app_customize_toggle_off_fmt">छुपाया गया: %1$s (डेटा सुरक्षित है)</string>
+    <string name="app_customize_data_safe_note">किसी सुविधा को बंद करने पर केवल स्क्रीन से कार्ड छिपता है—आपका सहेजा डेटा व क्लाउड सिंक 100% सुरक्षित रहता है।</string>
 
     <!-- Auto Cloud Sync Diagnostics -->
     <string name="sync_err_app_check_fmt">App Check / Play Integrity ने सिंक रोक दिया (%1$s)। Firebase Console में Play App Signing SHA-256 और Play Integrity जांचें।</string>

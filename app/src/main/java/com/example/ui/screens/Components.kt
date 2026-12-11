@@ -554,6 +554,10 @@ fun QuickOtEntryDialog(
     val entryInputMode by AppCustomizeManager.otEntryInputModeFlow.collectAsStateWithLifecycle(
         initialValue = initialEntryInputMode
     )
+    val initialShowBdHolidays = remember { AppCustomizeManager.getShowBdHolidayHighlights(dialogContext) }
+    val showBdHolidayHighlights by AppCustomizeManager.showBdHolidayHighlightsFlow.collectAsStateWithLifecycle(
+        initialValue = initialShowBdHolidays
+    )
     var punchInMinutes by remember { mutableIntStateOf(com.example.util.PunchTimeOtCalculator.DEFAULT_IN_MINUTES) }
     var punchOutMinutes by remember { mutableIntStateOf(com.example.util.PunchTimeOtCalculator.DEFAULT_OUT_MINUTES) }
     var punchBreakMinutes by remember { mutableIntStateOf(com.example.util.PunchTimeOtCalculator.DEFAULT_BREAK_MINUTES) }
@@ -663,8 +667,12 @@ fun QuickOtEntryDialog(
                     lang = lang
                 )
 
-                val bdHolidayOnDate = remember(date) {
-                    LeaveBalanceAndHolidayCalculator.getHolidayForDate(date)
+                val bdHolidayOnDate = remember(date, showBdHolidayHighlights) {
+                    if (showBdHolidayHighlights) {
+                        LeaveBalanceAndHolidayCalculator.getHolidayForDate(date)
+                    } else {
+                        null
+                    }
                 }
                 if (bdHolidayOnDate != null) {
                     Surface(

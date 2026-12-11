@@ -75,8 +75,7 @@ class OvertimeApp : Application() {
             Log.w("OvertimeApp", "Default language initialization failed: ${e.message}")
         }
         try {
-            com.example.util.AppCustomizeManager.getOtDisplayMode(this)
-            com.example.util.AppCustomizeManager.getOtEntryInputMode(this)
+            com.example.util.AppCustomizeManager.hydrateAll(this)
         } catch (e: Exception) {
             Log.w("OvertimeApp", "App customize initialization failed: ${e.message}")
         }

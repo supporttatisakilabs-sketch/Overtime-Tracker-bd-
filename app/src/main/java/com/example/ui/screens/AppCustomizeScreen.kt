@@ -21,16 +21,21 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.material.icons.filled.AccessTime
+import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.EditNote
+import androidx.compose.material.icons.filled.EventAvailable
 import androidx.compose.material.icons.filled.FlashOn
+import androidx.compose.material.icons.filled.MedicalServices
+import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.HorizontalDivider
@@ -39,8 +44,10 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -85,10 +92,40 @@ fun AppCustomizeScreen(
         initialValue = initialEntryMode
     )
 
+    val initialPayday = remember { AppCustomizeManager.getShowPaydayCountdown(context) }
+    val showPaydayCountdown by AppCustomizeManager.showPaydayCountdownFlow.collectAsStateWithLifecycle(
+        initialValue = initialPayday
+    )
+
+    val initialLeaveBalance = remember { AppCustomizeManager.getShowLeaveBalanceCard(context) }
+    val showLeaveBalanceCard by AppCustomizeManager.showLeaveBalanceCardFlow.collectAsStateWithLifecycle(
+        initialValue = initialLeaveBalance
+    )
+
+    val initialPersonalExpense = remember { AppCustomizeManager.getShowPersonalExpenseCard(context) }
+    val showPersonalExpenseCard by AppCustomizeManager.showPersonalExpenseCardFlow.collectAsStateWithLifecycle(
+        initialValue = initialPersonalExpense
+    )
+
+    val initialBdHoliday = remember { AppCustomizeManager.getShowBdHolidayHighlights(context) }
+    val showBdHolidayHighlights by AppCustomizeManager.showBdHolidayHighlightsFlow.collectAsStateWithLifecycle(
+        initialValue = initialBdHoliday
+    )
+
     fun showInstantToast(label: String) {
         AppToastManager.showSuccess(
             localizedCtx.getString(R.string.app_customize_instant_saved_fmt, label)
         )
+    }
+
+    fun showToggleToast(titleResId: Int, enabled: Boolean) {
+        val label = localizedCtx.getString(titleResId)
+        val msg = if (enabled) {
+            localizedCtx.getString(R.string.app_customize_toggle_on_fmt, label)
+        } else {
+            localizedCtx.getString(R.string.app_customize_toggle_off_fmt, label)
+        }
+        AppToastManager.showSuccess(msg)
     }
 
     BackHandler {
@@ -271,13 +308,79 @@ fun AppCustomizeScreen(
                     )
                 }
 
-                // Subtle Footer Note for Upcoming Sequential Customizations
+                // Section 3: Home & Display Features (ON/OFF Switches)
+                CustomizeSectionCard(
+                    icon = Icons.Default.Tune,
+                    title = stringResource(R.string.app_customize_features_section)
+                ) {
+                    CustomizeToggleRow(
+                        icon = Icons.Default.Payments,
+                        title = stringResource(R.string.app_customize_feature_payday_title),
+                        subtitle = stringResource(R.string.app_customize_feature_payday_desc),
+                        checked = showPaydayCountdown,
+                        onCheckedChange = { enabled ->
+                            AppCustomizeManager.setShowPaydayCountdown(context, enabled)
+                            showToggleToast(R.string.app_customize_feature_payday_title, enabled)
+                        },
+                        testTag = "app_customize_toggle_payday"
+                    )
+                    HorizontalDivider(
+                        thickness = 0.6.dp,
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
+                        modifier = Modifier.padding(start = 52.dp, end = 12.dp)
+                    )
+                    CustomizeToggleRow(
+                        icon = Icons.Default.MedicalServices,
+                        title = stringResource(R.string.app_customize_feature_leave_title),
+                        subtitle = stringResource(R.string.app_customize_feature_leave_desc),
+                        checked = showLeaveBalanceCard,
+                        onCheckedChange = { enabled ->
+                            AppCustomizeManager.setShowLeaveBalanceCard(context, enabled)
+                            showToggleToast(R.string.app_customize_feature_leave_title, enabled)
+                        },
+                        testTag = "app_customize_toggle_leave"
+                    )
+                    HorizontalDivider(
+                        thickness = 0.6.dp,
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
+                        modifier = Modifier.padding(start = 52.dp, end = 12.dp)
+                    )
+                    CustomizeToggleRow(
+                        icon = Icons.Default.AccountBalanceWallet,
+                        title = stringResource(R.string.app_customize_feature_expense_title),
+                        subtitle = stringResource(R.string.app_customize_feature_expense_desc),
+                        checked = showPersonalExpenseCard,
+                        onCheckedChange = { enabled ->
+                            AppCustomizeManager.setShowPersonalExpenseCard(context, enabled)
+                            showToggleToast(R.string.app_customize_feature_expense_title, enabled)
+                        },
+                        testTag = "app_customize_toggle_expense"
+                    )
+                    HorizontalDivider(
+                        thickness = 0.6.dp,
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
+                        modifier = Modifier.padding(start = 52.dp, end = 12.dp)
+                    )
+                    CustomizeToggleRow(
+                        icon = Icons.Default.EventAvailable,
+                        title = stringResource(R.string.app_customize_feature_holiday_title),
+                        subtitle = stringResource(R.string.app_customize_feature_holiday_desc),
+                        checked = showBdHolidayHighlights,
+                        onCheckedChange = { enabled ->
+                            AppCustomizeManager.setShowBdHolidayHighlights(context, enabled)
+                            showToggleToast(R.string.app_customize_feature_holiday_title, enabled)
+                        },
+                        testTag = "app_customize_toggle_holiday"
+                    )
+                }
+
+                // Subtle Footer Note reassuring data safety
                 Text(
-                    text = stringResource(R.string.app_customize_future_note),
+                    text = stringResource(R.string.app_customize_data_safe_note),
                     style = MaterialTheme.typography.labelSmall,
                     fontSize = 10.5.sp,
                     lineHeight = 14.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
                     modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
                 )
             }
@@ -432,6 +535,88 @@ private fun CustomizeOptionRow(
                 MaterialTheme.colorScheme.outlineVariant
             },
             modifier = Modifier.size(19.dp)
+        )
+    }
+}
+
+@Composable
+private fun CustomizeToggleRow(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    testTag: String
+) {
+    val rowBg = if (checked) {
+        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.14f)
+    } else {
+        MaterialTheme.colorScheme.surface
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 58.dp)
+            .background(rowBg)
+            .toggleable(
+                value = checked,
+                role = Role.Switch,
+                onValueChange = onCheckedChange
+            )
+            .padding(horizontal = 12.dp, vertical = 9.dp)
+            .testTag(testTag),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Surface(
+            shape = RoundedCornerShape(9.dp),
+            color = if (checked) {
+                MaterialTheme.colorScheme.primaryContainer
+            } else {
+                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)
+            },
+            modifier = Modifier.size(32.dp)
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = if (checked) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                    modifier = Modifier.size(17.dp)
+                )
+            }
+        }
+        Spacer(modifier = Modifier.width(10.dp))
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyMedium,
+                fontSize = 13.sp,
+                fontWeight = if (checked) FontWeight.SemiBold else FontWeight.Medium,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                fontSize = 11.sp,
+                lineHeight = 14.5.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        Spacer(modifier = Modifier.width(8.dp))
+        Switch(
+            checked = checked,
+            onCheckedChange = null
         )
     }
 }

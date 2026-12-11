@@ -1260,6 +1260,18 @@ fun OvertimeApp(
                             enter = fadeIn(tween(200)) + expandVertically(tween(220)),
                             exit = fadeOut(tween(150)) + shrinkVertically(tween(180))
                         ) {
+                            val showPaydaySearch by com.example.util.AppCustomizeManager.showPaydayCountdownFlow.collectAsStateWithLifecycle(
+                                initialValue = com.example.util.AppCustomizeManager.getShowPaydayCountdown(context)
+                            )
+                            val showLeaveSearch by com.example.util.AppCustomizeManager.showLeaveBalanceCardFlow.collectAsStateWithLifecycle(
+                                initialValue = com.example.util.AppCustomizeManager.getShowLeaveBalanceCard(context)
+                            )
+                            val showExpenseSearch by com.example.util.AppCustomizeManager.showPersonalExpenseCardFlow.collectAsStateWithLifecycle(
+                                initialValue = com.example.util.AppCustomizeManager.getShowPersonalExpenseCard(context)
+                            )
+                            val showHolidaySearch by com.example.util.AppCustomizeManager.showBdHolidayHighlightsFlow.collectAsStateWithLifecycle(
+                                initialValue = com.example.util.AppCustomizeManager.getShowBdHolidayHighlights(context)
+                            )
                             val searchCatalog = remember(
                                 context,
                                 effectiveLangTag,
@@ -1267,7 +1279,11 @@ fun OvertimeApp(
                                 allOtRecords,
                                 allPieceRecords,
                                 allDeductions,
-                                summary.hourlyOtRate
+                                summary.hourlyOtRate,
+                                showPaydaySearch,
+                                showLeaveSearch,
+                                showExpenseSearch,
+                                showHolidaySearch
                             ) {
                                 GlobalSearchEngine.buildCatalog(
                                     context = context,
@@ -1276,7 +1292,11 @@ fun OvertimeApp(
                                     otRecords = allOtRecords,
                                     pieceRecords = allPieceRecords,
                                     deductions = allDeductions,
-                                    hourlyRateFallback = summary.hourlyOtRate
+                                    hourlyRateFallback = summary.hourlyOtRate,
+                                    showPaydayCountdown = showPaydaySearch,
+                                    showLeaveBalanceCard = showLeaveSearch,
+                                    showPersonalExpenseCard = showExpenseSearch,
+                                    showBdHolidayHighlights = showHolidaySearch
                                 )
                             }
                             GlobalSearchOverlay(

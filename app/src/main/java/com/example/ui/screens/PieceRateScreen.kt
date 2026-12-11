@@ -36,6 +36,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.BuildConfig
 import com.example.R
 import com.example.data.model.DeductionRecord
@@ -50,6 +51,7 @@ import com.example.ui.components.FestivalBonusPaySlipCard
 import com.example.ui.components.PaySlipPersonalBudgetCard
 import com.example.ui.theme.SuccessGreen
 import com.example.ui.viewmodel.MonthlySummaryState
+import com.example.util.AppCustomizeManager
 import com.example.util.AppToastManager
 import com.example.util.FestivalBonusEntry
 import com.example.util.GeneralInterstitialAdManager
@@ -91,6 +93,10 @@ fun PieceRateScreen(
     val context = LocalContext.current
     val spacing = ResponsiveUtils.rememberAppSpacing()
     val isBnDigits = LanguageManager.isBengaliDigits(lang)
+    val initialShowPersonalExpense = remember { AppCustomizeManager.getShowPersonalExpenseCard(context) }
+    val showPersonalExpenseCard by AppCustomizeManager.showPersonalExpenseCardFlow.collectAsStateWithLifecycle(
+        initialValue = initialShowPersonalExpense
+    )
     var selectedTab by remember { mutableStateOf(0) } // 0: Piece Rate, 1: Pay Slip
     var lastHandledSubTabTriggerId by rememberSaveable { mutableIntStateOf(0) }
     LaunchedEffect(requestedSubTabTriggerId) {
@@ -403,7 +409,9 @@ fun PieceRateScreen(
                 val displayGrade = summary.grade
 
                 LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .testTag("payslip_lazy_column"),
                     contentPadding = spacing.screenContentNoFab,
                     verticalArrangement = Arrangement.spacedBy(spacing.sectionGap)
                 ) {
@@ -877,7 +885,7 @@ fun PieceRateScreen(
                         }
                     }
 
-                    if (personalExpenses.isNotEmpty()) {
+                    if (showPersonalExpenseCard && personalExpenses.isNotEmpty()) {
                         item(key = "pay_slip_personal_budget") {
                             PaySlipPersonalBudgetCard(
                                 factoryNetPay = summary.totalEstimatedEarnings,

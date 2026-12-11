@@ -1031,6 +1031,18 @@
     <string name="app_customize_saved_toast_fmt">تم حفظ عرض سجل الإضافي كـ %1$s</string>
     <string name="app_customize_instant_saved_fmt">تم الحفظ: %1$s</string>
     <string name="app_customize_future_note">سيتم إضافة المزيد من خيارات التخصيص هنا تدريجياً.</string>
+    <string name="app_customize_features_section">ميزات الصفحة الرئيسية والعرض</string>
+    <string name="app_customize_feature_payday_title">شريط العد التنازلي ليوم الراتب</string>
+    <string name="app_customize_feature_payday_desc">إظهار العد التنازلي ليوم الراتب السابع أو المخصص. التاريخ المحفوظ يبقى آمناً.</string>
+    <string name="app_customize_feature_leave_title">بطاقة الإجازات العارضة والمرضية</string>
+    <string name="app_customize_feature_leave_desc">إظهار رصيد الإجازات العارضة (10) والمرضية (14) والمكتسبة سنوياً. السجلات تبقى محفوظة.</string>
+    <string name="app_customize_feature_expense_title">المصروفات الشخصية وتحويلات المنزل</string>
+    <string name="app_customize_feature_expense_desc">إظهار بطاقات المصروفات الشخصية وتحويلات المنزل والادخار في الرئيسية وقسيمة الراتب. البيانات تبقى محفوظة.</string>
+    <string name="app_customize_feature_holiday_title">إبراز العطلات الرسمية في التقويم</string>
+    <string name="app_customize_feature_holiday_desc">تمييز العطلات الرسمية في تقويم الإضافي وإظهار تنبيه العطلة عند الإدخال السريع.</string>
+    <string name="app_customize_toggle_on_fmt">تم الإظهار: %1$s</string>
+    <string name="app_customize_toggle_off_fmt">تم الإخفاء: %1$s (بياناتك محفوظة)</string>
+    <string name="app_customize_data_safe_note">إيقاف أي ميزة يخفي بطاقتها من الشاشة فقط—تظل بياناتك المحفوظة والمزامنة السحابية آمنة بنسبة 100%.</string>
 
     <!-- Auto Cloud Sync Diagnostics -->
     <string name="sync_err_app_check_fmt">حظر App Check / Play Integrity المزامنة (%1$s). تأكد من إعداد Play App Signing SHA-256 وPlay Integrity في Firebase Console.</string>

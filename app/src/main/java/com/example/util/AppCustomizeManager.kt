@@ -16,12 +16,28 @@ object AppCustomizeManager {
     private const val PREFS_NAME = "app_customize_prefs"
     private const val KEY_OT_DISPLAY_MODE = "ot_list_display_mode"
     private const val KEY_OT_ENTRY_INPUT_MODE = "ot_entry_input_mode"
+    private const val KEY_SHOW_PAYDAY_COUNTDOWN = "show_payday_countdown"
+    private const val KEY_SHOW_LEAVE_BALANCE_CARD = "show_leave_balance_card"
+    private const val KEY_SHOW_PERSONAL_EXPENSE_CARD = "show_personal_expense_card"
+    private const val KEY_SHOW_BD_HOLIDAY_HIGHLIGHTS = "show_bd_holiday_highlights"
 
     private val _otDisplayModeFlow = MutableStateFlow(OtListDisplayMode.LIST)
     val otDisplayModeFlow: StateFlow<OtListDisplayMode> = _otDisplayModeFlow.asStateFlow()
 
     private val _otEntryInputModeFlow = MutableStateFlow(OtEntryInputMode.QUICK_HOURS)
     val otEntryInputModeFlow: StateFlow<OtEntryInputMode> = _otEntryInputModeFlow.asStateFlow()
+
+    private val _showPaydayCountdownFlow = MutableStateFlow(true)
+    val showPaydayCountdownFlow: StateFlow<Boolean> = _showPaydayCountdownFlow.asStateFlow()
+
+    private val _showLeaveBalanceCardFlow = MutableStateFlow(true)
+    val showLeaveBalanceCardFlow: StateFlow<Boolean> = _showLeaveBalanceCardFlow.asStateFlow()
+
+    private val _showPersonalExpenseCardFlow = MutableStateFlow(true)
+    val showPersonalExpenseCardFlow: StateFlow<Boolean> = _showPersonalExpenseCardFlow.asStateFlow()
+
+    private val _showBdHolidayHighlightsFlow = MutableStateFlow(true)
+    val showBdHolidayHighlightsFlow: StateFlow<Boolean> = _showBdHolidayHighlightsFlow.asStateFlow()
 
     @Volatile
     private var isInitialized = false
@@ -77,13 +93,90 @@ object AppCustomizeManager {
         _otEntryInputModeFlow.value = mode
     }
 
+    fun getShowPaydayCountdown(context: Context): Boolean {
+        val loaded = prefs(context).getBoolean(KEY_SHOW_PAYDAY_COUNTDOWN, true)
+        if (_showPaydayCountdownFlow.value != loaded) {
+            _showPaydayCountdownFlow.value = loaded
+        }
+        return loaded
+    }
+
+    fun setShowPaydayCountdown(context: Context, enabled: Boolean) {
+        prefs(context).edit()
+            .putBoolean(KEY_SHOW_PAYDAY_COUNTDOWN, enabled)
+            .apply()
+        _showPaydayCountdownFlow.value = enabled
+    }
+
+    fun getShowLeaveBalanceCard(context: Context): Boolean {
+        val loaded = prefs(context).getBoolean(KEY_SHOW_LEAVE_BALANCE_CARD, true)
+        if (_showLeaveBalanceCardFlow.value != loaded) {
+            _showLeaveBalanceCardFlow.value = loaded
+        }
+        return loaded
+    }
+
+    fun setShowLeaveBalanceCard(context: Context, enabled: Boolean) {
+        prefs(context).edit()
+            .putBoolean(KEY_SHOW_LEAVE_BALANCE_CARD, enabled)
+            .apply()
+        _showLeaveBalanceCardFlow.value = enabled
+    }
+
+    fun getShowPersonalExpenseCard(context: Context): Boolean {
+        val loaded = prefs(context).getBoolean(KEY_SHOW_PERSONAL_EXPENSE_CARD, true)
+        if (_showPersonalExpenseCardFlow.value != loaded) {
+            _showPersonalExpenseCardFlow.value = loaded
+        }
+        return loaded
+    }
+
+    fun setShowPersonalExpenseCard(context: Context, enabled: Boolean) {
+        prefs(context).edit()
+            .putBoolean(KEY_SHOW_PERSONAL_EXPENSE_CARD, enabled)
+            .apply()
+        _showPersonalExpenseCardFlow.value = enabled
+    }
+
+    fun getShowBdHolidayHighlights(context: Context): Boolean {
+        val loaded = prefs(context).getBoolean(KEY_SHOW_BD_HOLIDAY_HIGHLIGHTS, true)
+        if (_showBdHolidayHighlightsFlow.value != loaded) {
+            _showBdHolidayHighlightsFlow.value = loaded
+        }
+        return loaded
+    }
+
+    fun setShowBdHolidayHighlights(context: Context, enabled: Boolean) {
+        prefs(context).edit()
+            .putBoolean(KEY_SHOW_BD_HOLIDAY_HIGHLIGHTS, enabled)
+            .apply()
+        _showBdHolidayHighlightsFlow.value = enabled
+    }
+
+    fun hydrateAll(context: Context) {
+        getOtDisplayMode(context)
+        getOtEntryInputMode(context)
+        getShowPaydayCountdown(context)
+        getShowLeaveBalanceCard(context)
+        getShowPersonalExpenseCard(context)
+        getShowBdHolidayHighlights(context)
+    }
+
     fun resetToDefault(context: Context) {
         prefs(context).edit()
             .remove(KEY_OT_DISPLAY_MODE)
             .remove(KEY_OT_ENTRY_INPUT_MODE)
+            .remove(KEY_SHOW_PAYDAY_COUNTDOWN)
+            .remove(KEY_SHOW_LEAVE_BALANCE_CARD)
+            .remove(KEY_SHOW_PERSONAL_EXPENSE_CARD)
+            .remove(KEY_SHOW_BD_HOLIDAY_HIGHLIGHTS)
             .apply()
         _otDisplayModeFlow.value = OtListDisplayMode.LIST
         _otEntryInputModeFlow.value = OtEntryInputMode.QUICK_HOURS
+        _showPaydayCountdownFlow.value = true
+        _showLeaveBalanceCardFlow.value = true
+        _showPersonalExpenseCardFlow.value = true
+        _showBdHolidayHighlightsFlow.value = true
         isInitialized = true
     }
 }

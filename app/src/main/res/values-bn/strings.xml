@@ -1051,6 +1051,18 @@
     <string name="app_customize_saved_toast_fmt">ওটি খাতার ধরন ‘%1$s’ হিসেবে সেভ হয়েছে</string>
     <string name="app_customize_instant_saved_fmt">সেভ হয়েছে: %1$s</string>
     <string name="app_customize_future_note">পর্যায়ক্রমে এখানে আরও কাস্টমাইজ অপশন যুক্ত হবে।</string>
+    <string name="app_customize_features_section">হোম ও ডিসপ্লে ফিচার</string>
+    <string name="app_customize_feature_payday_title">বেতন কাউন্টডাউন স্ট্রিপ</string>
+    <string name="app_customize_feature_payday_desc">হোমে ৭ম কর্মদিবস বা কাস্টম বেতনের দিন গণনা দেখাবে। সেভ করা তারিখ অক্ষত থাকবে।</string>
+    <string name="app_customize_feature_leave_title">নৈমিত্তিক ও চিকিৎসা ছুটির কার্ড</string>
+    <string name="app_customize_feature_leave_desc">হোমে বার্ষিক নৈমিত্তিক (১০), চিকিৎসা (১৪) ও অর্জিত ছুটির হিসাব দেখাবে। রেকর্ড অক্ষত থাকবে।</string>
+    <string name="app_customize_feature_expense_title">ব্যক্তিগত খরচ ও বাড়িতে টাকা</string>
+    <string name="app_customize_feature_expense_desc">হোম ও পে-স্লিপে ব্যক্তিগত খরচ, বাড়িতে টাকা ও সঞ্চয় কার্ড দেখাবে। সেভ করা ডেটা অক্ষত থাকবে।</string>
+    <string name="app_customize_feature_holiday_title">সরকারি ছুটির ক্যালেন্ডার হাইলাইট</string>
+    <string name="app_customize_feature_holiday_desc">ওটি ক্যালেন্ডারে বাংলাদেশের সরকারি ছুটির রঙ/বাটন এবং কুইক এন্ট্রিতে ছুটির সতর্কতা দেখাবে।</string>
+    <string name="app_customize_toggle_on_fmt">চালু করা হয়েছে: %1$s</string>
+    <string name="app_customize_toggle_off_fmt">লুকানো হয়েছে: %1$s (ডেটা নিরাপদ আছে)</string>
+    <string name="app_customize_data_safe_note">যেকোনো ফিচার অফ করলে শুধু স্ক্রিন থেকে কার্ড লুকাবে—আপনার সেভ করা ডেটা ও ক্লাউড সিঙ্ক ১০০% অক্ষত থাকবে।</string>
 
     <!-- Auto Cloud Sync Diagnostics -->
     <string name="sync_err_app_check_fmt">App Check / Play Integrity সিঙ্ক আটকে দিয়েছে (%1$s)। Firebase Console-এ Play App Signing SHA-256 ও Play Integrity যুক্ত আছে কিনা নিশ্চিত করুন।</string>

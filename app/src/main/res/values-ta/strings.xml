@@ -1031,6 +1031,18 @@
     <string name="app_customize_saved_toast_fmt">OT பதிவேடு பார்வை ‘%1$s’ ஆக சேமிக்கப்பட்டது</string>
     <string name="app_customize_instant_saved_fmt">சேமிக்கப்பட்டது: %1$s</string>
     <string name="app_customize_future_note">மேலும் தனிப்பயனாக்க விருப்பங்கள் படிப்படியாக இங்கு சேர்க்கப்படும்.</string>
+    <string name="app_customize_features_section">முகப்பு &amp; காட்சி அம்சங்கள்</string>
+    <string name="app_customize_feature_payday_title">சம்பள நாள் கவுண்ட்டவுன்</string>
+    <string name="app_customize_feature_payday_desc">முகப்பில் 7-வது வேலை நாள் அல்லது தனிப்பயன் சம்பள நாளைக் காட்டும். சேமித்த தேதி பாதுகாப்பாக இருக்கும்.</string>
+    <string name="app_customize_feature_leave_title">தற்செயல் &amp; மருத்துவ விடுப்பு அட்டை</string>
+    <string name="app_customize_feature_leave_desc">முகப்பில் வருடாந்திர தற்செயல் (10), மருத்துவ (14), ஈட்டிய விடுப்பைக் காட்டும். பதிவுகள் பாதுகாப்பாக இருக்கும்.</string>
+    <string name="app_customize_feature_expense_title">தனிப்பட்ட செலவு &amp; பணம் அனுப்புதல்</string>
+    <string name="app_customize_feature_expense_desc">முகப்பு மற்றும் சம்பள சீட்டில் தனிப்பட்ட செலவு, வீட்டுக்கு அனுப்பிய பண அட்டைகளைக் காட்டும். தரவு பாதுகாப்பாக இருக்கும்.</string>
+    <string name="app_customize_feature_holiday_title">அரசு விடுமுறை நாட்காட்டி சிறப்பம்சம்</string>
+    <string name="app_customize_feature_holiday_desc">OT நாட்காட்டியில் அரசு விடுமுறைகளை சிறப்பித்துக் காட்டும் மற்றும் விரைவு பதிவில் எச்சரிக்கை காட்டும்.</string>
+    <string name="app_customize_toggle_on_fmt">காட்டப்பட்டது: %1$s</string>
+    <string name="app_customize_toggle_off_fmt">மறைக்கப்பட்டது: %1$s (தரவு பாதுகாப்பானது)</string>
+    <string name="app_customize_data_safe_note">ஒரு அம்சத்தை அணைத்தால் திரையில் உள்ள அட்டை மட்டுமே மறையும்—சேமித்த தரவும் கிளவுட் ஒத்திசைவும் 100% பாதுகாப்பாக இருக்கும்.</string>
 
     <!-- Auto Cloud Sync Diagnostics -->
     <string name="sync_err_app_check_fmt">App Check / Play Integrity ஒத்திசைவைத் தடுத்தது (%1$s). Firebase Console-இல் Play App Signing SHA-256 மற்றும் Play Integrity அமைக்கப்பட்டுள்ளதா எனச் சரிபார்க்கவும்.</string>

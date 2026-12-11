@@ -209,7 +209,8 @@ fun OtCalendarGridCard(
     selectedFilter: OtFilterCategory,
     isBnDigits: Boolean,
     onDayCellClick: (OtCalendarDayCell) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    showBdHolidays: Boolean = true
 ) {
     val spacing = ResponsiveUtils.rememberAppSpacing()
     val cells = remember(yearMonth, records) {
@@ -283,7 +284,7 @@ fun OtCalendarGridCard(
                             } else {
                                 OtCalendarDayBox(
                                     cell = cell,
-                                    bdHoliday = holidaysByDate[cell.dateStr],
+                                    bdHoliday = if (showBdHolidays) holidaysByDate[cell.dateStr] else null,
                                     selectedFilter = selectedFilter,
                                     isBnDigits = isBnDigits,
                                     onClick = { onDayCellClick(cell) },
@@ -309,7 +310,13 @@ fun OtCalendarGridCard(
                 CalendarLegendDot(color = ShiftType.HOLIDAY.color, label = stringResource(R.string.filter_holiday))
                 CalendarLegendDot(color = ShiftType.WEEKLY_OFF.color, label = stringResource(R.string.filter_weekly_off))
                 CalendarLegendDot(color = MaterialTheme.colorScheme.error, label = stringResource(R.string.filter_absent))
-                CalendarLegendDot(color = MaterialTheme.colorScheme.tertiary, label = stringResource(R.string.calendar_legend_bd_holiday))
+                if (showBdHolidays) {
+                    CalendarLegendDot(
+                        color = MaterialTheme.colorScheme.tertiary,
+                        label = stringResource(R.string.calendar_legend_bd_holiday),
+                        modifier = Modifier.testTag("calendar_legend_bd_holiday")
+                    )
+                }
             }
 
             Text(
@@ -456,9 +463,11 @@ private fun OtCalendarDayBox(
 @Composable
 private fun CalendarLegendDot(
     color: Color,
-    label: String
+    label: String,
+    modifier: Modifier = Modifier
 ) {
     Row(
+        modifier = modifier,
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
