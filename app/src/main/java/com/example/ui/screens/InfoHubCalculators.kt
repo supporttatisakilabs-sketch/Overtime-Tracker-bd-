@@ -61,6 +61,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.model.UserProfile
+import com.example.ui.components.MaternityBenefitCalculatorCard
 import com.example.ui.viewmodel.MonthlySummaryState
 import com.example.util.AppSpacing
 import com.example.util.AppToastManager
@@ -384,6 +385,7 @@ fun QuickOtCalculatorSection(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PaySlipAndServiceSection(
     profile: UserProfile,
@@ -395,17 +397,18 @@ fun PaySlipAndServiceSection(
     earnedLeaveSummary: EarnedLeaveSummary = EarnedLeaveSummary(),
     requestedSubTab: Int? = null,
     subTabTriggerId: Int = 0,
-    onConsumeRequestedSubTab: () -> Unit = {}
+    onConsumeRequestedSubTab: () -> Unit = {},
+    effectiveLang: String = if (isBengali) "bn" else "en"
 ) {
     val context = LocalContext.current
-    var activeSubTab by rememberSaveable { mutableIntStateOf(0) } // 0: Pay Slip Verifier, 1: Service Benefit
+    var activeSubTab by rememberSaveable { mutableIntStateOf(0) } // 0: Pay Slip Verifier, 1: Service Benefit, 2: Maternity Benefit
     var lastHandledSubTabTriggerId by rememberSaveable { mutableIntStateOf(0) }
 
     LaunchedEffect(subTabTriggerId) {
         if (subTabTriggerId > 0 && subTabTriggerId != lastHandledSubTabTriggerId) {
             lastHandledSubTabTriggerId = subTabTriggerId
             if (requestedSubTab != null) {
-                activeSubTab = requestedSubTab.coerceIn(0, 1)
+                activeSubTab = requestedSubTab.coerceIn(0, 2)
             }
             onConsumeRequestedSubTab()
         }
@@ -456,15 +459,18 @@ fun PaySlipAndServiceSection(
                 accentColor = palette.brandEmerald
             )
 
-            Row(
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(spacing.rowGapSm)
+                horizontalArrangement = Arrangement.spacedBy(spacing.rowGapSm),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 FilterChip(
                     selected = activeSubTab == 0,
                     onClick = { activeSubTab = 0 },
                     label = { Text(stringResource(R.string.info_subtab_slip_verify)) },
-                    modifier = Modifier.testTag("info_subtab_slip_verify"),
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .testTag("info_subtab_slip_verify"),
                     colors = FilterChipDefaults.filterChipColors(
                         selectedContainerColor = palette.chipBg,
                         selectedLabelColor = palette.brandEmerald
@@ -474,7 +480,21 @@ fun PaySlipAndServiceSection(
                     selected = activeSubTab == 1,
                     onClick = { activeSubTab = 1 },
                     label = { Text(stringResource(R.string.info_subtab_service_benefit)) },
-                    modifier = Modifier.testTag("info_subtab_service_benefit"),
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .testTag("info_subtab_service_benefit"),
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = palette.chipBg,
+                        selectedLabelColor = palette.brandEmerald
+                    )
+                )
+                FilterChip(
+                    selected = activeSubTab == 2,
+                    onClick = { activeSubTab = 2 },
+                    label = { Text(stringResource(R.string.info_subtab_maternity)) },
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .testTag("info_subtab_maternity"),
                     colors = FilterChipDefaults.filterChipColors(
                         selectedContainerColor = palette.chipBg,
                         selectedLabelColor = palette.brandEmerald
@@ -756,7 +776,7 @@ fun PaySlipAndServiceSection(
                         shareSummaryText(context, slipText)
                     }
                 )
-            } else {
+            } else if (activeSubTab == 1) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(spacing.rowGapSm)
@@ -954,6 +974,15 @@ fun PaySlipAndServiceSection(
                         )
                     }
                 }
+            } else {
+                MaternityBenefitCalculatorCard(
+                    profile = profile,
+                    summary = summary,
+                    isBengali = isBengali,
+                    effectiveLang = effectiveLang,
+                    spacing = spacing,
+                    palette = palette
+                )
             }
         }
     }

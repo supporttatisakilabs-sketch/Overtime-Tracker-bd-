@@ -45,17 +45,26 @@ import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.data.model.DeductionRecord
 import com.example.data.model.OvertimeRecord
+import com.example.data.model.PersonalExpenseRecord
 import com.example.data.model.UserProfile
+import com.example.ui.components.AnnualLeaveBalanceCard
 import com.example.ui.components.AutoFitSingleLineText
 import com.example.ui.components.EarnedLeaveCompactCard
+import com.example.ui.components.PaydayCountdownStrip
+import com.example.ui.components.PaydayPickerDialog
+import com.example.ui.components.PersonalExpenseEntrySheet
+import com.example.ui.components.PersonalExpenseSummaryCard
 import com.example.ui.theme.NightBlue
 import com.example.ui.theme.SuccessGreen
 import com.example.ui.theme.WarningOrange
 import com.example.ui.viewmodel.MonthlySummaryState
+import com.example.util.AnnualLeaveBalanceSummary
 import com.example.util.EarnedLeaveSummary
 import com.example.util.LaborLawCalculator
 import com.example.util.LanguageManager
 import com.example.util.MonthLockPolicy
+import com.example.util.PaydayCountdownCalculator
+import com.example.util.PaydayCountdownResult
 import com.example.util.ResponsiveUtils
 import com.example.util.TargetProgressColorHelper
 import java.text.SimpleDateFormat
@@ -84,7 +93,13 @@ fun HomeScreen(
     onModalSheetVisibilityChanged: (Boolean) -> Unit = {},
     onOpenGlobalSearch: () -> Unit = {},
     annualEarnedLeave: EarnedLeaveSummary = EarnedLeaveSummary(),
-    onOpenServiceBenefit: (() -> Unit)? = null
+    onOpenServiceBenefit: (() -> Unit)? = null,
+    paydayCountdown: PaydayCountdownResult = PaydayCountdownCalculator.calculateCountdown(profile.customPayDayOfMonth),
+    annualLeaveBalance: AnnualLeaveBalanceSummary = AnnualLeaveBalanceSummary(),
+    personalExpenses: List<PersonalExpenseRecord> = emptyList(),
+    onUpdateCustomPayDay: (Int) -> Unit = {},
+    onSavePersonalExpense: (id: Long, category: String, date: String, amount: Double, note: String) -> Unit = { _, _, _, _, _ -> },
+    onDeletePersonalExpense: (Long) -> Unit = {}
 ) {
     val isBnDigits = LanguageManager.isBengaliDigits(effectiveLang)
 
@@ -93,10 +108,17 @@ fun HomeScreen(
     var selectedDeductionListType by remember { mutableStateOf<String?>(null) }
     var showLockedInfoDialog by remember { mutableStateOf(false) }
     var showUnlockConfirmDialog by remember { mutableStateOf(false) }
+    var showPaydayPickerDialog by remember { mutableStateOf(false) }
+    var showPersonalExpenseSheet by remember { mutableStateOf(false) }
+    var editingPersonalExpense by remember { mutableStateOf<PersonalExpenseRecord?>(null) }
+    var personalExpenseToDelete by remember { mutableStateOf<PersonalExpenseRecord?>(null) }
 
     // Only true window-level AlertDialogs overlap bottomBar AdmobBanner;
-    // in-screen deduction sheets resize cleanly above bottomBar.
-    val hasBlockingSheet = showLockedInfoDialog || showUnlockConfirmDialog
+    // in-screen deduction/expense sheets resize cleanly above bottomBar.
+    val hasBlockingSheet = showLockedInfoDialog ||
+        showUnlockConfirmDialog ||
+        showPaydayPickerDialog ||
+        personalExpenseToDelete != null
     LaunchedEffect(hasBlockingSheet) {
         onModalSheetVisibilityChanged(hasBlockingSheet)
     }
@@ -365,6 +387,15 @@ fun HomeScreen(
                         }
                     }
                 }
+            }
+
+            // Slim 7th Working Day Payday Countdown Strip
+            item(key = "home_payday_countdown_strip") {
+                PaydayCountdownStrip(
+                    countdown = paydayCountdown,
+                    effectiveLang = effectiveLang,
+                    onClick = { showPaydayPickerDialog = true }
+                )
             }
 
             // Monthly Target Goal Tracker Card
@@ -1674,6 +1705,16 @@ fun HomeScreen(
                 }
             }
 
+            // Annual Casual (10) & Sick (14) & Earned Leave Balance Card
+            if (annualLeaveBalance.year.isNotBlank()) {
+                item(key = "home_annual_leave_balance_card") {
+                    AnnualLeaveBalanceCard(
+                        balance = annualLeaveBalance,
+                        isBnDigits = isBnDigits
+                    )
+                }
+            }
+
             // Recent Overtime Records Section Header
             item {
                 Row(
@@ -1889,6 +1930,25 @@ fun HomeScreen(
                         }
                     }
                 }
+            }
+
+            // Isolated Personal Expense, Home Remittance & Savings Card
+            item(key = "home_personal_expense_card") {
+                PersonalExpenseSummaryCard(
+                    expenses = personalExpenses,
+                    isBnDigits = isBnDigits,
+                    onAddClick = {
+                        editingPersonalExpense = null
+                        showPersonalExpenseSheet = true
+                    },
+                    onEditClick = { item ->
+                        editingPersonalExpense = item
+                        showPersonalExpenseSheet = true
+                    },
+                    onDeleteClick = { item ->
+                        personalExpenseToDelete = item
+                    }
+                )
             }
         }
         }
@@ -2457,6 +2517,75 @@ fun HomeScreen(
                 }
             }
         }
+
+        if (showPersonalExpenseSheet) {
+            PersonalExpenseEntrySheet(
+                initialRecord = editingPersonalExpense,
+                defaultDate = todayDateStr,
+                effectiveLang = effectiveLang,
+                onDismiss = {
+                    showPersonalExpenseSheet = false
+                    editingPersonalExpense = null
+                },
+                onSave = { id, category, date, amount, note ->
+                    onSavePersonalExpense(id, category, date, amount, note)
+                    showPersonalExpenseSheet = false
+                    editingPersonalExpense = null
+                }
+            )
+        }
+    }
+
+    if (showPaydayPickerDialog) {
+        PaydayPickerDialog(
+            currentCustomDay = profile.customPayDayOfMonth,
+            onDismiss = { showPaydayPickerDialog = false },
+            onSaveDay = { day ->
+                onUpdateCustomPayDay(day)
+                showPaydayPickerDialog = false
+            }
+        )
+    }
+
+    if (personalExpenseToDelete != null) {
+        val targetExpense = personalExpenseToDelete!!
+        AlertDialog(
+            onDismissRequest = { personalExpenseToDelete = null },
+            shape = RoundedCornerShape(spacing.heroRadius),
+            title = {
+                Text(
+                    text = stringResource(R.string.personal_expense_delete_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Text(
+                    text = stringResource(R.string.personal_expense_delete_msg),
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onDeletePersonalExpense(targetExpense.id)
+                        personalExpenseToDelete = null
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Text(stringResource(R.string.delete), fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { personalExpenseToDelete = null },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Text(stringResource(R.string.cancel))
+                }
+            }
+        )
     }
 
     // Month Locked Info & Unlock Confirmation Dialogs

@@ -815,4 +815,95 @@ test("Rejects Infinity/overflow numbers, malformed doc IDs, and unknown root/nes
   await assertFails(userRef.collection("unknown_nested").doc("x").set({ ok: true }));
 });
 
+test("Stage 1: personal_expenses, optional leaveCategory/customPayDayOfMonth, and PERSONAL_EXPENSE tombstone enforce security & bounds", async () => {
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const bobDb = testEnv.authenticatedContext(BOB_UID).firestore();
+  const unauthDb = testEnv.unauthenticatedContext().firestore();
+  const userRef = aliceDb.collection("users").doc(ALICE_UID);
+  const now = Date.now();
+
+  // Optional customPayDayOfMonth (0..31) succeeds, out-of-range fails
+  await assertSucceeds(userRef.set(validProfilePayload({ customPayDayOfMonth: 10 }), { merge: true }));
+  await assertFails(userRef.update({ customPayDayOfMonth: -1 }));
+  await assertFails(userRef.update({ customPayDayOfMonth: 32 }));
+
+  // Optional leaveCategory on overtime_records succeeds, oversized (>32) fails
+  const otRef = userRef.collection("overtime_records").doc("2026-12-10");
+  await assertSucceeds(
+    otRef.set({
+      id: 90,
+      date: "2026-12-10",
+      yearMonth: "2026-12",
+      otHours: 0.0,
+      shiftType: "LEAVE",
+      leaveCategory: "CASUAL",
+      createdAt: now,
+      updatedAt: now,
+    })
+  );
+  await assertFails(otRef.update({ leaveCategory: "X".repeat(33) }));
+
+  // personal_expenses CRUD + delta query + categories
+  const expRef = userRef.collection("personal_expenses").doc("501");
+  await assertSucceeds(
+    expRef.set({
+      id: 501,
+      category: "HOME_REMITTANCE",
+      date: "2026-12-10",
+      yearMonth: "2026-12",
+      amount: 5000.0,
+      note: "Sent via bKash to family",
+      createdAt: now,
+      updatedAt: now,
+    })
+  );
+  await assertSucceeds(expRef.set({ category: "SAVINGS", amount: 5500.0, updatedAt: now + 10 }, { merge: true }));
+  await assertSucceeds(userRef.collection("personal_expenses").where("updatedAt", ">", 0).get());
+
+  // Invalid personal expense payloads fail
+  await assertFails(
+    userRef.collection("personal_expenses").doc("502").set({
+      category: "INVALID_CATEGORY",
+      date: "2026-12-10",
+      yearMonth: "2026-12",
+      amount: 100.0,
+    })
+  );
+  await assertFails(
+    userRef.collection("personal_expenses").doc("503").set({
+      category: "HOUSE_RENT",
+      date: "2026-12-10",
+      yearMonth: "2026-12",
+      amount: -50.0,
+    })
+  );
+  await assertFails(
+    userRef.collection("personal_expenses").doc("504").set({
+      category: "FOOD_MESS",
+      date: "2026-12-10",
+      yearMonth: "2026-12",
+      amount: 200.0,
+      isAdmin: true,
+    })
+  );
+
+  // Cross-user and unauthenticated access to personal_expenses strictly denied
+  await assertFails(bobDb.collection("users").doc(ALICE_UID).collection("personal_expenses").get());
+  await assertFails(bobDb.collection("users").doc(ALICE_UID).collection("personal_expenses").doc("501").delete());
+  await assertFails(unauthDb.collection("users").doc(ALICE_UID).collection("personal_expenses").get());
+
+  // PERSONAL_EXPENSE tombstone allowed
+  const tombRef = userRef.collection("deleted_records").doc("PERSONAL_EXPENSE_501");
+  await assertSucceeds(
+    tombRef.set({
+      collectionType: "PERSONAL_EXPENSE",
+      targetId: "501",
+      deletedAt: now,
+      updatedAt: now,
+    })
+  );
+  await assertSucceeds(expRef.delete());
+});
+
+
 

@@ -8,6 +8,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.example.data.local.AppDatabase
 import com.example.data.model.FestivalBonusRecord
 import com.example.data.model.OvertimeRecord
+import com.example.data.model.PersonalExpenseRecord
 import com.example.data.model.PieceRateRecord
 import com.example.data.model.TrashItem
 import com.example.data.repository.OvertimeRepository
@@ -46,7 +47,8 @@ class DatabaseMigrationAndBackupTest {
                 AppDatabase.MIGRATION_8_9,
                 AppDatabase.MIGRATION_9_10,
                 AppDatabase.MIGRATION_10_11,
-                AppDatabase.MIGRATION_11_12
+                AppDatabase.MIGRATION_11_12,
+                AppDatabase.MIGRATION_12_13
             )
             .allowMainThreadQueries()
             .build()
@@ -582,6 +584,187 @@ class DatabaseMigrationAndBackupTest {
             assertTrue(repo.awaitPendingCloudWrites(timeoutMs = 5_000L))
         } finally {
             db.close()
+        }
+    }
+
+    @Test
+    fun migrateFromVersion12To13_preservesAllExistingDataAndAddsPersonalExpenses(): Unit = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val dbName = "test_migrate_v12_to_v13.db"
+        createRawSqliteDb(context, dbName, 12) { db ->
+            db.execSQL(
+                """
+                CREATE TABLE overtime_records (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    date TEXT NOT NULL,
+                    yearMonth TEXT NOT NULL,
+                    otHours REAL NOT NULL,
+                    hasNightBill INTEGER NOT NULL,
+                    hasTiffinBill INTEGER NOT NULL,
+                    isHoliday INTEGER NOT NULL,
+                    shiftType TEXT NOT NULL,
+                    note TEXT NOT NULL,
+                    hourlyRateSnapshot REAL NOT NULL,
+                    calculatedAmount REAL NOT NULL,
+                    createdAt INTEGER NOT NULL
+                )
+                """.trimIndent()
+            )
+            db.execSQL(
+                """
+                CREATE TABLE user_profile (
+                    id INTEGER NOT NULL,
+                    userName TEXT NOT NULL,
+                    companyName TEXT NOT NULL,
+                    designation TEXT NOT NULL,
+                    workerId TEXT NOT NULL,
+                    grade TEXT NOT NULL,
+                    isCustomSalary INTEGER NOT NULL,
+                    basicSalary REAL NOT NULL,
+                    houseRent REAL NOT NULL,
+                    medicalAllowance REAL NOT NULL,
+                    conveyanceAllowance REAL NOT NULL,
+                    foodAllowance REAL NOT NULL,
+                    attendanceBonus REAL NOT NULL,
+                    maxAbsentForBonus INTEGER NOT NULL,
+                    maxLeaveForBonus INTEGER,
+                    nightBillRate REAL NOT NULL,
+                    tiffinBillRate REAL NOT NULL,
+                    customOtRate REAL NOT NULL,
+                    monthlyOtTargetHours REAL NOT NULL,
+                    language TEXT NOT NULL,
+                    hasAcceptedPrivacyPolicy INTEGER NOT NULL,
+                    privacyPolicyAcceptedAt INTEGER NOT NULL,
+                    lastCloudSyncTime INTEGER NOT NULL,
+                    cloudSyncStatus TEXT NOT NULL,
+                    PRIMARY KEY(id)
+                )
+                """.trimIndent()
+            )
+            db.execSQL(
+                """
+                CREATE TABLE piece_rate_records (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    date TEXT NOT NULL,
+                    yearMonth TEXT NOT NULL,
+                    itemName TEXT NOT NULL,
+                    pieceCount INTEGER NOT NULL,
+                    ratePerPiece REAL NOT NULL,
+                    totalAmount REAL NOT NULL,
+                    note TEXT NOT NULL,
+                    createdAt INTEGER NOT NULL
+                )
+                """.trimIndent()
+            )
+            db.execSQL(
+                """
+                CREATE TABLE monthly_salary_settings (
+                    yearMonth TEXT NOT NULL PRIMARY KEY,
+                    basicSalary REAL NOT NULL,
+                    houseRent REAL NOT NULL,
+                    medicalAllowance REAL NOT NULL,
+                    conveyanceAllowance REAL NOT NULL,
+                    foodAllowance REAL NOT NULL,
+                    grossSalary REAL NOT NULL,
+                    hourlyOtRate REAL NOT NULL,
+                    attendanceBonus REAL NOT NULL,
+                    maxAbsentForBonus INTEGER NOT NULL,
+                    maxLeaveForBonus INTEGER,
+                    nightBillRate REAL NOT NULL,
+                    tiffinBillRate REAL NOT NULL,
+                    isCustomSalary INTEGER NOT NULL,
+                    userName TEXT NOT NULL,
+                    companyName TEXT NOT NULL,
+                    designation TEXT NOT NULL,
+                    workerId TEXT NOT NULL,
+                    grade TEXT NOT NULL,
+                    customOtRate REAL NOT NULL,
+                    monthlyOtTargetHours REAL NOT NULL,
+                    isLocked INTEGER NOT NULL,
+                    lockedAt INTEGER NOT NULL,
+                    updatedAt INTEGER NOT NULL
+                )
+                """.trimIndent()
+            )
+            db.execSQL(
+                """
+                CREATE TABLE trash_items (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    itemType TEXT NOT NULL,
+                    originalId INTEGER NOT NULL,
+                    title TEXT NOT NULL,
+                    subtitle TEXT NOT NULL,
+                    date TEXT NOT NULL,
+                    jsonData TEXT NOT NULL,
+                    deletedAt INTEGER NOT NULL
+                )
+                """.trimIndent()
+            )
+            db.execSQL(
+                """
+                CREATE TABLE deduction_records (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    type TEXT NOT NULL,
+                    date TEXT NOT NULL,
+                    yearMonth TEXT NOT NULL,
+                    amount REAL NOT NULL,
+                    description TEXT NOT NULL,
+                    createdAt INTEGER NOT NULL
+                )
+                """.trimIndent()
+            )
+            db.execSQL(
+                """
+                CREATE TABLE festival_bonus_records (
+                    yearMonth TEXT NOT NULL PRIMARY KEY,
+                    isEnabled INTEGER NOT NULL,
+                    bonusType TEXT NOT NULL,
+                    baseType TEXT NOT NULL,
+                    percentage INTEGER NOT NULL,
+                    serviceMonths INTEGER NOT NULL,
+                    customAmount REAL NOT NULL,
+                    note TEXT NOT NULL,
+                    updatedAt INTEGER NOT NULL
+                )
+                """.trimIndent()
+            )
+
+            db.execSQL("INSERT INTO overtime_records VALUES (10, '2026-11-15', '2026-11', 0.0, 0, 0, 0, 'LEAVE', 'Legacy leave', 90.0, 0.0, 1760000000000)")
+            db.execSQL("INSERT INTO user_profile VALUES (1, 'Mina Begum', 'Apex Knit', 'Helper', 'EMP-12', 'G-4', 0, 8390.0, 4195.0, 750.0, 450.0, 1250.0, 1000.0, 0, -1, 150.0, 50.0, 0.0, 40.0, 'bn', 1, 1760000001000, 1760000002000, 'Synced')")
+            db.execSQL("INSERT INTO deduction_records VALUES (77, 'ADVANCE', '2026-11-10', '2026-11', 1000.0, 'Factory advance', 1760000003000)")
+        }
+
+        val migrated = openMigratedRoomDb(context, dbName)
+        try {
+            val ot = migrated.overtimeDao().getRecordByDate("2026-11-15")!!
+            assertEquals(10L, ot.id)
+            assertEquals("LEAVE", ot.shiftType)
+            assertEquals("", ot.leaveCategory)
+
+            val prof = migrated.userProfileDao().getUserProfileOnce()!!
+            assertEquals("Mina Begum", prof.userName)
+            assertEquals(0, prof.customPayDayOfMonth)
+
+            val ded = migrated.deductionDao().getDeductionById(77L)!!
+            assertEquals(1000.0, ded.amount, 0.01)
+
+            val newId = migrated.personalExpenseDao().insertOrUpdate(
+                PersonalExpenseRecord(
+                    category = "HOME_REMITTANCE",
+                    date = "2026-11-18",
+                    yearMonth = "2026-11",
+                    amount = 4500.0,
+                    note = "Sent home"
+                )
+            )
+            val savedExp = migrated.personalExpenseDao().getExpenseById(newId)!!
+            assertEquals("HOME_REMITTANCE", savedExp.category)
+            assertEquals(4500.0, savedExp.amount, 0.01)
+            // Confirm deductions table was completely untouched
+            assertEquals(1, migrated.deductionDao().getAllDeductions().size)
+        } finally {
+            migrated.close()
+            context.deleteDatabase(dbName)
         }
     }
 }

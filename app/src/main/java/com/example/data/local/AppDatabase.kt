@@ -9,6 +9,7 @@ import com.example.data.model.DeductionRecord
 import com.example.data.model.FestivalBonusRecord
 import com.example.data.model.MonthlySalarySettings
 import com.example.data.model.OvertimeRecord
+import com.example.data.model.PersonalExpenseRecord
 import com.example.data.model.PieceRateRecord
 import com.example.data.model.TrashItem
 import com.example.data.model.UserProfile
@@ -24,9 +25,10 @@ import kotlinx.coroutines.launch
         MonthlySalarySettings::class,
         TrashItem::class,
         DeductionRecord::class,
-        FestivalBonusRecord::class
+        FestivalBonusRecord::class,
+        PersonalExpenseRecord::class
     ],
-    version = 12,
+    version = 13,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -37,6 +39,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun trashDao(): TrashDao
     abstract fun deductionDao(): DeductionDao
     abstract fun festivalBonusDao(): FestivalBonusDao
+    abstract fun personalExpenseDao(): PersonalExpenseDao
 
     companion object {
         @Volatile
@@ -311,6 +314,50 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_12_13 = object : androidx.room.migration.Migration(12, 13) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                val otCols = getExistingColumns(db, "overtime_records").toMutableSet()
+                if (otCols.isNotEmpty()) {
+                    ensureColumn(
+                        db,
+                        "overtime_records",
+                        "leaveCategory",
+                        "ALTER TABLE overtime_records ADD COLUMN leaveCategory TEXT NOT NULL DEFAULT ''",
+                        otCols
+                    )
+                }
+
+                val profileCols = getExistingColumns(db, "user_profile").toMutableSet()
+                if (profileCols.isNotEmpty()) {
+                    ensureColumn(
+                        db,
+                        "user_profile",
+                        "customPayDayOfMonth",
+                        "ALTER TABLE user_profile ADD COLUMN customPayDayOfMonth INTEGER NOT NULL DEFAULT 0",
+                        profileCols
+                    )
+                }
+
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `personal_expenses` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `category` TEXT NOT NULL,
+                        `date` TEXT NOT NULL,
+                        `yearMonth` TEXT NOT NULL,
+                        `amount` REAL NOT NULL,
+                        `note` TEXT NOT NULL DEFAULT '',
+                        `createdAt` INTEGER NOT NULL DEFAULT 0,
+                        `updatedAt` INTEGER NOT NULL DEFAULT 0
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_personal_expenses_yearMonth` ON `personal_expenses` (`yearMonth`)"
+                )
+            }
+        }
+
         fun getDatabase(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
                 val instance = Room.databaseBuilder(
@@ -329,7 +376,8 @@ abstract class AppDatabase : RoomDatabase() {
                         MIGRATION_8_9,
                         MIGRATION_9_10,
                         MIGRATION_10_11,
-                        MIGRATION_11_12
+                        MIGRATION_11_12,
+                        MIGRATION_12_13
                     )
                     .addCallback(object : Callback() {
                         override fun onCreate(db: SupportSQLiteDatabase) {

@@ -29,5 +29,6 @@ data class UserProfile(
     val hasAcceptedPrivacyPolicy: Boolean = false,
     val privacyPolicyAcceptedAt: Long = 0L,
     val lastCloudSyncTime: Long = 0L,
-    val cloudSyncStatus: String = ""
+    val cloudSyncStatus: String = "",
+    val customPayDayOfMonth: Int = 0 // 0 = BD Labor Law Sec 123 (7th working day), 1..31 = custom day
 )

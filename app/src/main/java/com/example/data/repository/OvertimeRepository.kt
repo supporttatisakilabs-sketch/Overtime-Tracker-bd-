@@ -9,6 +9,7 @@ import com.example.data.local.AppDatabase
 import com.example.data.model.DeductionRecord
 import com.example.data.model.FestivalBonusRecord
 import com.example.data.model.OvertimeRecord
+import com.example.data.model.PersonalExpenseRecord
 import com.example.data.model.PieceRateRecord
 import com.example.data.model.TrashItem
 import com.example.data.model.UserProfile
@@ -82,6 +83,7 @@ class OvertimeRepository(private val database: AppDatabase, private val context:
     private val trashDao = database.trashDao()
     private val deductionDao = database.deductionDao()
     private val festivalBonusDao = database.festivalBonusDao()
+    private val personalExpenseDao = database.personalExpenseDao()
     private val festivalBackfillMutex = Mutex()
 
     private fun localizedString(@StringRes resId: Int, fallback: String, vararg args: Any): String {
@@ -330,12 +332,14 @@ class OvertimeRepository(private val database: AppDatabase, private val context:
     internal fun getDeletedDeductionIds(): Set<String> = getTombstoneSet("deleted_deduction_ids")
     internal fun getDeletedTrashIds(): Set<String> = getTombstoneSet("deleted_trash_ids")
     internal fun getDeletedFestivalBonusYms(): Set<String> = getTombstoneSet("deleted_festival_bonus_yms")
+    internal fun getDeletedPersonalExpenseIds(): Set<String> = getTombstoneSet("deleted_personal_expense_ids")
     internal fun getPendingOtSyncDates(): Set<String> = getTombstoneSet("pending_ot_sync_dates")
     internal fun getPendingPieceSyncIds(): Set<String> = getTombstoneSet("pending_piece_sync_ids")
     internal fun getPendingDeductionSyncIds(): Set<String> = getTombstoneSet("pending_deduction_sync_ids")
     internal fun getPendingMonthlySyncYms(): Set<String> = getTombstoneSet("pending_monthly_sync_yms")
     internal fun getPendingTrashSyncIds(): Set<String> = getTombstoneSet("pending_trash_sync_ids")
     internal fun getPendingFestivalBonusSyncYms(): Set<String> = getTombstoneSet("pending_festival_bonus_sync_yms")
+    internal fun getPendingPersonalExpenseSyncIds(): Set<String> = getTombstoneSet("pending_personal_expense_sync_ids")
 
     fun countPendingLocalChanges(): Int {
         return (if (isPendingProfileSync()) 1 else 0) +
@@ -345,11 +349,13 @@ class OvertimeRepository(private val database: AppDatabase, private val context:
             getPendingMonthlySyncYms().size +
             getPendingTrashSyncIds().size +
             getPendingFestivalBonusSyncYms().size +
+            getPendingPersonalExpenseSyncIds().size +
             getDeletedOtDates().size +
             getDeletedPieceIds().size +
             getDeletedDeductionIds().size +
             getDeletedTrashIds().size +
             getDeletedFestivalBonusYms().size +
+            getDeletedPersonalExpenseIds().size +
             (if (getClearAllTrashBefore() > 0L) 1 else 0)
     }
 
@@ -366,11 +372,13 @@ class OvertimeRepository(private val database: AppDatabase, private val context:
             getPendingMonthlySyncYms().isNotEmpty() ||
             getPendingTrashSyncIds().isNotEmpty() ||
             getPendingFestivalBonusSyncYms().isNotEmpty() ||
+            getPendingPersonalExpenseSyncIds().isNotEmpty() ||
             getDeletedOtDates().isNotEmpty() ||
             getDeletedPieceIds().isNotEmpty() ||
             getDeletedDeductionIds().isNotEmpty() ||
             getDeletedTrashIds().isNotEmpty() ||
             getDeletedFestivalBonusYms().isNotEmpty() ||
+            getDeletedPersonalExpenseIds().isNotEmpty() ||
             getClearAllTrashBefore() > 0L
     }
 
@@ -795,6 +803,53 @@ class OvertimeRepository(private val database: AppDatabase, private val context:
         triggerPendingSync()
     }
 
+    // Personal Expenses, Remittances & Savings (strictly isolated from factory deductions)
+    fun getPersonalExpensesForMonth(yearMonth: String): Flow<List<PersonalExpenseRecord>> {
+        return personalExpenseDao.getExpensesForMonth(yearMonth)
+    }
+
+    fun getAllPersonalExpenses(): Flow<List<PersonalExpenseRecord>> {
+        return personalExpenseDao.getAllExpensesFlow()
+    }
+
+    suspend fun getPersonalExpenseById(id: Long): PersonalExpenseRecord? {
+        return personalExpenseDao.getExpenseById(id)
+    }
+
+    suspend fun savePersonalExpense(record: PersonalExpenseRecord, autoSync: Boolean = true): Long {
+        val now = System.currentTimeMillis()
+        val withId = if (record.id == 0L) {
+            record.copy(
+                id = generateUniqueLocalId(),
+                category = CloudSyncDiagnostics.sanitizePersonalExpenseCategory(record.category),
+                updatedAt = now
+            )
+        } else {
+            record.copy(
+                category = CloudSyncDiagnostics.sanitizePersonalExpenseCategory(record.category),
+                updatedAt = now
+            )
+        }
+        val idStr = withId.id.toString()
+        removeFromTombstoneSet("deleted_personal_expense_ids", idStr)
+        val savedId = personalExpenseDao.insertOrUpdate(withId)
+        addToTombstoneSet("pending_personal_expense_sync_ids", savedId.toString())
+        if (autoSync) {
+            triggerPendingSync()
+        }
+        return savedId
+    }
+
+    suspend fun deletePersonalExpense(id: Long, autoSync: Boolean = true) {
+        val idStr = id.toString()
+        removeFromTombstoneSet("pending_personal_expense_sync_ids", idStr)
+        addToTombstoneSet("deleted_personal_expense_ids", idStr)
+        personalExpenseDao.deleteById(id)
+        if (autoSync) {
+            triggerPendingSync()
+        }
+    }
+
     // Festival Bonuses (Room v12 + Cloud Sync + Lossless SharedPreferences Backfill)
     suspend fun backfillLegacyFestivalBonusesIfNeeded() = withContext(Dispatchers.IO) {
         festivalBackfillMutex.withLock {
@@ -980,6 +1035,7 @@ class OvertimeRepository(private val database: AppDatabase, private val context:
                 monthlySalaryDao.deleteAll()
                 deductionDao.deleteAll()
                 festivalBonusDao.deleteAll()
+                personalExpenseDao.deleteAll()
                 trashDao.clearAllTrash()
 
                 val cleanProfile = UserProfile(
@@ -1006,7 +1062,8 @@ class OvertimeRepository(private val database: AppDatabase, private val context:
                     hasAcceptedPrivacyPolicy = false,
                     privacyPolicyAcceptedAt = 0L,
                     lastCloudSyncTime = 0L,
-                    cloudSyncStatus = statusText
+                    cloudSyncStatus = statusText,
+                    customPayDayOfMonth = 0
                 )
                 userProfileDao.insertOrUpdateProfile(cleanProfile)
             }
@@ -1249,7 +1306,7 @@ class OvertimeRepository(private val database: AppDatabase, private val context:
                             try {
                                 deleteCollectionInBatches(userDocRef.collection(collectionName))
                             } catch (e: FirebaseFirestoreException) {
-                                if (collectionName != "festival_bonuses" ||
+                                if ((collectionName != "festival_bonuses" && collectionName != "personal_expenses") ||
                                     e.code != FirebaseFirestoreException.Code.PERMISSION_DENIED
                                 ) {
                                     throw e
@@ -1301,6 +1358,7 @@ class OvertimeRepository(private val database: AppDatabase, private val context:
                                 "monthlyOtTargetHours" to 0.0,
                                 "language" to preservedLanguage,
                                 "lastSyncTime" to 0L,
+                                "customPayDayOfMonth" to 0,
                                 "hasAcceptedPrivacyPolicy" to true,
                                 "consentAudit" to buildConsentAuditMap(
                                     isGiven = true,
@@ -1456,7 +1514,8 @@ class OvertimeRepository(private val database: AppDatabase, private val context:
             profile.nightBillRate == 0.0 &&
             profile.tiffinBillRate == 0.0 &&
             profile.attendanceBonus == 0.0 &&
-            profile.monthlyOtTargetHours == 0.0
+            profile.monthlyOtTargetHours == 0.0 &&
+            profile.customPayDayOfMonth == 0
     }
 
     /**
@@ -1536,6 +1595,16 @@ class OvertimeRepository(private val database: AppDatabase, private val context:
                 )
             )
             addTombstoneWrite("TRASH", trId, "trash")
+        }
+        for (expId in getDeletedPersonalExpenseIds()) {
+            ops.add(
+                PendingBatchOp.DeleteDoc(
+                    label = "del_personal_expense:$expId",
+                    docRef = userDocRef.collection("personal_expenses").document(expId),
+                    onCommitted = { removeFromTombstoneSet("deleted_personal_expense_ids", expId) }
+                )
+            )
+            addTombstoneWrite("PERSONAL_EXPENSE", expId, "personal_expense")
         }
 
         // Handle explicit "Clear All Trash" request once cleanly (only when clearAllTrashBefore > 0L)
@@ -1642,6 +1711,31 @@ class OvertimeRepository(private val database: AppDatabase, private val context:
                 }
             } else {
                 removeFromTombstoneSet("pending_deduction_sync_ids", idStr)
+            }
+        }
+
+        val pendingExpenseIds = getPendingPersonalExpenseSyncIds()
+        for (idStr in pendingExpenseIds) {
+            val id = idStr.toLongOrNull()
+            val rec = if (id != null) personalExpenseDao.getExpenseById(id) else null
+            if (rec != null) {
+                val safeDate = CloudSyncDiagnostics.normalizeCloudDate(rec.date)
+                val safeYm = CloudSyncDiagnostics.normalizeCloudYearMonth(rec.yearMonth, safeDate)
+                if (safeDate != null && safeYm != null) {
+                    ops.add(
+                        PendingBatchOp.SetMerge(
+                            label = "personal_expense:${rec.id}",
+                            docRef = userDocRef.collection("personal_expenses").document(rec.id.toString()),
+                            data = personalExpenseToMap(rec.copy(date = safeDate, yearMonth = safeYm), updateTime = writeSyncTime),
+                            onCommitted = { removeFromTombstoneSet("pending_personal_expense_sync_ids", idStr) }
+                        )
+                    )
+                } else {
+                    Log.w("OvertimeRepository", "Quarantining malformed PersonalExpense date/yearMonth: id=${rec.id}, date=${rec.date}")
+                    removeFromTombstoneSet("pending_personal_expense_sync_ids", idStr)
+                }
+            } else {
+                removeFromTombstoneSet("pending_personal_expense_sync_ids", idStr)
             }
         }
 
@@ -2025,6 +2119,7 @@ class OvertimeRepository(private val database: AppDatabase, private val context:
                 setCollectionWatermark(docId, "deduction", seedTime)
                 setCollectionWatermark(docId, "trash", seedTime)
                 setCollectionWatermark(docId, "festival_bonus", seedTime)
+                setCollectionWatermark(docId, "personal_expense", seedTime)
                 setCollectionWatermark(docId, "tombstone", seedTime)
             }
 
@@ -2108,12 +2203,14 @@ class OvertimeRepository(private val database: AppDatabase, private val context:
                 val localDedInit = deductionDao.getAllDeductions()
                 val localTrInit = trashDao.getAllTrashItemsOnce()
                 val localFbInit = festivalBonusDao.getAllBonusesOnce()
+                val localExpInit = personalExpenseDao.getAllExpenses()
                 val hasPreLoginLocalData = localOtsInit.isNotEmpty() ||
                     localPieceInit.isNotEmpty() ||
                     localMsInit.isNotEmpty() ||
                     localDedInit.isNotEmpty() ||
                     localTrInit.isNotEmpty() ||
-                    localFbInit.isNotEmpty()
+                    localFbInit.isNotEmpty() ||
+                    localExpInit.isNotEmpty()
 
                 if (hasPreLoginLocalData && rootExists) {
                     reconcilePreLoginLocalDataWithCloudLocked(
@@ -2123,7 +2220,8 @@ class OvertimeRepository(private val database: AppDatabase, private val context:
                         localMonths = localMsInit,
                         localDeductions = localDedInit,
                         localTrash = localTrInit,
-                        localBonuses = localFbInit
+                        localBonuses = localFbInit,
+                        localExpenses = localExpInit
                     )
                 } else {
                     for (ot in localOtsInit) addToTombstoneSet("pending_ot_sync_dates", ot.date)
@@ -2132,6 +2230,7 @@ class OvertimeRepository(private val database: AppDatabase, private val context:
                     for (ded in localDedInit) addToTombstoneSet("pending_deduction_sync_ids", ded.id.toString())
                     for (tr in localTrInit) addToTombstoneSet("pending_trash_sync_ids", tr.id.toString())
                     for (fb in localFbInit) addToTombstoneSet("pending_festival_bonus_sync_yms", fb.yearMonth)
+                    for (exp in localExpInit) addToTombstoneSet("pending_personal_expense_sync_ids", exp.id.toString())
                 }
             }
 
@@ -2147,7 +2246,8 @@ class OvertimeRepository(private val database: AppDatabase, private val context:
                 deductionWatermark = getCollectionWatermark(docId, "deduction"),
                 trashWatermark = getCollectionWatermark(docId, "trash"),
                 festivalBonusWatermark = getCollectionWatermark(docId, "festival_bonus"),
-                tombstoneWatermark = getCollectionWatermark(docId, "tombstone")
+                tombstoneWatermark = getCollectionWatermark(docId, "tombstone"),
+                personalExpenseWatermark = getCollectionWatermark(docId, "personal_expense")
             )
 
             // Fast exit when nothing changed anywhere: 1 root doc read total, 0 writes, timestamp UNTOUCHED
@@ -2491,6 +2591,20 @@ class OvertimeRepository(private val database: AppDatabase, private val context:
                                 anyRecordRestored = true
                             }
                         }
+                        "PERSONAL_EXPENSE" -> {
+                            val idLong = targetId.toLongOrNull()
+                            val existingExp = if (idLong != null) personalExpenseDao.getExpenseById(idLong) else null
+                            val pendingExpIds = getPendingPersonalExpenseSyncIds()
+                            if (existingExp != null && CloudSyncPolicy.shouldApplyRemoteDeleteTombstone(
+                                    tombstoneDeletedAt = deletedAt,
+                                    localRecordTimestamp = maxOf(existingExp.updatedAt, existingExp.createdAt),
+                                    isPendingLocalUpload = targetId in pendingExpIds
+                                )
+                            ) {
+                                personalExpenseDao.deleteById(existingExp.id)
+                                anyRecordRestored = true
+                            }
+                        }
                     }
                 }
                 if (anyExpiredTombToCleanup) {
@@ -2501,6 +2615,41 @@ class OvertimeRepository(private val database: AppDatabase, private val context:
                     }
                 }
                 setCollectionWatermark(docId, "tombstone", maxOf(maxTombAt, cloudSyncTime))
+
+                // 3h. Personal Expenses & Remittances
+                val activeExpTombstones = getDeletedPersonalExpenseIds()
+                val pendingExpIds = getPendingPersonalExpenseSyncIds()
+                val expColRef = userDocRef.collection("personal_expenses")
+                try {
+                    val expQuerySnap = if (restorePlan.personalExpenseSince == null) {
+                        expColRef.get().awaitResult()
+                    } else {
+                        expColRef.whereGreaterThan("updatedAt", restorePlan.personalExpenseSince).get().awaitResult()
+                    }
+                    var maxExpAt = getCollectionWatermark(docId, "personal_expense")
+                    for (doc in expQuerySnap.documents) {
+                        val data = doc.data ?: continue
+                        val remoteExp = mapToPersonalExpense(data) ?: continue
+                        val docUpdated = maxOf(remoteExp.updatedAt, remoteExp.createdAt)
+                        if (docUpdated > maxExpAt) maxExpAt = docUpdated
+                        val targetId = if (remoteExp.id > 0L) remoteExp.id else (doc.id.toLongOrNull() ?: generateUniqueLocalId())
+                        val idStr = targetId.toString()
+                        if (idStr in activeExpTombstones || doc.id in activeExpTombstones || idStr in pendingExpIds) continue
+                        val candidate = remoteExp.copy(id = targetId)
+                        val existingLocal = personalExpenseDao.getExpenseById(targetId)
+                        if (existingLocal == null || (candidate.updatedAt >= existingLocal.updatedAt && candidate != existingLocal)) {
+                            personalExpenseDao.insertOrUpdate(candidate)
+                            anyRecordRestored = true
+                        }
+                    }
+                    setCollectionWatermark(docId, "personal_expense", maxOf(maxExpAt, cloudSyncTime))
+                } catch (e: FirebaseFirestoreException) {
+                    if (e.code == FirebaseFirestoreException.Code.PERMISSION_DENIED) {
+                        Log.w("OvertimeRepository", "Skipping personal_expenses restore until updated Firestore rules are published")
+                    } else {
+                        throw e
+                    }
+                }
 
                 setInitialRestoreCompleted(docId, true)
                 scheduleTrashAutoDelete()
@@ -2582,7 +2731,8 @@ class OvertimeRepository(private val database: AppDatabase, private val context:
         localMonths: List<com.example.data.model.MonthlySalarySettings>,
         localDeductions: List<com.example.data.model.DeductionRecord>,
         localTrash: List<TrashItem>,
-        localBonuses: List<FestivalBonusRecord>
+        localBonuses: List<FestivalBonusRecord>,
+        localExpenses: List<PersonalExpenseRecord> = emptyList()
     ) {
         if (localOts.isNotEmpty()) {
             val cloudOtsByDate = userDocRef.collection("overtime_records").get().awaitResult()
@@ -2698,6 +2848,32 @@ class OvertimeRepository(private val database: AppDatabase, private val context:
                 addToTombstoneSet("pending_trash_sync_ids", tr.id.toString())
             }
         }
+
+        if (localExpenses.isNotEmpty()) {
+            val cloudExpIds = try {
+                userDocRef.collection("personal_expenses").get().awaitResult()
+                    .documents.associateBy({ it.id }, { it.data.orEmpty() })
+            } catch (e: FirebaseFirestoreException) {
+                if (e.code == FirebaseFirestoreException.Code.PERMISSION_DENIED) emptyMap() else throw e
+            }
+            for (exp in localExpenses) {
+                val existingCloud = cloudExpIds[exp.id.toString()]
+                if (existingCloud != null && CloudSyncPolicy.isLegacySequentialId(exp.id)) {
+                    val cloudMapped = mapToPersonalExpense(existingCloud)?.copy(id = exp.id)
+                    if (cloudMapped != null && cloudMapped != exp) {
+                        val freshId = generateUniqueLocalId()
+                        val remapped = exp.copy(id = freshId)
+                        database.withTransaction {
+                            personalExpenseDao.deleteById(exp.id)
+                            personalExpenseDao.insertOrUpdate(remapped)
+                        }
+                        addToTombstoneSet("pending_personal_expense_sync_ids", freshId.toString())
+                        continue
+                    }
+                }
+                addToTombstoneSet("pending_personal_expense_sync_ids", exp.id.toString())
+            }
+        }
     }
 
     /**
@@ -2741,7 +2917,8 @@ class OvertimeRepository(private val database: AppDatabase, private val context:
                 profile.language.ifBlank { LanguageManager.DEFAULT_INSTALL_TAG },
                 16
             ),
-            "lastSyncTime" to (if (profile.lastCloudSyncTime > 0) profile.lastCloudSyncTime else System.currentTimeMillis())
+            "lastSyncTime" to (if (profile.lastCloudSyncTime > 0) profile.lastCloudSyncTime else System.currentTimeMillis()),
+            "customPayDayOfMonth" to profile.customPayDayOfMonth.coerceIn(0, 31)
         )
         if (profile.hasAcceptedPrivacyPolicy) {
             map["hasAcceptedPrivacyPolicy"] = true
@@ -2770,6 +2947,7 @@ class OvertimeRepository(private val database: AppDatabase, private val context:
             "hasTiffinBill" to record.hasTiffinBill,
             "isHoliday" to record.isHoliday,
             "shiftType" to CloudSyncDiagnostics.sanitizeShiftType(record.shiftType),
+            "leaveCategory" to CloudSyncDiagnostics.sanitizeLeaveCategory(record.leaveCategory),
             "note" to CloudSyncDiagnostics.clampBoundedString(record.note, 500),
             "hourlyRateSnapshot" to CloudSyncDiagnostics.clampNonNegDouble(record.hourlyRateSnapshot),
             "calculatedAmount" to CloudSyncDiagnostics.clampNonNegDouble(record.calculatedAmount),
@@ -2794,7 +2972,8 @@ class OvertimeRepository(private val database: AppDatabase, private val context:
             note = CloudSyncDiagnostics.clampBoundedString(map["note"] as? String ?: "", 500),
             hourlyRateSnapshot = CloudSyncDiagnostics.clampNonNegDouble(getDoubleFromField(map["hourlyRateSnapshot"])),
             calculatedAmount = CloudSyncDiagnostics.clampNonNegDouble(getDoubleFromField(map["calculatedAmount"])),
-            createdAt = ((map["createdAt"] as? Number)?.toLong() ?: System.currentTimeMillis()).coerceAtLeast(0L)
+            createdAt = ((map["createdAt"] as? Number)?.toLong() ?: System.currentTimeMillis()).coerceAtLeast(0L),
+            leaveCategory = CloudSyncDiagnostics.sanitizeLeaveCategory(map["leaveCategory"] as? String ?: "")
         )
     }
 
@@ -3008,6 +3187,49 @@ class OvertimeRepository(private val database: AppDatabase, private val context:
         )
     }
 
+    internal fun personalExpenseToMap(
+        record: PersonalExpenseRecord,
+        updateTime: Long = maxOf(record.updatedAt, record.createdAt)
+    ): Map<String, Any> {
+        val safeDate = CloudSyncDiagnostics.normalizeCloudDate(record.date) ?: record.date.trim().take(20)
+        val safeYm = CloudSyncDiagnostics.normalizeCloudYearMonth(record.yearMonth, safeDate)
+            ?: record.yearMonth.trim().take(10)
+        val safeCreatedAt = record.createdAt.coerceAtLeast(0L)
+        val safeUpdatedAt = maxOf(updateTime, safeCreatedAt).coerceAtLeast(0L)
+        return hashMapOf(
+            "id" to record.id.coerceAtLeast(0L),
+            "category" to CloudSyncDiagnostics.sanitizePersonalExpenseCategory(record.category),
+            "date" to safeDate,
+            "yearMonth" to safeYm,
+            "amount" to CloudSyncDiagnostics.clampNonNegDouble(record.amount),
+            "note" to CloudSyncDiagnostics.clampBoundedString(record.note, 500),
+            "createdAt" to safeCreatedAt,
+            "updatedAt" to safeUpdatedAt
+        )
+    }
+
+    internal fun mapToPersonalExpense(map: Map<String, Any?>): PersonalExpenseRecord? {
+        val rawCategory = map["category"] as? String ?: return null
+        val category = CloudSyncDiagnostics.sanitizePersonalExpenseCategory(rawCategory)
+        val date = CloudSyncDiagnostics.normalizeCloudDate(map["date"] as? String) ?: return null
+        val ym = CloudSyncDiagnostics.normalizeCloudYearMonth(map["yearMonth"] as? String, date) ?: return null
+        val amount = CloudSyncDiagnostics.clampNonNegDouble(getDoubleFromField(map["amount"]))
+        val note = CloudSyncDiagnostics.clampBoundedString(map["note"] as? String ?: "", 500)
+        val id = ((map["id"] as? Number)?.toLong() ?: 0L).coerceAtLeast(0L)
+        val createdAt = ((map["createdAt"] as? Number)?.toLong() ?: System.currentTimeMillis()).coerceAtLeast(0L)
+        val updatedAt = ((map["updatedAt"] as? Number)?.toLong() ?: createdAt).coerceAtLeast(createdAt)
+        return PersonalExpenseRecord(
+            id = id,
+            category = category,
+            date = date,
+            yearMonth = ym,
+            amount = amount,
+            note = note,
+            createdAt = createdAt,
+            updatedAt = updatedAt
+        )
+    }
+
     private fun scheduleTrashAutoDelete() {
         try {
             resolveContext()?.let {
@@ -3185,6 +3407,7 @@ internal val CLOUD_USER_SUBCOLLECTIONS = listOf(
     "deduction_records",
     "trash_records",
     "festival_bonuses",
+    "personal_expenses",
     "deleted_records"
 )
 

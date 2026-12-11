@@ -96,7 +96,7 @@ service cloud.firestore {
         'maxAbsentForBonus', 'maxLeaveForBonus', 'nightBillRate',
         'tiffinBillRate', 'customOtRate', 'monthlyOtTargetHours',
         'language', 'lastSyncTime', 'hasAcceptedPrivacyPolicy',
-        'privacyPolicyAcceptedAt', 'consentAudit'
+        'privacyPolicyAcceptedAt', 'consentAudit', 'customPayDayOfMonth'
       ];
     }
 
@@ -122,7 +122,8 @@ service cloud.firestore {
         && strOk(data.get('language', null), 16)
         && numOk(data.get('lastSyncTime', null))
         && boolOk(data.get('hasAcceptedPrivacyPolicy', null))
-        && numOk(data.get('privacyPolicyAcceptedAt', null));
+        && numOk(data.get('privacyPolicyAcceptedAt', null))
+        && (data.get('customPayDayOfMonth', null) == null || (data.customPayDayOfMonth is int && data.customPayDayOfMonth >= 0 && data.customPayDayOfMonth <= 31));
     }
 
     function isValidUserProfileCreate(data) {
@@ -143,7 +144,7 @@ service cloud.firestore {
       return [
         'id', 'date', 'yearMonth', 'otHours', 'hasNightBill', 'hasTiffinBill',
         'isHoliday', 'shiftType', 'note', 'hourlyRateSnapshot',
-        'calculatedAmount', 'createdAt', 'updatedAt'
+        'calculatedAmount', 'createdAt', 'updatedAt', 'leaveCategory'
       ];
     }
 
@@ -164,7 +165,8 @@ service cloud.firestore {
         && numOk(data.get('hourlyRateSnapshot', null))
         && numOk(data.get('calculatedAmount', null))
         && numOk(data.get('createdAt', null))
-        && numOk(data.get('updatedAt', null));
+        && numOk(data.get('updatedAt', null))
+        && strOk(data.get('leaveCategory', null), 32);
     }
 
     function isValidOvertimeCreate(data) {
@@ -376,6 +378,38 @@ service cloud.firestore {
         && hasValidFestivalBonusFields(data);
     }
 
+    function personalExpenseAllowedKeys() {
+      return ['id', 'category', 'date', 'yearMonth', 'amount', 'note', 'createdAt', 'updatedAt'];
+    }
+
+    function personalExpenseRequiredKeys() {
+      return ['category', 'date', 'yearMonth', 'amount'];
+    }
+
+    function hasValidPersonalExpenseFields(data) {
+      return numOk(data.get('id', null))
+        && (data.category in ['HOME_REMITTANCE', 'HOUSE_RENT', 'FOOD_MESS', 'SAVINGS', 'OTHER'])
+        && (data.date is string && data.date.size() >= 8 && data.date.size() <= 20)
+        && (data.yearMonth is string && data.yearMonth.size() >= 7 && data.yearMonth.size() <= 10)
+        && reqNumOk(data.amount)
+        && strOk(data.get('note', null), 500)
+        && numOk(data.get('createdAt', null))
+        && numOk(data.get('updatedAt', null));
+    }
+
+    function isValidPersonalExpenseCreate(data) {
+      return data.keys().hasOnly(personalExpenseAllowedKeys())
+        && data.keys().hasAll(personalExpenseRequiredKeys())
+        && hasValidPersonalExpenseFields(data);
+    }
+
+    function isValidPersonalExpenseUpdate(data, prev) {
+      let diff = data.diff(prev);
+      return diff.addedKeys().union(diff.changedKeys()).hasOnly(personalExpenseAllowedKeys())
+        && !diff.removedKeys().hasAny(personalExpenseRequiredKeys())
+        && hasValidPersonalExpenseFields(data);
+    }
+
     function deletedRecordAllowedKeys() {
       return ['collectionType', 'targetId', 'deletedAt', 'updatedAt', 'expireAt'];
     }
@@ -385,7 +419,7 @@ service cloud.firestore {
     }
 
     function hasValidDeletedRecordFields(data) {
-      return (data.collectionType in ['OT', 'PIECE', 'DEDUCTION', 'FESTIVAL_BONUS', 'TRASH'])
+      return (data.collectionType in ['OT', 'PIECE', 'DEDUCTION', 'FESTIVAL_BONUS', 'TRASH', 'PERSONAL_EXPENSE'])
         && (data.targetId is string && data.targetId.size() >= 1 && data.targetId.size() <= 128)
         && reqNumOk(data.deletedAt)
         && reqNumOk(data.updatedAt)
@@ -466,6 +500,14 @@ service cloud.firestore {
         allow create: if isOwner(userId) && isValidDocId(tombstoneId) && isValidDeletedRecordCreate(request.resource.data);
         allow update: if isOwner(userId) && isValidDocId(tombstoneId) && isValidDeletedRecordUpdate(request.resource.data, resource.data);
         allow delete: if isOwner(userId) && isValidDocId(tombstoneId);
+      }
+
+      match /personal_expenses/{expenseId} {
+        allow get: if isOwner(userId) && isValidDocId(expenseId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidDocId(expenseId) && isValidPersonalExpenseCreate(request.resource.data);
+        allow update: if isOwner(userId) && isValidDocId(expenseId) && isValidPersonalExpenseUpdate(request.resource.data, resource.data);
+        allow delete: if isOwner(userId) && isValidDocId(expenseId);
       }
     }
 

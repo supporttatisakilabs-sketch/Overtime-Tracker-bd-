@@ -1060,4 +1060,125 @@
     <string name="sync_in_progress_label">স্বয়ংক্রিয়ভাবে সিঙ্ক হচ্ছে…</string>
     <string name="sync_pending_count_fmt">স্বয়ংক্রিয় সিঙ্ক বাকি: %1$sটি পরিবর্তন</string>
     <string name="sync_diag_banner_title">কেন সিঙ্ক বা লগআউট আটকেছে</string>
+
+    <!-- Stage 3: Payday Countdown, Leave Balance, BD Holiday Calendar & Personal Expenses -->
+    <string name="payday_strip_title_sec123">৭ম কর্মদিবসে বেতন</string>
+    <string name="payday_strip_title_custom_fmt">কারখানার বেতন দিন (%1$s তারিখ)</string>
+    <string name="payday_countdown_today">আজ বেতন পাওয়ার দিন!</string>
+    <string name="payday_countdown_days_fmt">আর %1$s কর্মদিবস বাকি (%2$s)</string>
+    <string name="payday_for_month_fmt">%1$s মাসের বেতন</string>
+    <string name="payday_dialog_title">বেতন পাওয়ার তারিখ সেটিং</string>
+    <string name="payday_dialog_desc">বাংলাদেশ শ্রম আইন ধারা ১২৩ অনুযায়ী মাস শেষের ৭ কর্মদিবসের (শুক্রবার বাদে) মধ্যে বেতন পরিশোধ বাধ্যতামূলক। চাইলে আপনার কারখানার নির্দিষ্ট তারিখ সেট করতে পারেন।</string>
+    <string name="payday_option_statutory">আইন অনুযায়ী (৭ম কর্মদিবস, ধারা ১২৩)</string>
+    <string name="payday_option_custom">কাস্টম নির্দিষ্ট তারিখ</string>
+    <string name="payday_custom_day_label">মাসের তারিখ (১–৩১)</string>
+    <string name="payday_custom_day_error">১ থেকে ৩১-এর মধ্যে সঠিক তারিখ লিখুন</string>
+
+    <string name="leave_balance_card_title_fmt">ছুটির ব্যালেন্স (%1$s)</string>
+    <string name="leave_casual_label">নৈমিত্তিক ছুটি (CL)</string>
+    <string name="leave_sick_label">চিকিৎসা ছুটি (SL)</string>
+    <string name="leave_earned_label">অর্জিত ছুটি (EL)</string>
+    <string name="leave_maternity_label">মাতৃত্বকালীন ছুটি</string>
+    <string name="leave_used_of_limit_fmt">%1$s / %2$s ব্যবহার</string>
+    <string name="leave_remaining_days_fmt">বাকি %1$s দিন</string>
+    <string name="leave_maternity_days_fmt">মাতৃত্বকালীন: %1$s দিন</string>
+    <string name="leave_legacy_unspecified_fmt">ধরন ছাড়া %1$sটি পুরোনো সাধারণ ছুটি রয়েছে (এতে CL/SL কমবে না)।</string>
+    <string name="leave_category_prompt">ছুটির ধরন (শ্রম আইন)</string>
+    <string name="leave_category_optional_legacy">সাধারণ ছুটি</string>
+
+    <string name="bd_holiday_calendar_btn">সরকারি ছুটি</string>
+    <string name="bd_holiday_dialog_title_fmt">সরকারি ও শিল্প ছুটি (%1$s)</string>
+    <string name="bd_holiday_type_national">জাতীয় ও সরকারি ছুটি</string>
+    <string name="bd_holiday_type_festival">উৎসব ছুটি (সম্ভাব্য)</string>
+    <string name="bd_holiday_moon_note">চাঁদ দেখা ও সরকারি গেজেট অনুযায়ী ধর্মীয় উৎসবের তারিখ পরিবর্তন হতে পারে।</string>
+    <string name="bd_holiday_badge_fmt">সরকারি ছুটি: %1$s</string>
+    <string name="bd_holiday_sec103_reminder">ধারা ১০৩ স্মরণিকা: সরকারি বা উৎসব ছুটির দিনে কাজ করলে দ্বিগুণ ওটি মজুরি ও বিকল্প ছুটি প্রাপ্য।</string>
+    <string name="bd_holiday_empty_year">এই বছরের নির্ধারিত জাতীয় ছুটিগুলো উপরে দেওয়া আছে।</string>
+    <string name="calendar_legend_bd_holiday">সরকারি ছুটি</string>
+
+    <string name="personal_expense_card_title">ব্যক্তিগত খরচ ও বাড়িতে পাঠানো</string>
+    <string name="personal_expense_card_subtitle">শুধু ব্যক্তিগত বাজেট (কারখানার পে-স্লিপে যুক্ত হবে না)</string>
+    <string name="personal_expense_add_btn">যোগ করুন</string>
+    <string name="personal_expense_sheet_add_title">ব্যক্তিগত খরচ যোগ করুন</string>
+    <string name="personal_expense_sheet_edit_title">ব্যক্তিগত খরচ সম্পাদনা</string>
+    <string name="personal_expense_category_label">খরচের খাত</string>
+    <string name="expense_cat_remittance">বাড়িতে পাঠানো</string>
+    <string name="expense_cat_rent">বাসা ভাড়া</string>
+    <string name="expense_cat_food">বাজার / মেস</string>
+    <string name="expense_cat_savings">সঞ্চয় / ডিপিএস</string>
+    <string name="expense_cat_other">অন্যান্য</string>
+    <string name="personal_expense_total_fmt">মোট: %1$s</string>
+    <string name="personal_expense_empty_month">এই মাসে কোনো ব্যক্তিগত খরচ বা বাড়িতে টাকা পাঠানো এখনো যোগ করা হয়নি।</string>
+    <string name="personal_expense_note_hint">যেমন: মায়ের বিকাশে, বাসা ভাড়া…</string>
+    <string name="personal_expense_delete_title">খরচ মুছবেন?</string>
+    <string name="personal_expense_delete_msg">এই ব্যক্তিগত খরচটি মুছে ফেলবেন? কারখানার বেতন বা পে-স্লিপে কোনো প্রভাব পড়বে না।</string>
+
+    <!-- Stage 4: Annual Increment, Maternity Benefit, Pay Slip Budget Summary & Global Search -->
+    <string name="info_calc_subtab_ot">কুইক ওটি ও বেতন</string>
+    <string name="info_calc_subtab_increment">বার্ষিক ইনক্রিমেন্ট</string>
+    <string name="info_hub_tile_increment_title">বার্ষিক ইনক্রিমেন্ট</string>
+    <string name="info_hub_tile_increment_sub" formatted="false">৫% / ৯% বৃদ্ধি ও প্রোফাইল আপডেট</string>
+    <string name="info_hub_tile_maternity_title">মাতৃত্ব সুবিধা (ধারা ৪৫–৫০)</string>
+    <string name="info_hub_tile_maternity_sub">১৬ সপ্তাহ ছুটি ও ২ কিস্তি ভাতা</string>
+    <string name="info_increment_title">বার্ষিক ইনক্রিমেন্ট ক্যালকুলেটর</string>
+    <string name="info_increment_subtitle" formatted="false">আইনগত ৫%, গার্মেন্টস ৯% বা কাস্টম % বেতন বৃদ্ধি হিসাব করুন</string>
+    <string name="info_increment_current_basic_label">বর্তমান মূল বেতন (৳)</string>
+    <string name="info_increment_current_custom_label">বর্তমান মাসিক বেতন (৳)</string>
+    <string name="info_increment_percent_label">বৃদ্ধির হার (%)</string>
+    <string name="info_increment_preset_5">৫% (আইনগত)</string>
+    <string name="info_increment_preset_9">৯% (গার্মেন্টস)</string>
+    <string name="info_increment_before_col">বর্তমান</string>
+    <string name="info_increment_after_col">বৃদ্ধির পর</string>
+    <string name="info_increment_diff_col">বেড়েছে</string>
+    <string name="info_increment_row_basic">মূল বেতন (বেসিক)</string>
+    <string name="info_increment_row_rent">বাড়ি ভাড়া (৫০%)</string>
+    <string name="info_increment_row_gross">মোট গ্রস বেতন</string>
+    <string name="info_increment_row_ot_rate">ওটি রেট / ঘণ্টা</string>
+    <string name="info_increment_custom_mode_note">কাস্টম বেতন মোড চালু রয়েছে: কাস্টম ওটি রেট একই হারে সমন্বয় হবে; প্রয়োজনে প্রোফাইল থেকে পরিবর্তন করুন।</string>
+    <string name="info_increment_apply_btn">চলতি মাসে প্রয়োগ করুন</string>
+    <string name="info_increment_confirm_title">বেতন ইনক্রিমেন্ট প্রয়োগ করবেন?</string>
+    <string name="info_increment_confirm_msg_fmt">আপনার বেতন প্রোফাইল এবং চলতি মাসের মূল বেতন %1$s থেকে %2$s (নতুন গ্রস: %3$s) হিসেবে আপডেট হবে। আগের লক করা মাস অপরিবর্তিত থাকবে।</string>
+    <string name="info_increment_confirm_custom_msg_fmt">আপনার কাস্টম বেতন প্রোফাইল এবং চলতি মাসের বেতন %1$s থেকে %2$s হিসেবে আপডেট হবে। আগের লক করা মাস অপরিবর্তিত থাকবে।</string>
+    <string name="info_increment_apply_confirm_btn">নিশ্চিত করুন</string>
+    <string name="info_increment_applied_toast">ইনক্রিমেন্ট প্রোফাইল ও চলতি মাসে যুক্ত হয়েছে</string>
+
+    <string name="info_subtab_maternity">মাতৃত্ব (ধারা ৪৫–৫০)</string>
+    <string name="info_maternity_title">মাতৃত্বকালীন সুবিধা ক্যালকুলেটর</string>
+    <string name="info_maternity_subtitle">শ্রম আইন ধারা ৪৫–৫০ অনুযায়ী ১৬ সপ্তাহ (১১২ দিন) ছুটি ও ২ কিস্তির ভাতা হিসাব</string>
+    <string name="info_maternity_edd_label">সম্ভাব্য প্রসবের তারিখ (EDD)</string>
+    <string name="info_maternity_3m_wages_label">গত ৩ মাসের মোট মজুরি (৳)</string>
+    <string name="info_maternity_3m_days_label">প্রকৃত কাজের দিন (৩ মাস)</string>
+    <string name="info_maternity_6m_service_label">ন্যূনতম ৬ মাস নিরবচ্ছিন্ন চাকরি (ধারা ৪৬)</string>
+    <string name="info_maternity_6m_service_hint">নগদ মাতৃত্ব ভাতার জন্য প্রসবের পূর্বে অন্তত ৬ মাস নিরবচ্ছিন্ন চাকরি থাকতে হবে।</string>
+    <string name="info_maternity_ineligible_title">শুধুমাত্র অবৈতনিক ছুটি (৬ মাসের কম চাকরি)</string>
+    <string name="info_maternity_ineligible_desc">ধারা ৪৬(২) অনুযায়ী ৬ মাসের কম চাকরির ক্ষেত্রে ১৬ সপ্তাহ সুরক্ষিত ছুটি প্রাপ্য, তবে নগদ ভাতা প্রাপ্য নয়।</string>
+    <string name="info_maternity_leave_start_label">ছুটি শুরু (৮ সপ্তাহ আগে)</string>
+    <string name="info_maternity_rejoin_label">কাজে যোগদান (৮ সপ্তাহ পরে)</string>
+    <string name="info_maternity_daily_wage_label">দৈনিক গড় মজুরি (ধারা ৪৮)</string>
+    <string name="info_maternity_first_inst_label">১ম কিস্তি (প্রসবপূর্ব ৫৬ দিন)</string>
+    <string name="info_maternity_second_inst_label">২য় কিস্তি (প্রসবোত্তর ৫৬ দিন)</string>
+    <string name="info_maternity_total_benefit_label">মোট প্রাপ্য ভাতা (১১২ দিন)</string>
+    <string name="info_maternity_invalid_edd">সঠিক সম্ভাব্য প্রসবের তারিখ নির্বাচন করুন</string>
+
+    <string name="payslip_personal_budget_title">ব্যক্তিগত বাজেট ও নিট সঞ্চয়</string>
+    <string name="payslip_personal_budget_badge">শুধু ব্যক্তিগত</string>
+    <string name="payslip_personal_budget_disclaimer">শুধুমাত্র ব্যক্তিগত হিসাবের জন্য — কারখানার পে-স্লিপ বা সরকারি কর্তনে প্রভাব ফেলবে না।</string>
+    <string name="payslip_budget_net_pay">কারখানার নিট বেতন</string>
+    <string name="payslip_budget_remittance">বাড়িতে পাঠানো</string>
+    <string name="payslip_budget_savings">সঞ্চয় / ডিপিএস</string>
+    <string name="payslip_budget_living">ভাড়া, বাজার ও অন্যান্য</string>
+    <string name="payslip_budget_remaining_cash">হাতে থাকা অবশিষ্ট টাকা</string>
+
+    <string name="search_item_payday_title">বেতন কাউন্টডাউন (ধারা ১২৩)</string>
+    <string name="search_item_payday_sub">৭ম কর্মদিবস বা কারখানার নির্ধারিত বেতন তারিখ</string>
+    <string name="search_item_leave_balance_title">নৈমিত্তিক ও চিকিৎসা ছুটির ব্যালেন্স</string>
+    <string name="search_item_leave_balance_sub">বার্ষিক ১০ দিন নৈমিত্তিক, ১৪ দিন চিকিৎসা ও অর্জিত ছুটি</string>
+    <string name="search_item_holiday_cal_title">সরকারি ও গার্মেন্টস ছুটির ক্যালেন্ডার</string>
+    <string name="search_item_holiday_cal_sub">জাতীয় ও উৎসব ছুটি এবং ধারা ১০৩ দ্বিগুণ ওটি নিয়ম</string>
+    <string name="search_item_personal_expense_title">ব্যক্তিগত খরচ ও বাড়িতে টাকা পাঠানো</string>
+    <string name="search_item_personal_expense_sub">বাড়িতে রেমিট্যান্স, বাসা ভাড়া, বাজার ও সঞ্চয়ের ব্যক্তিগত হিসাব</string>
+    <string name="search_item_increment_title" formatted="false">বার্ষিক ইনক্রিমেন্ট ক্যালকুলেটর (৫% / ৯%)</string>
+    <string name="search_item_increment_sub">বেসিক, গ্রস ও ওটি রেট বৃদ্ধি দেখুন এবং চলতি মাসে যোগ করুন</string>
+    <string name="search_item_maternity_title">মাতৃত্বকালীন সুবিধা ক্যালকুলেটর (ধারা ৪৫–৫০)</string>
+    <string name="search_item_maternity_sub">১৬ সপ্তাহ ছুটির তারিখ ও ২ কিস্তির ভাতা হিসাব</string>
 </resources>

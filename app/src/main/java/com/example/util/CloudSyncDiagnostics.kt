@@ -36,6 +36,10 @@ object CloudSyncDiagnostics {
     )
     val ALLOWED_DEDUCTION_TYPES = setOf("ADVANCE", "APON_BAZAR", "DEDUCTION")
     val ALLOWED_TRASH_TYPES = setOf("OT", "PIECE", "ADVANCE", "APON_BAZAR", "DEDUCTION")
+    val ALLOWED_LEAVE_CATEGORIES = setOf("", "CASUAL", "SICK", "EARNED", "MATERNITY")
+    val ALLOWED_PERSONAL_EXPENSE_CATEGORIES = setOf(
+        "HOME_REMITTANCE", "HOUSE_RENT", "FOOD_MESS", "SAVINGS", "OTHER"
+    )
 
     fun clampBoundedString(value: String, maxLen: Int): String {
         val trimmed = value.trim()
@@ -59,9 +63,19 @@ object CloudSyncDiagnostics {
         return if (normalized in ALLOWED_SHIFT_TYPES) normalized else "REGULAR"
     }
 
+    fun sanitizeLeaveCategory(leaveCategory: String): String {
+        val normalized = leaveCategory.trim().uppercase(Locale.US)
+        return if (normalized in ALLOWED_LEAVE_CATEGORIES) normalized else ""
+    }
+
     fun sanitizeDeductionType(type: String): String {
         val normalized = type.trim().uppercase(Locale.US)
         return if (normalized in ALLOWED_DEDUCTION_TYPES) normalized else "DEDUCTION"
+    }
+
+    fun sanitizePersonalExpenseCategory(category: String): String {
+        val normalized = category.trim().uppercase(Locale.US)
+        return if (normalized in ALLOWED_PERSONAL_EXPENSE_CATEGORIES) normalized else "OTHER"
     }
 
     fun sanitizeTrashItemType(type: String): String {

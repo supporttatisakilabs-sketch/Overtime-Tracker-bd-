@@ -1040,4 +1040,125 @@
     <string name="sync_in_progress_label">தானாக ஒத்திசைகிறது…</string>
     <string name="sync_pending_count_fmt">தானியங்கி ஒத்திசைவு நிலுவையில்: %1$s மாற்றம்(கள்)</string>
     <string name="sync_diag_banner_title">தானியங்கி ஒத்திசைவு அல்லது வெளியேற்றம் நின்ற காரணம்</string>
+
+    <!-- Stage 3: Payday Countdown, Leave Balance, BD Holiday Calendar & Personal Expenses -->
+    <string name="payday_strip_title_sec123">7வது வேலை நாள் சம்பள நாள்</string>
+    <string name="payday_strip_title_custom_fmt">தொழிற்சாலை சம்பள நாள் (தேதி %1$s)</string>
+    <string name="payday_countdown_today">இன்று சம்பள நாள்!</string>
+    <string name="payday_countdown_days_fmt">இன்னும் %1$s வேலை நாட்கள் (%2$s)</string>
+    <string name="payday_for_month_fmt">%1$s மாத சம்பளம்</string>
+    <string name="payday_dialog_title">சம்பள நாள் அமைப்பு</string>
+    <string name="payday_dialog_desc">தொழிலாளர் சட்டம் பிரிவு 123-ன்படி 7 வேலை நாட்களுக்குள் (வெள்ளி தவிர்த்து) சம்பளம் வழங்க வேண்டும். உங்கள் தொழிற்சாலையின் நிலையான தேதியையும் அமைக்கலாம்.</string>
+    <string name="payday_option_statutory">சட்ட விதி (7வது வேலை நாள், பிரிவு 123)</string>
+    <string name="payday_option_custom">மாதத்தின் நிலையான தேதி</string>
+    <string name="payday_custom_day_label">மாதத் தேதி (1–31)</string>
+    <string name="payday_custom_day_error">1 முதல் 31-க்குள் சரியான தேதியை உள்ளிடவும்</string>
+
+    <string name="leave_balance_card_title_fmt">விடுப்பு இருப்பு (%1$s)</string>
+    <string name="leave_casual_label">சாதாரண விடுப்பு (CL)</string>
+    <string name="leave_sick_label">மருத்துவ விடுப்பு (SL)</string>
+    <string name="leave_earned_label">ஈட்டிய விடுப்பு (EL)</string>
+    <string name="leave_maternity_label">மகப்பேறு விடுப்பு</string>
+    <string name="leave_used_of_limit_fmt">%1$s / %2$s பயன்படுத்தியது</string>
+    <string name="leave_remaining_days_fmt">%1$s மீதம்</string>
+    <string name="leave_maternity_days_fmt">மகப்பேறு: %1$s நாள்(கள்)</string>
+    <string name="leave_legacy_unspecified_fmt">வகை இல்லாத %1$s பழைய பொது விடுப்பு பதிவு உள்ளது (CL/SL குறையாது).</string>
+    <string name="leave_category_prompt">விடுப்பு வகை (தொழிலாளர் சட்டம்)</string>
+    <string name="leave_category_optional_legacy">பொது விடுப்பு</string>
+
+    <string name="bd_holiday_calendar_btn">அரசு விடுமுறை</string>
+    <string name="bd_holiday_dialog_title_fmt">BD அரசு &amp; RMG விடுமுறைகள் (%1$s)</string>
+    <string name="bd_holiday_type_national">தேசிய / சட்ட விடுமுறை</string>
+    <string name="bd_holiday_type_festival">பண்டிகை (உத்தேசம்)</string>
+    <string name="bd_holiday_moon_note">பிறை பார்த்தல் மற்றும் அரசு அறிவிப்பைப் பொறுத்து பண்டிகை தேதிகள் மாறலாம்.</string>
+    <string name="bd_holiday_badge_fmt">அரசு விடுமுறை: %1$s</string>
+    <string name="bd_holiday_sec103_reminder">பிரிவு 103 நினைவூட்டல்: விடுமுறை நாளில் பணி செய்தால் 2× OT ஊதியம் மற்றும் மாற்று விடுமுறை உண்டு.</string>
+    <string name="bd_holiday_empty_year">இந்த ஆண்டின் நிலையான தேசிய விடுமுறைகள் மேலே உள்ளன.</string>
+    <string name="calendar_legend_bd_holiday">அரசு விடுமுறை</string>
+
+    <string name="personal_expense_card_title">தனிப்பட்ட செலவு &amp; வீட்டிற்கு அனுப்புதல்</string>
+    <string name="personal_expense_card_subtitle">தனிப்பட்ட பட்ஜெட் மட்டும் (சம்பள சீட்டில் சேராது)</string>
+    <string name="personal_expense_add_btn">சேர்</string>
+    <string name="personal_expense_sheet_add_title">தனிப்பட்ட செலவு சேர்க்கவும்</string>
+    <string name="personal_expense_sheet_edit_title">தனிப்பட்ட செலவு திருத்தவும்</string>
+    <string name="personal_expense_category_label">வகை</string>
+    <string name="expense_cat_remittance">வீட்டிற்கு அனுப்பியது</string>
+    <string name="expense_cat_rent">வீட்டு வாடகை</string>
+    <string name="expense_cat_food">உணவு / மெஸ்</string>
+    <string name="expense_cat_savings">சேமிப்பு / DPS</string>
+    <string name="expense_cat_other">மற்றவை</string>
+    <string name="personal_expense_total_fmt">மொத்தம்: %1$s</string>
+    <string name="personal_expense_empty_month">இந்த மாதத்தில் தனிப்பட்ட செலவு அல்லது வீட்டிற்கு அனுப்பிய தொகை இல்லை.</string>
+    <string name="personal_expense_note_hint">எ.கா: வீட்டிற்கு அனுப்பியது, வாடகை…</string>
+    <string name="personal_expense_delete_title">செலவை நீக்கவா?</string>
+    <string name="personal_expense_delete_msg">இந்தத் தனிப்பட்ட செலவை நீக்கவா? தொழிற்சாலை சம்பளச் சீட்டு பாதிக்கப்படாது.</string>
+
+    <!-- Stage 4: Annual Increment, Maternity Benefit, Pay Slip Budget Summary & Global Search -->
+    <string name="info_calc_subtab_ot">விரைவு OT &amp; ஊதியம்</string>
+    <string name="info_calc_subtab_increment">ஆண்டு ஊதிய உயர்வு</string>
+    <string name="info_hub_tile_increment_title">ஆண்டு ஊதிய உயர்வு</string>
+    <string name="info_hub_tile_increment_sub" formatted="false">5% / 9% உயர்வு &amp; சுயவிவரம்</string>
+    <string name="info_hub_tile_maternity_title">மகப்பேறு சலுகை (பிரிவு 45–50)</string>
+    <string name="info_hub_tile_maternity_sub">16 வார விடுப்பு &amp; 2 தவணைகள்</string>
+    <string name="info_increment_title">ஆண்டு ஊதிய உயர்வு கணிப்பான்</string>
+    <string name="info_increment_subtitle" formatted="false">சட்டப்பூர்வ 5%, RMG 9% அல்லது தனிப்பயன் % ஊதிய உயர்வைக் கணக்கிடுங்கள்</string>
+    <string name="info_increment_current_basic_label">தற்போதைய அடிப்படை ஊதியம் (৳)</string>
+    <string name="info_increment_current_custom_label">தற்போதைய மாத ஊதியம் (৳)</string>
+    <string name="info_increment_percent_label">உயர்வு %</string>
+    <string name="info_increment_preset_5">5% (சட்டப்பூர்வ)</string>
+    <string name="info_increment_preset_9">9% (RMG)</string>
+    <string name="info_increment_before_col">தற்போது</string>
+    <string name="info_increment_after_col">உயர்விற்குப் பின்</string>
+    <string name="info_increment_diff_col">உயர்வு</string>
+    <string name="info_increment_row_basic">அடிப்படை ஊதியம்</string>
+    <string name="info_increment_row_rent">வீட்டு வாடகை (50%)</string>
+    <string name="info_increment_row_gross">மொத்த ஊதியம்</string>
+    <string name="info_increment_row_ot_rate">OT வீதம் / மணி</string>
+    <string name="info_increment_custom_mode_note">தனிப்பயன் ஊதிய முறை செயலில் உள்ளது: தனிப்பயன் OT வீதம் விகிதாச்சாரமாக உயரும்.</string>
+    <string name="info_increment_apply_btn">நடப்பு மாதத்தில் சேர்</string>
+    <string name="info_increment_confirm_title">ஊதிய உயர்வை சேர்க்கவா?</string>
+    <string name="info_increment_confirm_msg_fmt">உங்கள் சுயவிவரம் மற்றும் நடப்பு மாத அடிப்படை ஊதியம் %1$s இலிருந்து %2$s ஆக (மொத்தம்: %3$s) மாறும். பழைய மாதங்கள் மாறாது.</string>
+    <string name="info_increment_confirm_custom_msg_fmt">உங்கள் தனிப்பயன் சுயவிவரம் மற்றும் நடப்பு மாத ஊதியம் %1$s இலிருந்து %2$s ஆக மாறும். பழைய மாதங்கள் மாறாது.</string>
+    <string name="info_increment_apply_confirm_btn">உறுதி செய்</string>
+    <string name="info_increment_applied_toast">ஊதிய உயர்வு நடப்பு மாதத்தில் சேர்க்கப்பட்டது</string>
+
+    <string name="info_subtab_maternity">மகப்பேறு (பிரிவு 45–50)</string>
+    <string name="info_maternity_title">மகப்பேறு சலுகை கணிப்பான்</string>
+    <string name="info_maternity_subtitle">தொழிலாளர் சட்டம் பிரிவு 45–50 கீழ் 16 வாரம் (112 நாட்கள்) விடுப்பு &amp; 2 தவணை உதவி</string>
+    <string name="info_maternity_edd_label">எதிர்பார்க்கப்படும் பிரசவ தேதி (EDD)</string>
+    <string name="info_maternity_3m_wages_label">கடந்த 3 மாத மொத்த ஊதியம் (৳)</string>
+    <string name="info_maternity_3m_days_label">பணிபுரிந்த நாட்கள் (3 மாதம்)</string>
+    <string name="info_maternity_6m_service_label">6+ மாத தொடர் பணி (பிரிவு 46)</string>
+    <string name="info_maternity_6m_service_hint">பணப்பலனுக்கு பிரசவத்திற்கு முன் குறைந்தது 6 மாத தொடர் பணி அவசியம்.</string>
+    <string name="info_maternity_ineligible_title">ஊதியமில்லா விடுப்பு மட்டும் (6 மாதத்திற்கு குறைவு)</string>
+    <string name="info_maternity_ineligible_desc">பிரிவு 46(2) கீழ் 6 மாதத்திற்கு குறைவான பணிக்கு 16 வார பாதுகாக்கப்பட்ட விடுப்பு உண்டு, ஆனால் பணப்பலன் இல்லை.</string>
+    <string name="info_maternity_leave_start_label">விடுப்பு தொடக்கம் (8 வாரம் முன்)</string>
+    <string name="info_maternity_rejoin_label">பணிக்கு திரும்பும் தேதி (8 வாரம் பின்)</string>
+    <string name="info_maternity_daily_wage_label">தினசரி சராசரி ஊதியம் (பிரிவு 48)</string>
+    <string name="info_maternity_first_inst_label">முதல் தவணை (56 நாள் முன்)</string>
+    <string name="info_maternity_second_inst_label">இரண்டாம் தவணை (56 நாள் பின்)</string>
+    <string name="info_maternity_total_benefit_label">மொத்த பணப்பலன் (112 நாட்கள்)</string>
+    <string name="info_maternity_invalid_edd">சரியான பிரசவ தேதியைத் தேர்ந்தெடுக்கவும்</string>
+
+    <string name="payslip_personal_budget_title">தனிப்பட்ட பட்ஜெட் &amp; நிகர சேமிப்பு</string>
+    <string name="payslip_personal_budget_badge">தனிப்பட்டது மட்டும்</string>
+    <string name="payslip_personal_budget_disclaimer">தனிப்பட்ட கணக்கிற்கு மட்டும் — தொழிற்சாலை சம்பளச் சீட்டில் சேராது.</string>
+    <string name="payslip_budget_net_pay">தொழிற்சாலை நிகர ஊதியம்</string>
+    <string name="payslip_budget_remittance">வீட்டிற்கு அனுப்பியது</string>
+    <string name="payslip_budget_savings">சேமிப்பு / DPS</string>
+    <string name="payslip_budget_living">வாடகை, உணவு &amp; மற்றவை</string>
+    <string name="payslip_budget_remaining_cash">கையில் மீதமுள்ள பணம்</string>
+
+    <string name="search_item_payday_title">சம்பள நாள் கவுண்ட்டவுன் (பிரிவு 123)</string>
+    <string name="search_item_payday_sub">7வது வேலை நாள் அல்லது தொழிற்சாலை சம்பள தேதி</string>
+    <string name="search_item_leave_balance_title">தற்செயல் &amp; மருத்துவ விடுப்பு இருப்பு</string>
+    <string name="search_item_leave_balance_sub">ஆண்டு 10 தற்செயல், 14 மருத்துவ &amp; ஈட்டிய விடுப்பு</string>
+    <string name="search_item_holiday_cal_title">அரசு &amp; RMG விடுமுறை நாட்காட்டி</string>
+    <string name="search_item_holiday_cal_sub">தேசிய &amp; பண்டிகை விடுமுறைகள் மற்றும் பிரிவு 103 2× OT</string>
+    <string name="search_item_personal_expense_title">தனிப்பட்ட செலவு &amp; வீட்டிற்கு அனுப்புதல்</string>
+    <string name="search_item_personal_expense_sub">குடும்ப அனுப்புதல், வாடகை, உணவு &amp; சேமிப்பு கணக்கு</string>
+    <string name="search_item_increment_title" formatted="false">ஆண்டு ஊதிய உயர்வு கணிப்பான் (5% / 9%)</string>
+    <string name="search_item_increment_sub">அடிப்படை, மொத்த &amp; OT உயர்வு பார்த்து மாதத்தில் சேர்</string>
+    <string name="search_item_maternity_title">மகப்பேறு சலுகை கணிப்பான் (பிரிவு 45–50)</string>
+    <string name="search_item_maternity_sub">16 வார விடுப்பு தேதிகள் &amp; 2 தவணை கணக்கு</string>
 </resources>

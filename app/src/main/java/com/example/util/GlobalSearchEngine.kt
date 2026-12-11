@@ -54,7 +54,12 @@ enum class GlobalSearchIcon {
 sealed interface GlobalSearchDestination {
     data class OpenTab(val tabIndex: Int, val yearMonth: String? = null) : GlobalSearchDestination
     data class OpenPieceOrSlipTab(val subTab: Int, val yearMonth: String? = null) : GlobalSearchDestination
-    data class OpenInfoWorkspace(val workspace: InfoHubWorkspace, val lawTopicId: String? = null) : GlobalSearchDestination
+    data class OpenInfoWorkspace(
+        val workspace: InfoHubWorkspace,
+        val lawTopicId: String? = null,
+        val calcSubTab: Int? = null,
+        val slipSubTab: Int? = null
+    ) : GlobalSearchDestination
     data class DialHelpline(val phoneNumber: String) : GlobalSearchDestination
     data object OpenLanguagePicker : GlobalSearchDestination
     data object OpenEditIdentity : GlobalSearchDestination
@@ -115,10 +120,14 @@ object GlobalSearchEngine {
         listOf("grade", "gazette", "গ্রেড", "গেজেট", "ग्रेड", "கிரேடு", "درجة"),
         listOf("law", "labor", "labour", "leave", "maternity", "resign", "service", "আইন", "শ্রম", "ছুটি", "মাতৃত্ব", "রিজাইন", "সার্ভিস", "कानून", "छुट्टी"),
         listOf("target", "goal", "টার্গেট", "লক্ষ্য", "लक्ष्य"),
-        listOf("holiday", "হলিডে", "বন্ধ", "ছুটির দিন"),
+        listOf("holiday", "হলিডে", "বন্ধ", "ছুটির দিন", "সরকারি ছুটি"),
         listOf("absent", "অনুপস্থিত", "অ্যাবসেন্ট"),
         listOf("helpline", "help", "16357", "16430", "হেল্পলাইন", "সহায়তা", "অভিযোগ", "আইনি"),
-        listOf("whatsapp", "support", "privacy", "হোয়াটসঅ্যাপ", "সাপোর্ট", "প্রাইভেসি", "গোপনীয়তা")
+        listOf("whatsapp", "support", "privacy", "হোয়াটসঅ্যাপ", "সাপোর্ট", "প্রাইভেসি", "গোপনীয়তা"),
+        listOf("increment", "hike", "growth", "ইনক্রিমেন্ট", "বেতন বৃদ্ধি", "বেতন বাড়ানো", "वेतन वृद्धि", "ஊதிய உயர்வு", "العلاوة"),
+        listOf("payday", "countdown", "7th", "বেতন দিন", "কাউন্টডাউন", "৭ম কর্মদিবস", "वेतन दिवस", "சம்பள நாள்", "يوم الراتب"),
+        listOf("remittance", "expense", "savings", "dps", "বাড়িতে টাকা", "রেমিট্যান্স", "খরচ", "সঞ্চয়", "ডিপিএস", "घर भेजी", "बचत", "வீட்டிற்கு", "சேமிப்பு", "تحويل", "ادخار"),
+        listOf("casual", "sick", "balance", "নৈমিত্তিক", "চিকিৎসা", "ব্যালেন্স", "आकस्मिक", "चिकित्सा", "தற்செயல்", "مريضية")
     )
 
     fun normalizeForSearch(input: String): String {
@@ -616,6 +625,42 @@ object GlobalSearchEngine {
         )
         items.add(
             GlobalSearchItem(
+                id = "action_payday_countdown",
+                category = SearchCategory.ACTIONS,
+                icon = GlobalSearchIcon.SALARY,
+                title = lctx.getString(R.string.search_item_payday_title),
+                subtitle = lctx.getString(R.string.search_item_payday_sub),
+                breadcrumb = homeCrumb,
+                keywords = listOf("payday", "countdown", "7th working day", "123", "বেতন দিন", "কাউন্টডাউন", "৭ম কর্মদিবস", "ধারা ১২৩", "বেতন কবে"),
+                destination = GlobalSearchDestination.OpenTab(0)
+            )
+        )
+        items.add(
+            GlobalSearchItem(
+                id = "action_leave_balance",
+                category = SearchCategory.ACTIONS,
+                icon = GlobalSearchIcon.OT_LIST,
+                title = lctx.getString(R.string.search_item_leave_balance_title),
+                subtitle = lctx.getString(R.string.search_item_leave_balance_sub),
+                breadcrumb = homeCrumb,
+                keywords = listOf("casual leave", "sick leave", "earned leave", "balance", "10", "14", "নৈমিত্তিক ছুটি", "চিকিৎসা ছুটি", "ছুটির ব্যালেন্স", "অর্জিত ছুটি"),
+                destination = GlobalSearchDestination.OpenTab(0)
+            )
+        )
+        items.add(
+            GlobalSearchItem(
+                id = "action_personal_expense",
+                category = SearchCategory.ACTIONS,
+                icon = GlobalSearchIcon.ADVANCE,
+                title = lctx.getString(R.string.search_item_personal_expense_title),
+                subtitle = lctx.getString(R.string.search_item_personal_expense_sub),
+                breadcrumb = homeCrumb,
+                keywords = listOf("personal expense", "remittance", "home", "savings", "dps", "rent", "food", "ব্যক্তিগত খরচ", "বাড়িতে টাকা", "রেমিট্যান্স", "সঞ্চয়", "বাসা ভাড়া"),
+                destination = GlobalSearchDestination.OpenTab(0)
+            )
+        )
+        items.add(
+            GlobalSearchItem(
                 id = "action_ot_list",
                 category = SearchCategory.ACTIONS,
                 icon = GlobalSearchIcon.OT_LIST,
@@ -623,6 +668,18 @@ object GlobalSearchEngine {
                 subtitle = lctx.getString(R.string.recent_ot_entries),
                 breadcrumb = otListCrumb,
                 keywords = listOf("ot list", "records", "attendance", "history", "ওটি তালিকা", "হিসাব", "রেকর্ড"),
+                destination = GlobalSearchDestination.OpenTab(1)
+            )
+        )
+        items.add(
+            GlobalSearchItem(
+                id = "action_bd_holiday_calendar",
+                category = SearchCategory.ACTIONS,
+                icon = GlobalSearchIcon.OT_LIST,
+                title = lctx.getString(R.string.search_item_holiday_cal_title),
+                subtitle = lctx.getString(R.string.search_item_holiday_cal_sub),
+                breadcrumb = otListCrumb,
+                keywords = listOf("bd holiday", "govt holiday", "festival", "calendar", "may day", "eid", "103", "সরকারি ছুটি", "ছুটির ক্যালেন্ডার", "ঈদ ছুটি", "মে দিবস"),
                 destination = GlobalSearchDestination.OpenTab(1)
             )
         )
@@ -706,6 +763,36 @@ object GlobalSearchEngine {
                 breadcrumb = "$infoCrumb › ${lctx.getString(R.string.info_quick_slip_service_btn)}",
                 keywords = listOf("service benefit", "resign", "termination", "earned leave", "encashment", "verify pay slip", "সার্ভিস বেনিফিট", "রিজাইন", "চাকরি ছাড়া", "অর্জিত ছুটি", "বেতন-স্লিপ যাচাই"),
                 destination = GlobalSearchDestination.OpenInfoWorkspace(InfoHubWorkspace.SLIP_AND_SERVICE)
+            )
+        )
+        items.add(
+            GlobalSearchItem(
+                id = "info_increment_calc",
+                category = SearchCategory.INFO_GUIDE,
+                icon = GlobalSearchIcon.CALCULATOR,
+                title = lctx.getString(R.string.search_item_increment_title),
+                subtitle = lctx.getString(R.string.search_item_increment_sub),
+                breadcrumb = "$infoCrumb › ${lctx.getString(R.string.info_calc_subtab_increment)}",
+                keywords = listOf("increment", "5%", "9%", "annual hike", "salary growth", "ইনক্রিমেন্ট", "বেতন বৃদ্ধি", "৫%", "৯%", "বার্ষিক"),
+                destination = GlobalSearchDestination.OpenInfoWorkspace(
+                    workspace = InfoHubWorkspace.CALCULATOR,
+                    calcSubTab = 1
+                )
+            )
+        )
+        items.add(
+            GlobalSearchItem(
+                id = "info_maternity_calc",
+                category = SearchCategory.INFO_GUIDE,
+                icon = GlobalSearchIcon.SLIP_SERVICE,
+                title = lctx.getString(R.string.search_item_maternity_title),
+                subtitle = lctx.getString(R.string.search_item_maternity_sub),
+                breadcrumb = "$infoCrumb › ${lctx.getString(R.string.info_subtab_maternity)}",
+                keywords = listOf("maternity", "benefit", "calculator", "edd", "16 weeks", "112 days", "45", "50", "মাতৃত্বকালীন", "মাতৃত্ব সুবিধা", "১৬ সপ্তাহ", "ক্যালকুলেটর"),
+                destination = GlobalSearchDestination.OpenInfoWorkspace(
+                    workspace = InfoHubWorkspace.SLIP_AND_SERVICE,
+                    slipSubTab = 2
+                )
             )
         )
 

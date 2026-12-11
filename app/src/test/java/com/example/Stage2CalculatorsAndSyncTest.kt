@@ -1,0 +1,236 @@
+package com.example
+
+import com.example.data.model.OvertimeRecord
+import com.example.data.model.UserProfile
+import com.example.ui.viewmodel.buildIncrementUpdatedProfile
+import com.example.util.BdHolidayType
+import com.example.util.CloudSyncPolicy
+import com.example.util.IncrementCalculator
+import com.example.util.LeaveBalanceAndHolidayCalculator
+import com.example.util.MaternityBenefitCalculator
+import com.example.util.PaydayCountdownCalculator
+import com.example.util.RestoreMode
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.text.SimpleDateFormat
+import java.util.Locale
+
+class Stage2CalculatorsAndSyncTest {
+
+    private fun parseDate(dateStr: String) =
+        SimpleDateFormat("yyyy-MM-dd", Locale.US).apply { isLenient = false }.parse(dateStr)!!
+
+    @Test
+    fun paydayCountdown_statutory7thWorkingDay_skipsFridaysCorrectly() {
+        // Dec 2026: Dec 1=Tue, 2=Wed, 3=Thu, 4=Fri(skip), 5=Sat, 6=Sun, 7=Mon, 8=Tue -> 7th working day is 2026-12-08
+        val resOnDec01 = PaydayCountdownCalculator.calculateCountdown(0, parseDate("2026-12-01"))
+        assertEquals("2026-12-08", resOnDec01.targetPayDate)
+        assertEquals("2026-11", resOnDec01.targetWageYearMonth)
+        assertFalse(resOnDec01.isPaydayToday)
+        // Dec 2,3,5,6,7,8 = 6 working days remaining (Dec 4 Friday skipped), 7 calendar days remaining
+        assertEquals(6, resOnDec01.workingDaysRemaining)
+        assertEquals(7, resOnDec01.calendarDaysRemaining)
+
+        // Exactly on payday (Dec 8)
+        val resOnPayday = PaydayCountdownCalculator.calculateCountdown(0, parseDate("2026-12-08"))
+        assertTrue(resOnPayday.isPaydayToday)
+        assertEquals(0, resOnPayday.workingDaysRemaining)
+
+        // Past Dec 8 -> rolls to Jan 2027 (Jan 1=Fri(skip), 2,3,4,5,6,7, 8=Fri(skip), 9=Sat -> 7th working day is 2027-01-09)
+        val resAfterPayday = PaydayCountdownCalculator.calculateCountdown(0, parseDate("2026-12-10"))
+        assertEquals("2027-01-09", resAfterPayday.targetPayDate)
+        assertEquals("2026-12", resAfterPayday.targetWageYearMonth)
+    }
+
+    @Test
+    fun paydayCountdown_customDay_clampsLeapAndShortMonths() {
+        // Non-leap Feb 2026 with custom day 31 clamps to Feb 28
+        val febNonLeap = PaydayCountdownCalculator.calculateCountdown(31, parseDate("2026-02-10"))
+        assertEquals("2026-02-28", febNonLeap.targetPayDate)
+        assertEquals(28, febNonLeap.effectiveDayOfMonth)
+        assertTrue(febNonLeap.isCustomDay)
+
+        // Leap Feb 2028 with custom day 31 clamps to Feb 29
+        val febLeap = PaydayCountdownCalculator.calculateCountdown(31, parseDate("2028-02-10"))
+        assertEquals("2028-02-29", febLeap.targetPayDate)
+        assertEquals(29, febLeap.effectiveDayOfMonth)
+    }
+
+    @Test
+    fun leaveBalance_preservesLegacyUnspecifiedRecordsSeparatelyFromCasualAndSick() {
+        val records = buildList {
+            // 18 present days -> 1 Earned Leave accrued
+            for (d in 1..18) {
+                val dayStr = d.toString().padStart(2, '0')
+                add(
+                    OvertimeRecord(
+                        id = d.toLong(),
+                        date = "2026-01-$dayStr",
+                        yearMonth = "2026-01",
+                        otHours = 2.0,
+                        shiftType = "REGULAR"
+                    )
+                )
+            }
+            // 2 Casual, 1 Sick, 1 Earned, and 2 Legacy Unspecified ("")
+            add(OvertimeRecord(id = 101, date = "2026-02-01", yearMonth = "2026-02", otHours = 0.0, shiftType = "LEAVE", leaveCategory = "CASUAL"))
+            add(OvertimeRecord(id = 102, date = "2026-02-02", yearMonth = "2026-02", otHours = 0.0, shiftType = "LEAVE", leaveCategory = "CASUAL"))
+            add(OvertimeRecord(id = 103, date = "2026-02-03", yearMonth = "2026-02", otHours = 0.0, shiftType = "LEAVE", leaveCategory = "SICK"))
+            add(OvertimeRecord(id = 104, date = "2026-02-04", yearMonth = "2026-02", otHours = 0.0, shiftType = "LEAVE", leaveCategory = "EARNED"))
+            add(OvertimeRecord(id = 105, date = "2026-02-05", yearMonth = "2026-02", otHours = 0.0, shiftType = "LEAVE", leaveCategory = ""))
+            add(OvertimeRecord(id = 106, date = "2026-02-06", yearMonth = "2026-02", otHours = 0.0, shiftType = "LEAVE", leaveCategory = ""))
+        }
+
+        val balance = LeaveBalanceAndHolidayCalculator.calculateAnnualLeaveBalance(records, "2026")
+        assertEquals(2, balance.casualUsed)
+        assertEquals(8, balance.casualRemaining)
+        assertEquals(1, balance.sickUsed)
+        assertEquals(13, balance.sickRemaining)
+        assertEquals(1, balance.earnedAccrued)
+        assertEquals(1, balance.earnedUsed)
+        assertEquals(0, balance.earnedRemaining)
+        assertEquals(2, balance.unspecifiedUsed)
+        assertEquals(6, balance.totalLeaveDays)
+    }
+
+    @Test
+    fun holidayCalendar_returnsFixedNationalAndEstimatedLunarHolidays() {
+        val mayDay = LeaveBalanceAndHolidayCalculator.getHolidayForDate("2026-05-01")
+        assertNotNull(mayDay)
+        assertEquals(BdHolidayType.NATIONAL, mayDay!!.type)
+        assertTrue(mayDay.localizedTitle("bn").contains("মে"))
+
+        val victory2028 = LeaveBalanceAndHolidayCalculator.getHolidayForDate("2028-12-16")
+        assertNotNull(victory2028)
+        assertEquals(BdHolidayType.NATIONAL, victory2028!!.type)
+
+        val march2026 = LeaveBalanceAndHolidayCalculator.getHolidaysForMonth("2026-03")
+        assertTrue(march2026.containsKey("2026-03-26"))
+        assertTrue(march2026.containsKey("2026-03-21"))
+    }
+
+    @Test
+    fun incrementCalculator_andProfileApply_computeStandardRmgAllowancesAccurately() {
+        val res9Pct = IncrementCalculator.calculate(
+            currentBasicSalary = 10_000.0,
+            incrementPercent = 9.0,
+            isCustomSalary = false
+        )
+        assertEquals(10_900.0, res9Pct.newBasic, 0.01)
+        assertEquals(5_450.0, res9Pct.newHouseRent, 0.01)
+        // 10900 + 5450 + 750 + 450 + 1250 = 18800
+        assertEquals(18_800.0, res9Pct.newGross, 0.01)
+        assertEquals(18_800.0 - 17_450.0, res9Pct.grossIncrease, 0.01)
+
+        val updatedProfile = buildIncrementUpdatedProfile(
+            current = UserProfile(basicSalary = 10_000.0, isCustomSalary = false, customPayDayOfMonth = 10),
+            newBasicSalary = res9Pct.newBasic
+        )
+        assertEquals(10_900.0, updatedProfile.basicSalary, 0.01)
+        assertEquals(5_450.0, updatedProfile.houseRent, 0.01)
+        assertEquals(750.0, updatedProfile.medicalAllowance, 0.01)
+        assertEquals(10, updatedProfile.customPayDayOfMonth)
+    }
+
+    @Test
+    fun maternityBenefit_calculates16WeekWindowAndTwoInstallmentsWithEligibilityGuard() {
+        val eligible = MaternityBenefitCalculator.calculate(
+            expectedDeliveryDate = "2026-08-01",
+            threeMonthsTotalWages = 46_800.0,
+            threeMonthsActualWorkedDays = 78,
+            hasSixMonthsService = true
+        )!!
+        assertTrue(eligible.isEligibleForPaidBenefit)
+        assertEquals("2026-06-06", eligible.leaveStartDate)
+        assertEquals("2026-09-26", eligible.rejoinDate)
+        assertEquals(112, eligible.totalLeaveDays)
+        assertEquals(600.0, eligible.dailyAverageWage, 0.01)
+        assertEquals(33_600.0, eligible.firstInstallmentAmount, 0.01)
+        assertEquals(33_600.0, eligible.secondInstallmentAmount, 0.01)
+        assertEquals(67_200.0, eligible.totalBenefitAmount, 0.01)
+
+        val ineligible = MaternityBenefitCalculator.calculate(
+            expectedDeliveryDate = "2026-08-01",
+            threeMonthsTotalWages = 46_800.0,
+            threeMonthsActualWorkedDays = 78,
+            hasSixMonthsService = false
+        )!!
+        assertFalse(ineligible.isEligibleForPaidBenefit)
+        assertEquals(0.0, ineligible.totalBenefitAmount, 0.01)
+
+        assertNull(
+            MaternityBenefitCalculator.calculate(
+                expectedDeliveryDate = "invalid-date",
+                threeMonthsTotalWages = 10_000.0,
+                threeMonthsActualWorkedDays = 26,
+                hasSixMonthsService = true
+            )
+        )
+    }
+
+    @Test
+    fun cloudSyncPolicy_tracksPersonalExpenseWatermark_andMergesCustomPayDay() {
+        val plan = CloudSyncPolicy.evaluateCollectionRestorePlan(
+            forceFullSync = false,
+            hasCompletedInitialRestore = true,
+            cloudSyncTime = 500_000L,
+            lastKnownCloudSyncTime = 300_000L,
+            otWatermark = 300_000L,
+            pieceWatermark = 300_000L,
+            monthlyWatermark = 300_000L,
+            deductionWatermark = 300_000L,
+            trashWatermark = 300_000L,
+            festivalBonusWatermark = 300_000L,
+            tombstoneWatermark = 300_000L,
+            personalExpenseWatermark = 260_000L
+        )
+        assertEquals(RestoreMode.DELTA, plan.restoreMode)
+        assertEquals(200_000L, plan.personalExpenseSince)
+
+        val (merged, changed) = CloudSyncPolicy.mergeCloudProfile(
+            currentProfile = UserProfile(userName = "Salma", basicSalary = 10000.0, customPayDayOfMonth = 0),
+            rootData = mapOf("userName" to "Salma", "basicSalary" to 10000.0, "customPayDayOfMonth" to 12),
+            hasCompletedInitial = true,
+            cloudSyncTime = 500_000L,
+            preSyncKnownCloudSyncTime = 300_000L,
+            forceFullSync = false,
+            hasPendingLocalProfileEdit = false
+        )
+        assertTrue(changed)
+        assertEquals(12, merged.customPayDayOfMonth)
+    }
+
+    @Test
+    fun stage4FormattersAndSearchAliases_workCleanlyAcrossEnglishAndBengali() {
+        val customInc = IncrementCalculator.calculate(
+            currentBasicSalary = 15_000.0,
+            incrementPercent = 5.0,
+            isCustomSalary = true,
+            currentCustomOtRate = 80.0
+        )
+        assertEquals(15_750.0, customInc.newBasic, 0.01)
+        assertEquals(84.0, customInc.newOtRate, 0.01)
+
+        val incSummaryBn = com.example.ui.components.formatIncrementSummary(isBengali = true, result = customInc)
+        assertTrue(incSummaryBn.contains("বার্ষিক ইনক্রিমেন্ট"))
+        assertTrue(incSummaryBn.contains("৫%"))
+
+        val maternity = MaternityBenefitCalculator.calculate(
+            expectedDeliveryDate = "2026-09-15",
+            threeMonthsTotalWages = 39_000.0,
+            threeMonthsActualWorkedDays = 78,
+            hasSixMonthsService = true
+        )!!
+        val matSummaryEn = com.example.ui.components.formatMaternitySummary(isBengali = false, result = maternity)
+        assertTrue(matSummaryEn.contains("Maternity Benefit Summary"))
+        assertTrue(matSummaryEn.contains("1st Installment"))
+
+        assertEquals("increment", com.example.util.GlobalSearchEngine.normalizeForSearch("  INCREMENT "))
+        assertEquals("ইনক্রিমেন্ট 5%", com.example.util.GlobalSearchEngine.normalizeForSearch("ইনক্রিমেন্ট ৫%"))
+    }
+}
+

@@ -25,7 +25,8 @@
         "lastSyncTime": { "type": "number" },
         "hasAcceptedPrivacyPolicy": { "type": "boolean" },
         "privacyPolicyAcceptedAt": { "type": "number" },
-        "consentAudit": { "type": "object" }
+        "consentAudit": { "type": "object" },
+        "customPayDayOfMonth": { "type": "number" }
       }
     },
     "OvertimeRecord": {
@@ -43,7 +44,8 @@
         "hourlyRateSnapshot": { "type": "number" },
         "calculatedAmount": { "type": "number" },
         "createdAt": { "type": "number" },
-        "updatedAt": { "type": "number" }
+        "updatedAt": { "type": "number" },
+        "leaveCategory": { "type": "string" }
       }
     },
     "PieceRateRecord": {
@@ -128,6 +130,19 @@
         "serviceMonths": { "type": "number" },
         "customAmount": { "type": "number" },
         "note": { "type": "string" },
+        "updatedAt": { "type": "number" }
+      }
+    },
+    "PersonalExpenseRecord": {
+      "path": "users/{userId}/personal_expenses/{expenseId}",
+      "fields": {
+        "id": { "type": "number" },
+        "category": { "type": "string" },
+        "date": { "type": "string" },
+        "yearMonth": { "type": "string" },
+        "amount": { "type": "number" },
+        "note": { "type": "string" },
+        "createdAt": { "type": "number" },
         "updatedAt": { "type": "number" }
       }
     },

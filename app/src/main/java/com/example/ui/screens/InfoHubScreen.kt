@@ -12,6 +12,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -27,14 +29,18 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.Badge
 import androidx.compose.material.icons.filled.Calculate
+import androidx.compose.material.icons.filled.ChildCare
 import androidx.compose.material.icons.filled.Gavel
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -61,6 +67,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.model.UserProfile
+import com.example.ui.components.AnnualIncrementCalculatorCard
 import com.example.ui.viewmodel.MonthlySummaryState
 import com.example.util.AppSpacing
 import com.example.util.EarnedLeaveSummary
@@ -78,8 +85,10 @@ fun InfoHubScreen(
     requestedWorkspace: InfoHubWorkspace? = null,
     requestedLawTopicId: String? = null,
     requestedSlipSubTab: Int? = null,
+    requestedCalcSubTab: Int? = null,
     navigationTriggerId: Int = 0,
-    onConsumeNavigation: () -> Unit = {}
+    onConsumeNavigation: () -> Unit = {},
+    onApplyIncrementToCurrentMonth: (newBasicSalary: Double, newCustomOtRate: Double?) -> Unit = { _, _ -> }
 ) {
     val spacing = ResponsiveUtils.rememberAppSpacing()
     val palette = rememberInfoHubPalette()
@@ -90,6 +99,7 @@ fun InfoHubScreen(
     var lawTopicTriggerId by rememberSaveable { mutableIntStateOf(0) }
     var pendingSlipSubTab by rememberSaveable { mutableStateOf<Int?>(null) }
     var slipSubTabTriggerId by rememberSaveable { mutableIntStateOf(0) }
+    var activeCalcSubTab by rememberSaveable { mutableIntStateOf(0) }
     var lastHandledNavTriggerId by rememberSaveable { mutableIntStateOf(0) }
 
     LaunchedEffect(navigationTriggerId) {
@@ -105,6 +115,9 @@ fun InfoHubScreen(
             if (requestedSlipSubTab != null) {
                 pendingSlipSubTab = requestedSlipSubTab
                 slipSubTabTriggerId += 1
+            }
+            if (requestedCalcSubTab != null) {
+                activeCalcSubTab = requestedCalcSubTab.coerceIn(0, 1)
             }
             onConsumeNavigation()
         }
@@ -149,7 +162,16 @@ fun InfoHubScreen(
                         isBengali = isBengali,
                         spacing = spacing,
                         palette = palette,
-                        onOpenWorkspace = { activeWorkspace = it }
+                        onOpenWorkspace = { activeWorkspace = it },
+                        onOpenIncrementCalc = {
+                            activeCalcSubTab = 1
+                            activeWorkspace = InfoHubWorkspace.CALCULATOR
+                        },
+                        onOpenMaternityCalc = {
+                            pendingSlipSubTab = 2
+                            slipSubTabTriggerId += 1
+                            activeWorkspace = InfoHubWorkspace.SLIP_AND_SERVICE
+                        }
                     )
                 } else {
                     DedicatedWorkspaceShell(
@@ -157,6 +179,7 @@ fun InfoHubScreen(
                         profile = profile,
                         summary = summary,
                         isBengali = isBengali,
+                        effectiveLang = effectiveLang,
                         spacing = spacing,
                         palette = palette,
                         earnedLeaveSummary = earnedLeaveSummary,
@@ -164,6 +187,9 @@ fun InfoHubScreen(
                         onCalcSalaryInputChange = { calcSalaryInput = it },
                         calcIsGrossMode = calcIsGrossMode,
                         onCalcModeChange = { calcIsGrossMode = it },
+                        activeCalcSubTab = activeCalcSubTab,
+                        onCalcSubTabChange = { activeCalcSubTab = it },
+                        onApplyIncrementToCurrentMonth = onApplyIncrementToCurrentMonth,
                         onSelectWorkspace = { activeWorkspace = it },
                         onBackToHub = { activeWorkspace = InfoHubWorkspace.HUB },
                         requestedLawTopicId = pendingLawTopicId,
@@ -196,7 +222,9 @@ private fun InfoHubDashboard(
     isBengali: Boolean,
     spacing: AppSpacing,
     palette: InfoHubPalette,
-    onOpenWorkspace: (InfoHubWorkspace) -> Unit
+    onOpenWorkspace: (InfoHubWorkspace) -> Unit,
+    onOpenIncrementCalc: () -> Unit,
+    onOpenMaternityCalc: () -> Unit
 ) {
     val activeBasic = summary.basicSalary.takeIf { it > 0.0 } ?: profile.basicSalary
     val activeOtRate = if (activeBasic > 0.0) {
@@ -290,6 +318,36 @@ private fun InfoHubDashboard(
                     modifier = Modifier
                         .weight(1f)
                         .testTag("info_hub_tile_slip_service")
+                )
+            }
+        }
+
+        item(key = "grid_row_3") {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(spacing.gridGap)
+            ) {
+                DirectoryTileCard(
+                    title = stringResource(R.string.info_hub_tile_increment_title),
+                    subtitle = stringResource(R.string.info_hub_tile_increment_sub),
+                    icon = Icons.AutoMirrored.Filled.TrendingUp,
+                    palette = palette,
+                    spacing = spacing,
+                    onClick = onOpenIncrementCalc,
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("info_hub_tile_increment")
+                )
+                DirectoryTileCard(
+                    title = stringResource(R.string.info_hub_tile_maternity_title),
+                    subtitle = stringResource(R.string.info_hub_tile_maternity_sub),
+                    icon = Icons.Filled.ChildCare,
+                    palette = palette,
+                    spacing = spacing,
+                    onClick = onOpenMaternityCalc,
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("info_hub_tile_maternity")
                 )
             }
         }
@@ -463,12 +521,14 @@ private fun DirectoryTileCard(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun DedicatedWorkspaceShell(
     activeWorkspace: InfoHubWorkspace,
     profile: UserProfile,
     summary: MonthlySummaryState,
     isBengali: Boolean,
+    effectiveLang: String,
     spacing: AppSpacing,
     palette: InfoHubPalette,
     earnedLeaveSummary: EarnedLeaveSummary,
@@ -476,6 +536,9 @@ private fun DedicatedWorkspaceShell(
     onCalcSalaryInputChange: (String) -> Unit,
     calcIsGrossMode: Boolean,
     onCalcModeChange: (Boolean) -> Unit,
+    activeCalcSubTab: Int,
+    onCalcSubTabChange: (Int) -> Unit,
+    onApplyIncrementToCurrentMonth: (newBasicSalary: Double, newCustomOtRate: Double?) -> Unit,
     onSelectWorkspace: (InfoHubWorkspace) -> Unit,
     onBackToHub: () -> Unit,
     requestedLawTopicId: String? = null,
@@ -571,17 +634,64 @@ private fun DedicatedWorkspaceShell(
         ) {
             item(key = activeWorkspace.name) {
                 when (activeWorkspace) {
-                    InfoHubWorkspace.CALCULATOR -> QuickOtCalculatorSection(
-                        profile = profile,
-                        summary = summary,
-                        isBengali = isBengali,
-                        spacing = spacing,
-                        palette = palette,
-                        salaryInput = calcSalaryInput,
-                        onSalaryInputChange = onCalcSalaryInputChange,
-                        isGrossMode = calcIsGrossMode,
-                        onModeChange = onCalcModeChange
-                    )
+                    InfoHubWorkspace.CALCULATOR -> Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(spacing.sectionGap)
+                    ) {
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(spacing.rowGapSm),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            FilterChip(
+                                selected = activeCalcSubTab == 0,
+                                onClick = { onCalcSubTabChange(0) },
+                                label = { Text(stringResource(R.string.info_calc_subtab_ot)) },
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("info_calc_subtab_ot"),
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = palette.chipBg,
+                                    selectedLabelColor = palette.brandEmerald
+                                )
+                            )
+                            FilterChip(
+                                selected = activeCalcSubTab == 1,
+                                onClick = { onCalcSubTabChange(1) },
+                                label = { Text(stringResource(R.string.info_calc_subtab_increment)) },
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("info_calc_subtab_increment"),
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = palette.chipBg,
+                                    selectedLabelColor = palette.brandEmerald
+                                )
+                            )
+                        }
+
+                        if (activeCalcSubTab == 0) {
+                            QuickOtCalculatorSection(
+                                profile = profile,
+                                summary = summary,
+                                isBengali = isBengali,
+                                spacing = spacing,
+                                palette = palette,
+                                salaryInput = calcSalaryInput,
+                                onSalaryInputChange = onCalcSalaryInputChange,
+                                isGrossMode = calcIsGrossMode,
+                                onModeChange = onCalcModeChange
+                            )
+                        } else {
+                            AnnualIncrementCalculatorCard(
+                                profile = profile,
+                                summary = summary,
+                                isBengali = isBengali,
+                                spacing = spacing,
+                                palette = palette,
+                                onApplyToCurrentMonth = onApplyIncrementToCurrentMonth
+                            )
+                        }
+                    }
 
                     InfoHubWorkspace.GRADES -> RmgGradeStructureSection(
                         isBengali = isBengali,
@@ -590,6 +700,7 @@ private fun DedicatedWorkspaceShell(
                         onLoadGradeInCalculator = { grade ->
                             onCalcModeChange(false)
                             onCalcSalaryInputChange(LaborLawCalculator.formatEditableNumber(grade.basicSalary))
+                            onCalcSubTabChange(0)
                             onSelectWorkspace(InfoHubWorkspace.CALCULATOR)
                         }
                     )
@@ -611,7 +722,8 @@ private fun DedicatedWorkspaceShell(
                         earnedLeaveSummary = earnedLeaveSummary,
                         requestedSubTab = requestedSlipSubTab,
                         subTabTriggerId = slipSubTabTriggerId,
-                        onConsumeRequestedSubTab = onConsumeSlipSubTab
+                        onConsumeRequestedSubTab = onConsumeSlipSubTab,
+                        effectiveLang = effectiveLang
                     )
 
                     InfoHubWorkspace.HUB -> Unit

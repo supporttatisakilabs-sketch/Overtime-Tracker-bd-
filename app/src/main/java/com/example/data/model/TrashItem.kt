@@ -32,7 +32,8 @@ data class TrashItem(
                 note = json.optString("note", ""),
                 hourlyRateSnapshot = json.optDouble("hourlyRateSnapshot", 0.0),
                 calculatedAmount = json.optDouble("calculatedAmount", 0.0),
-                createdAt = json.optLong("createdAt", System.currentTimeMillis())
+                createdAt = json.optLong("createdAt", System.currentTimeMillis()),
+                leaveCategory = json.optString("leaveCategory", "")
             )
         } catch (_: Exception) {
             null
@@ -92,6 +93,7 @@ data class TrashItem(
                 put("hourlyRateSnapshot", record.hourlyRateSnapshot)
                 put("calculatedAmount", record.calculatedAmount)
                 put("createdAt", record.createdAt)
+                put("leaveCategory", record.leaveCategory)
             }
             val title = com.example.util.CloudSyncDiagnostics.clampTrashTitleOrSubtitle("ওভারটাইম: ${record.date}")
             val subtitle = com.example.util.CloudSyncDiagnostics.clampTrashTitleOrSubtitle(

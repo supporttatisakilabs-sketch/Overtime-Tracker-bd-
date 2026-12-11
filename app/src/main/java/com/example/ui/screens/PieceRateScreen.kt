@@ -41,11 +41,13 @@ import com.example.R
 import com.example.data.model.DeductionRecord
 import com.example.data.model.MonthlySalarySettings
 import com.example.data.model.OvertimeRecord
+import com.example.data.model.PersonalExpenseRecord
 import com.example.data.model.PieceRateRecord
 import com.example.data.model.UserProfile
 import com.example.ui.components.AnnualAnalyticsChartCard
 import com.example.ui.components.AutoFitSingleLineText
 import com.example.ui.components.FestivalBonusPaySlipCard
+import com.example.ui.components.PaySlipPersonalBudgetCard
 import com.example.ui.theme.SuccessGreen
 import com.example.ui.viewmodel.MonthlySummaryState
 import com.example.util.AppToastManager
@@ -83,7 +85,8 @@ fun PieceRateScreen(
     onSaveFestivalBonus: (FestivalBonusEntry) -> Unit = {},
     onRemoveFestivalBonus: (String) -> Unit = {},
     onSelectMonth: (String) -> Unit = {},
-    onOpenShareCard: () -> Unit = {}
+    onOpenShareCard: () -> Unit = {},
+    personalExpenses: List<PersonalExpenseRecord> = emptyList()
 ) {
     val context = LocalContext.current
     val spacing = ResponsiveUtils.rememberAppSpacing()
@@ -871,6 +874,16 @@ fun PieceRateScreen(
                                     minFontSize = 9.sp
                                 )
                             }
+                        }
+                    }
+
+                    if (personalExpenses.isNotEmpty()) {
+                        item(key = "pay_slip_personal_budget") {
+                            PaySlipPersonalBudgetCard(
+                                factoryNetPay = summary.totalEstimatedEarnings,
+                                personalExpenses = personalExpenses,
+                                isBnDigits = isBnDigits
+                            )
                         }
                     }
 

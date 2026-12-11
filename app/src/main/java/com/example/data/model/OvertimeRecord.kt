@@ -17,5 +17,6 @@ data class OvertimeRecord(
     val note: String = "",
     val hourlyRateSnapshot: Double = 0.0,
     val calculatedAmount: Double = 0.0,
-    val createdAt: Long = System.currentTimeMillis()
+    val createdAt: Long = System.currentTimeMillis(),
+    val leaveCategory: String = ""     // "", CASUAL, SICK, EARNED, MATERNITY
 )

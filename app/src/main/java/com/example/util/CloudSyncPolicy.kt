@@ -35,6 +35,7 @@ data class CollectionRestorePlan(
     val deductionSince: Long? = null,
     val trashSince: Long? = null,
     val festivalBonusSince: Long? = null,
+    val personalExpenseSince: Long? = null,
     val tombstoneSince: Long? = null
 ) {
     val shouldDownloadAny: Boolean get() = restoreMode != RestoreMode.NONE
@@ -144,6 +145,7 @@ object CloudSyncPolicy {
         trashWatermark: Long,
         festivalBonusWatermark: Long = 0L,
         tombstoneWatermark: Long = 0L,
+        personalExpenseWatermark: Long = 0L,
         safetyOverlapMs: Long = DEFAULT_WATERMARK_SAFETY_OVERLAP_MS
     ): CollectionRestorePlan {
         if (forceFullSync || !hasCompletedInitialRestore) {
@@ -155,6 +157,7 @@ object CloudSyncPolicy {
                 deductionSince = null,
                 trashSince = null,
                 festivalBonusSince = null,
+                personalExpenseSince = null,
                 tombstoneSince = null
             )
         }
@@ -176,6 +179,7 @@ object CloudSyncPolicy {
             deductionSince = deltaSince(deductionWatermark),
             trashSince = deltaSince(trashWatermark),
             festivalBonusSince = deltaSince(festivalBonusWatermark),
+            personalExpenseSince = deltaSince(personalExpenseWatermark),
             tombstoneSince = deltaSince(tombstoneWatermark)
         )
     }
@@ -374,6 +378,12 @@ object CloudSyncPolicy {
             currentProfile.language
         }
 
+        val cloudPayDay = if (rootData.containsKey("customPayDayOfMonth") && rootData["customPayDayOfMonth"] != null) {
+            ((rootData["customPayDayOfMonth"] as? Number)?.toInt() ?: currentProfile.customPayDayOfMonth).coerceIn(0, 31)
+        } else {
+            currentProfile.customPayDayOfMonth
+        }
+
         val merged = currentProfile.copy(
             userName = mergeStringField("userName", currentProfile.userName, 120, isUserName = true),
             companyName = mergeStringField("companyName", currentProfile.companyName, 150),
@@ -393,7 +403,8 @@ object CloudSyncPolicy {
             tiffinBillRate = mergeDoubleField("tiffinBillRate", currentProfile.tiffinBillRate),
             customOtRate = mergeDoubleField("customOtRate", currentProfile.customOtRate),
             monthlyOtTargetHours = mergeDoubleField("monthlyOtTargetHours", currentProfile.monthlyOtTargetHours),
-            language = effectiveLanguage
+            language = effectiveLanguage,
+            customPayDayOfMonth = cloudPayDay
         )
 
         return merged to (merged != currentProfile)

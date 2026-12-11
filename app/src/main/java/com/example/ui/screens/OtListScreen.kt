@@ -26,14 +26,17 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
 import com.example.data.model.OvertimeRecord
 import com.example.ui.components.AutoFitSingleLineText
+import com.example.ui.components.BdHolidayCalendarDialog
 import com.example.ui.components.OtCalendarGridCard
 import com.example.ui.components.OtFilterChipsRow
+import com.example.ui.components.leaveCategoryLabelRes
 import com.example.ui.theme.NightBlue
 import com.example.ui.theme.SuccessGreen
 import com.example.ui.theme.WarningOrange
 import com.example.util.AppCustomizeManager
 import com.example.util.LaborLawCalculator
 import com.example.util.LanguageManager
+import com.example.util.LeaveBalanceAndHolidayCalculator
 import com.example.util.OtCalendarHelper
 import com.example.util.OtFilterCategory
 import com.example.util.OtListDisplayMode
@@ -63,6 +66,10 @@ fun OtListScreen(
     var recordToDelete by remember { mutableStateOf<Long?>(null) }
     var showLockedInfoDialog by remember { mutableStateOf(false) }
     var showUnlockConfirmDialog by remember { mutableStateOf(false) }
+    var showBdHolidayDialog by remember { mutableStateOf(false) }
+    val monthHolidaysCount = remember(selectedMonth) {
+        LeaveBalanceAndHolidayCalculator.getHolidaysForMonth(selectedMonth).size
+    }
     val initialDisplayMode = remember { AppCustomizeManager.getOtDisplayMode(context) }
     val displayMode by AppCustomizeManager.otDisplayModeFlow.collectAsStateWithLifecycle(initialValue = initialDisplayMode)
     var selectedFilter by rememberSaveable { mutableStateOf(OtFilterCategory.ALL) }
@@ -263,10 +270,43 @@ fun OtListScreen(
 
             item(key = "ot_list_filter_chips") {
                 Column(verticalArrangement = Arrangement.spacedBy(spacing.rowGapSm)) {
-                    OtFilterChipsRow(
-                        selectedFilter = selectedFilter,
-                        onSelectFilter = { selectedFilter = it }
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(modifier = Modifier.weight(1f)) {
+                            OtFilterChipsRow(
+                                selectedFilter = selectedFilter,
+                                onSelectFilter = { selectedFilter = it }
+                            )
+                        }
+                        FilledTonalButton(
+                            onClick = { showBdHolidayDialog = true },
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .testTag("open_bd_holiday_calendar_btn")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.EventAvailable,
+                                contentDescription = stringResource(R.string.bd_holiday_calendar_btn),
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            AutoFitSingleLineText(
+                                text = if (monthHolidaysCount > 0) {
+                                    "${stringResource(R.string.bd_holiday_calendar_btn)} (${LaborLawCalculator.formatNumber(monthHolidaysCount.toDouble(), isBnDigits, 0)})"
+                                } else {
+                                    stringResource(R.string.bd_holiday_calendar_btn)
+                                },
+                                maxFontSize = 11.5.sp,
+                                minFontSize = 8.5.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
                     if (selectedFilter != OtFilterCategory.ALL) {
                         val filteredHours = filteredRecords.sumOf { it.otHours }
                         Text(
@@ -542,6 +582,21 @@ fun OtListScreen(
                                                 )
                                             }
                                         }
+                                        if (record.shiftType == "LEAVE" && record.leaveCategory.isNotBlank()) {
+                                            Surface(
+                                                shape = RoundedCornerShape(spacing.badgeRadius),
+                                                color = MaterialTheme.colorScheme.secondaryContainer
+                                            ) {
+                                                AutoFitSingleLineText(
+                                                    text = stringResource(leaveCategoryLabelRes(record.leaveCategory)),
+                                                    maxFontSize = spacing.adaptiveSp(11.5f, 10f, 9f),
+                                                    minFontSize = 8.sp,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                                    modifier = Modifier.padding(horizontal = spacing.badgeH, vertical = spacing.badgeV)
+                                                )
+                                            }
+                                        }
                                         if (com.example.util.OtCalendarHelper.shouldShowExtraHolidayBadge(record)) {
                                             Surface(
                                                 shape = RoundedCornerShape(spacing.badgeRadius),
@@ -663,6 +718,14 @@ fun OtListScreen(
                     )
                 }
             }
+        )
+    }
+
+    if (showBdHolidayDialog) {
+        BdHolidayCalendarDialog(
+            selectedMonth = selectedMonth,
+            lang = lang,
+            onDismiss = { showBdHolidayDialog = false }
         )
     }
 

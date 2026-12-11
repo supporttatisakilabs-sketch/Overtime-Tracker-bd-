@@ -10,16 +10,22 @@ import com.example.data.local.AppDatabase
 import com.example.data.model.DeductionRecord
 import com.example.data.model.MonthlySalarySettings
 import com.example.data.model.OvertimeRecord
+import com.example.data.model.PersonalExpenseRecord
 import com.example.data.model.PieceRateRecord
 import com.example.data.model.TrashItem
 import com.example.data.model.UserProfile
 import com.example.data.repository.OvertimeRepository
 import com.example.receiver.MyFirebaseMessagingService
 import com.example.receiver.ReminderScheduler
+import com.example.util.AnnualLeaveBalanceSummary
 import com.example.util.AppToastType
 import com.example.util.CloudSyncDiagnosticState
+import com.example.util.CloudSyncDiagnostics
 import com.example.util.LaborLawCalculator
 import com.example.util.LanguageManager
+import com.example.util.LeaveBalanceAndHolidayCalculator
+import com.example.util.PaydayCountdownCalculator
+import com.example.util.PaydayCountdownResult
 import com.example.util.SyncFailureCategory
 import com.google.firebase.auth.FirebaseUser
 import kotlinx.coroutines.CancellationException
@@ -239,6 +245,36 @@ class OvertimeViewModel(application: Application) : AndroidViewModel(application
         )
     )
 
+    val annualLeaveBalance: StateFlow<AnnualLeaveBalanceSummary> = combine(
+        allOvertimeRecords,
+        _selectedYearMonth,
+        annualEarnedLeave
+    ) { records, yearMonth, earnedSummary ->
+        val targetYear = com.example.util.EarnedLeaveCalculator.extractTargetYear(yearMonth)
+        LeaveBalanceAndHolidayCalculator.calculateAnnualLeaveBalance(
+            allRecords = records,
+            targetYear = targetYear,
+            earnedSummary = earnedSummary
+        )
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5000),
+        initialValue = LeaveBalanceAndHolidayCalculator.calculateAnnualLeaveBalance(
+            allRecords = emptyList(),
+            targetYear = com.example.util.EarnedLeaveCalculator.extractTargetYear(currentMonthStr)
+        )
+    )
+
+    val paydayCountdown: StateFlow<PaydayCountdownResult> = userProfile
+        .map { profile ->
+            PaydayCountdownCalculator.calculateCountdown(customPayDayOfMonth = profile.customPayDayOfMonth)
+        }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = PaydayCountdownCalculator.calculateCountdown(customPayDayOfMonth = 0)
+        )
+
     val previousMonthSettings: StateFlow<com.example.data.model.MonthlySalarySettings?> = repository
         .getMonthlySalarySettings(com.example.util.MonthLockPolicy.getPreviousCalendarYearMonth())
         .stateIn(
@@ -277,6 +313,22 @@ class OvertimeViewModel(application: Application) : AndroidViewModel(application
     @OptIn(ExperimentalCoroutinesApi::class)
     val monthlyDeductions: StateFlow<List<com.example.data.model.DeductionRecord>> = _selectedYearMonth
         .flatMapLatest { ym -> repository.getDeductionsForMonth(ym) }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = emptyList()
+        )
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val monthlyPersonalExpenses: StateFlow<List<PersonalExpenseRecord>> = _selectedYearMonth
+        .flatMapLatest { ym -> repository.getPersonalExpensesForMonth(ym) }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = emptyList()
+        )
+
+    val allPersonalExpenses: StateFlow<List<PersonalExpenseRecord>> = repository.getAllPersonalExpenses()
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5000),
@@ -492,6 +544,62 @@ class OvertimeViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    fun addOrUpdatePersonalExpense(
+        id: Long = 0,
+        category: String,
+        date: String,
+        amount: Double,
+        note: String = ""
+    ) {
+        viewModelScope.launch {
+            val safeAmount = if (amount.isFinite() && amount > 0.0) amount else 0.0
+            if (safeAmount <= 0.0) return@launch
+            val cleanDate = date.trim()
+            val ym = if (cleanDate.length >= 7) cleanDate.substring(0, 7) else _selectedYearMonth.value
+            val existing = if (id > 0L) repository.getPersonalExpenseById(id) else null
+            val now = System.currentTimeMillis()
+            val record = PersonalExpenseRecord(
+                id = id,
+                category = CloudSyncDiagnostics.sanitizePersonalExpenseCategory(category),
+                date = cleanDate,
+                yearMonth = ym,
+                amount = safeAmount,
+                note = CloudSyncDiagnostics.clampBoundedString(note, 500),
+                createdAt = existing?.createdAt ?: now,
+                updatedAt = now
+            )
+            repository.savePersonalExpense(record)
+        }
+    }
+
+    fun deletePersonalExpense(id: Long) {
+        viewModelScope.launch {
+            repository.deletePersonalExpense(id)
+        }
+    }
+
+    fun updateCustomPayDayOfMonth(dayOfMonth: Int) {
+        viewModelScope.launch {
+            val clamped = dayOfMonth.coerceIn(0, 31)
+            val current = repository.getProfileOnce()
+            if (current.customPayDayOfMonth != clamped) {
+                repository.saveProfile(current.copy(customPayDayOfMonth = clamped))
+            }
+        }
+    }
+
+    fun applyIncrementToCurrentMonth(newBasicSalary: Double, newCustomOtRate: Double? = null) {
+        viewModelScope.launch {
+            val current = repository.getProfileOnce()
+            val updated = buildIncrementUpdatedProfile(
+                current = current,
+                newBasicSalary = newBasicSalary,
+                newCustomOtRate = newCustomOtRate
+            )
+            updateProfile(updated)
+        }
+    }
+
     fun previousMonth() {
         val sdf = SimpleDateFormat("yyyy-MM", Locale.US)
         val cal = Calendar.getInstance()
@@ -619,7 +727,8 @@ class OvertimeViewModel(application: Application) : AndroidViewModel(application
         hasTiffinBill: Boolean,
         isHoliday: Boolean,
         shiftType: String = "REGULAR",
-        note: String
+        note: String,
+        leaveCategory: String = ""
     ) {
         viewModelScope.launch {
             val ym = if (date.length >= 7) date.substring(0, 7) else _selectedYearMonth.value
@@ -647,6 +756,11 @@ class OvertimeViewModel(application: Application) : AndroidViewModel(application
                 shiftType = shiftType,
                 isHoliday = isHoliday
             )
+            val sanitizedLeaveCategory = if (shiftType == "LEAVE") {
+                CloudSyncDiagnostics.sanitizeLeaveCategory(leaveCategory)
+            } else {
+                ""
+            }
 
             val record = OvertimeRecord(
                 id = id,
@@ -659,7 +773,8 @@ class OvertimeViewModel(application: Application) : AndroidViewModel(application
                 shiftType = shiftType,
                 note = note,
                 hourlyRateSnapshot = effectiveRate,
-                calculatedAmount = otHours * effectiveRate
+                calculatedAmount = otHours * effectiveRate,
+                leaveCategory = sanitizedLeaveCategory
             )
             repository.insertOrUpdateOvertime(record)
         }
@@ -1544,3 +1659,32 @@ suspend fun executeGuardedDeleteAllData(
     }
     return success
 }
+
+internal fun buildIncrementUpdatedProfile(
+    current: UserProfile,
+    newBasicSalary: Double,
+    newCustomOtRate: Double? = null
+): UserProfile {
+    val safeBasic = newBasicSalary.coerceAtLeast(0.0)
+    return if (current.isCustomSalary) {
+        val safeOt = (newCustomOtRate ?: current.customOtRate).coerceAtLeast(0.0)
+        current.copy(
+            basicSalary = safeBasic,
+            houseRent = 0.0,
+            medicalAllowance = 0.0,
+            conveyanceAllowance = 0.0,
+            foodAllowance = 0.0,
+            customOtRate = safeOt
+        )
+    } else {
+        val auto = LaborLawCalculator.calculateAutoAllowances(safeBasic)
+        current.copy(
+            basicSalary = auto.basicSalary,
+            houseRent = auto.houseRent,
+            medicalAllowance = auto.medicalAllowance,
+            conveyanceAllowance = auto.conveyanceAllowance,
+            foodAllowance = auto.foodAllowance
+        )
+    }
+}
+

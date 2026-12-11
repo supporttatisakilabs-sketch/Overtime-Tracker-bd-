@@ -235,6 +235,9 @@ fun OvertimeApp(
     val allPieceRecords by viewModel.allPieceRecords.collectAsStateWithLifecycle()
     val summary by viewModel.monthlySummary.collectAsStateWithLifecycle()
     val annualEarnedLeave by viewModel.annualEarnedLeave.collectAsStateWithLifecycle()
+    val annualLeaveBalance by viewModel.annualLeaveBalance.collectAsStateWithLifecycle()
+    val paydayCountdown by viewModel.paydayCountdown.collectAsStateWithLifecycle()
+    val monthlyPersonalExpenses by viewModel.monthlyPersonalExpenses.collectAsStateWithLifecycle()
     val deductions by viewModel.monthlyDeductions.collectAsStateWithLifecycle()
     val allDeductions by viewModel.allDeductions.collectAsStateWithLifecycle()
     val trashItems by viewModel.trashItems.collectAsStateWithLifecycle()
@@ -364,6 +367,7 @@ fun OvertimeApp(
     var infoRequestedWorkspace by rememberSaveable { mutableStateOf<InfoHubWorkspace?>(null) }
     var infoRequestedLawTopicId by rememberSaveable { mutableStateOf<String?>(null) }
     var infoRequestedSlipSubTab by rememberSaveable { mutableStateOf<Int?>(null) }
+    var infoRequestedCalcSubTab by rememberSaveable { mutableStateOf<Int?>(null) }
     var infoNavTriggerId by rememberSaveable { mutableIntStateOf(0) }
     var profileNavAction by rememberSaveable { mutableStateOf<String?>(null) }
     var profileNavTriggerId by rememberSaveable { mutableIntStateOf(0) }
@@ -966,9 +970,24 @@ fun OvertimeApp(
                                     infoRequestedWorkspace = InfoHubWorkspace.SLIP_AND_SERVICE
                                     infoRequestedLawTopicId = null
                                     infoRequestedSlipSubTab = 1
+                                    infoRequestedCalcSubTab = null
                                     infoNavTriggerId += 1
                                     currentTab = 3
-                                }
+                                },
+                                paydayCountdown = paydayCountdown,
+                                annualLeaveBalance = annualLeaveBalance,
+                                personalExpenses = monthlyPersonalExpenses,
+                                onUpdateCustomPayDay = { day -> viewModel.updateCustomPayDayOfMonth(day) },
+                                onSavePersonalExpense = { id, category, date, amount, note ->
+                                    viewModel.addOrUpdatePersonalExpense(
+                                        id = id,
+                                        category = category,
+                                        date = date,
+                                        amount = amount,
+                                        note = note
+                                    )
+                                },
+                                onDeletePersonalExpense = { id -> viewModel.deletePersonalExpense(id) }
                             )
 
                             1 -> OtListScreen(
@@ -1037,7 +1056,8 @@ fun OvertimeApp(
                                 onOpenShareCard = {
                                     shareCardInitialPeriod = ShareCardPeriod.MONTHLY
                                     showShareCardSheet = true
-                                }
+                                },
+                                personalExpenses = monthlyPersonalExpenses
                             )
 
                             3 -> InfoHubScreen(
@@ -1048,11 +1068,16 @@ fun OvertimeApp(
                                 requestedWorkspace = infoRequestedWorkspace,
                                 requestedLawTopicId = infoRequestedLawTopicId,
                                 requestedSlipSubTab = infoRequestedSlipSubTab,
+                                requestedCalcSubTab = infoRequestedCalcSubTab,
                                 navigationTriggerId = infoNavTriggerId,
                                 onConsumeNavigation = {
                                     infoRequestedWorkspace = null
                                     infoRequestedLawTopicId = null
                                     infoRequestedSlipSubTab = null
+                                    infoRequestedCalcSubTab = null
+                                },
+                                onApplyIncrementToCurrentMonth = { newBasic, newCustomOt ->
+                                    viewModel.applyIncrementToCurrentMonth(newBasic, newCustomOt)
                                 }
                             )
 
@@ -1172,7 +1197,7 @@ fun OvertimeApp(
                                     profileHighlightTriggerId += 1
                                     currentTab = SalaryOnboardingPolicy.PROFILE_TAB_INDEX
                                 },
-                                onSave = { date, hours, nightBill, tiffinBill, isHoliday, shiftType, note ->
+                                onSaveWithCategory = { date, hours, nightBill, tiffinBill, isHoliday, shiftType, note, leaveCategory ->
                                     viewModel.addOrUpdateOvertime(
                                         id = recordToEdit?.id ?: 0,
                                         date = date,
@@ -1181,7 +1206,8 @@ fun OvertimeApp(
                                         hasTiffinBill = tiffinBill,
                                         isHoliday = isHoliday,
                                         shiftType = shiftType,
-                                        note = note
+                                        note = note,
+                                        leaveCategory = leaveCategory
                                     )
                                     showQuickOtDialog = false
                                     editingRecordId = null
@@ -1273,6 +1299,8 @@ fun OvertimeApp(
                                         is GlobalSearchDestination.OpenInfoWorkspace -> {
                                             infoRequestedWorkspace = dest.workspace
                                             infoRequestedLawTopicId = dest.lawTopicId
+                                            infoRequestedCalcSubTab = dest.calcSubTab
+                                            infoRequestedSlipSubTab = dest.slipSubTab
                                             infoNavTriggerId += 1
                                             currentTab = SalaryOnboardingPolicy.INFO_TAB_INDEX
                                         }

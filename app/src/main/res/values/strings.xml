@@ -1061,4 +1061,125 @@
     <string name="sync_in_progress_label">Syncing automatically…</string>
     <string name="sync_pending_count_fmt">Pending auto-sync: %1$s change(s)</string>
     <string name="sync_diag_banner_title">Why auto-sync or sign-out stopped</string>
+
+    <!-- Stage 3: Payday Countdown, Leave Balance, BD Holiday Calendar & Personal Expenses -->
+    <string name="payday_strip_title_sec123">7th Working Day Payday</string>
+    <string name="payday_strip_title_custom_fmt">Factory Payday (Day %1$s)</string>
+    <string name="payday_countdown_today">Payday Today!</string>
+    <string name="payday_countdown_days_fmt">%1$s working days left (%2$s)</string>
+    <string name="payday_for_month_fmt">Salary for %1$s</string>
+    <string name="payday_dialog_title">Payday Schedule</string>
+    <string name="payday_dialog_desc">Bangladesh Labour Act Sec 123 requires wage payment within 7 working days (excluding Fridays). You can also set your factory\'s fixed payday.</string>
+    <string name="payday_option_statutory">Statutory Rule (7th Working Day, Sec 123)</string>
+    <string name="payday_option_custom">Custom Fixed Day of Month</string>
+    <string name="payday_custom_day_label">Day of Month (1–31)</string>
+    <string name="payday_custom_day_error">Enter a day between 1 and 31</string>
+
+    <string name="leave_balance_card_title_fmt">Leave Balance (%1$s)</string>
+    <string name="leave_casual_label">Casual Leave (CL)</string>
+    <string name="leave_sick_label">Sick Leave (SL)</string>
+    <string name="leave_earned_label">Earned Leave (EL)</string>
+    <string name="leave_maternity_label">Maternity Leave</string>
+    <string name="leave_used_of_limit_fmt">%1$s / %2$s used</string>
+    <string name="leave_remaining_days_fmt">%1$s left</string>
+    <string name="leave_maternity_days_fmt">Maternity: %1$s day(s)</string>
+    <string name="leave_legacy_unspecified_fmt">Includes %1$s earlier general leave entry without category (does not reduce CL/SL).</string>
+    <string name="leave_category_prompt">Leave Type (Labor Law)</string>
+    <string name="leave_category_optional_legacy">General Leave</string>
+
+    <string name="bd_holiday_calendar_btn">BD Holidays</string>
+    <string name="bd_holiday_dialog_title_fmt">BD Govt &amp; RMG Holidays (%1$s)</string>
+    <string name="bd_holiday_type_national">National / Statutory</string>
+    <string name="bd_holiday_type_festival">Festival (Estimated)</string>
+    <string name="bd_holiday_moon_note">Festival dates depend on moon sighting and official Bangladesh gazette.</string>
+    <string name="bd_holiday_badge_fmt">BD Holiday: %1$s</string>
+    <string name="bd_holiday_sec103_reminder">Sec 103 Reminder: Working on a public/festival holiday entitles workers to 2x OT wages and a compensatory holiday.</string>
+    <string name="bd_holiday_empty_year">Fixed national holidays are shown for this year.</string>
+    <string name="calendar_legend_bd_holiday">BD Holiday</string>
+
+    <string name="personal_expense_card_title">Personal Expense &amp; Remittance</string>
+    <string name="personal_expense_card_subtitle">Personal budget only (excluded from factory payslip)</string>
+    <string name="personal_expense_add_btn">Add</string>
+    <string name="personal_expense_sheet_add_title">Add Personal Expense</string>
+    <string name="personal_expense_sheet_edit_title">Edit Personal Expense</string>
+    <string name="personal_expense_category_label">Category</string>
+    <string name="expense_cat_remittance">Home Remittance</string>
+    <string name="expense_cat_rent">House Rent</string>
+    <string name="expense_cat_food">Food / Mess</string>
+    <string name="expense_cat_savings">Savings / DPS</string>
+    <string name="expense_cat_other">Other</string>
+    <string name="personal_expense_total_fmt">Total: %1$s</string>
+    <string name="personal_expense_empty_month">No personal expenses or home remittances logged this month.</string>
+    <string name="personal_expense_note_hint">e.g., bKash to mother, house rent…</string>
+    <string name="personal_expense_delete_title">Delete Expense?</string>
+    <string name="personal_expense_delete_msg">Remove this personal expense entry? Factory payslip records are not affected.</string>
+
+    <!-- Stage 4: Annual Increment, Maternity Benefit, Pay Slip Budget Summary & Global Search -->
+    <string name="info_calc_subtab_ot">Quick OT &amp; Wage</string>
+    <string name="info_calc_subtab_increment">Annual Increment</string>
+    <string name="info_hub_tile_increment_title">Annual Increment</string>
+    <string name="info_hub_tile_increment_sub" formatted="false">5% / 9% hike &amp; profile update</string>
+    <string name="info_hub_tile_maternity_title">Maternity (Sec 45–50)</string>
+    <string name="info_hub_tile_maternity_sub">16-week leave &amp; 2 installments</string>
+    <string name="info_increment_title">Annual Increment Calculator</string>
+    <string name="info_increment_subtitle" formatted="false">Preview 5% statutory, 9% RMG tripartite, or custom % salary growth</string>
+    <string name="info_increment_current_basic_label">Current Basic Salary (৳)</string>
+    <string name="info_increment_current_custom_label">Current Monthly Salary (৳)</string>
+    <string name="info_increment_percent_label">Increment %</string>
+    <string name="info_increment_preset_5">5% (Statutory)</string>
+    <string name="info_increment_preset_9">9% (RMG)</string>
+    <string name="info_increment_before_col">Current</string>
+    <string name="info_increment_after_col">After Hike</string>
+    <string name="info_increment_diff_col">Increase</string>
+    <string name="info_increment_row_basic">Basic Salary</string>
+    <string name="info_increment_row_rent">House Rent (50%)</string>
+    <string name="info_increment_row_gross">Gross Salary</string>
+    <string name="info_increment_row_ot_rate">OT Rate / hr</string>
+    <string name="info_increment_custom_mode_note">Custom salary mode active: custom OT rate scales proportionally; edit Profile anytime for exact fixed OT rates.</string>
+    <string name="info_increment_apply_btn">Apply to Current Month</string>
+    <string name="info_increment_confirm_title">Apply Salary Increment?</string>
+    <string name="info_increment_confirm_msg_fmt">Updates your salary profile and running month basic salary from %1$s to %2$s (new Gross: %3$s). Past locked months stay unchanged.</string>
+    <string name="info_increment_confirm_custom_msg_fmt">Updates your custom salary profile and running month salary from %1$s to %2$s. Past locked months stay unchanged.</string>
+    <string name="info_increment_apply_confirm_btn">Confirm Update</string>
+    <string name="info_increment_applied_toast">Increment applied to profile and current month</string>
+
+    <string name="info_subtab_maternity">Maternity (Sec 45–50)</string>
+    <string name="info_maternity_title">Maternity Benefit Calculator</string>
+    <string name="info_maternity_subtitle">16 weeks (112 days) leave window &amp; 2-installment payout under Labour Act Sec 45–50</string>
+    <string name="info_maternity_edd_label">Expected Delivery Date (EDD)</string>
+    <string name="info_maternity_3m_wages_label">Last 3 Months Total Wages (৳)</string>
+    <string name="info_maternity_3m_days_label">Actual Worked Days (3M)</string>
+    <string name="info_maternity_6m_service_label">6+ months continuous service (Sec 46)</string>
+    <string name="info_maternity_6m_service_hint">Paid cash benefit requires at least 6 months of continuous service before delivery.</string>
+    <string name="info_maternity_ineligible_title">Unpaid Protected Leave Only (Under 6 Months)</string>
+    <string name="info_maternity_ineligible_desc">Under Sec 46(2), workers with less than 6 months service are entitled to 16 weeks job-protected leave without cash maternity benefit.</string>
+    <string name="info_maternity_leave_start_label">Leave Starts (8w pre)</string>
+    <string name="info_maternity_rejoin_label">Rejoin Date (8w post)</string>
+    <string name="info_maternity_daily_wage_label">Daily Avg Wage (Sec 48)</string>
+    <string name="info_maternity_first_inst_label">1st Installment (56d Pre)</string>
+    <string name="info_maternity_second_inst_label">2nd Installment (56d Post)</string>
+    <string name="info_maternity_total_benefit_label">Total Paid Benefit (112 Days)</string>
+    <string name="info_maternity_invalid_edd">Select a valid Expected Delivery Date</string>
+
+    <string name="payslip_personal_budget_title">Personal Budget &amp; Net Savings</string>
+    <string name="payslip_personal_budget_badge">Personal Only</string>
+    <string name="payslip_personal_budget_disclaimer">Personal tracking only — excluded from factory payslip &amp; official deductions.</string>
+    <string name="payslip_budget_net_pay">Factory Net Payable</string>
+    <string name="payslip_budget_remittance">Home Remittance</string>
+    <string name="payslip_budget_savings">Savings / DPS</string>
+    <string name="payslip_budget_living">Rent, Food &amp; Other</string>
+    <string name="payslip_budget_remaining_cash">Remaining Cash in Hand</string>
+
+    <string name="search_item_payday_title">Payday Countdown (Sec 123)</string>
+    <string name="search_item_payday_sub">7th working day or custom factory payday schedule</string>
+    <string name="search_item_leave_balance_title">Casual &amp; Sick Leave Balance</string>
+    <string name="search_item_leave_balance_sub">10 Casual, 14 Sick &amp; Earned Leave yearly tracker</string>
+    <string name="search_item_holiday_cal_title">BD Govt &amp; RMG Holiday Calendar</string>
+    <string name="search_item_holiday_cal_sub">National &amp; festival holidays with Sec 103 2x OT rule</string>
+    <string name="search_item_personal_expense_title">Personal Expense &amp; Home Remittance</string>
+    <string name="search_item_personal_expense_sub">Track family remittance, rent, mess &amp; savings privately</string>
+    <string name="search_item_increment_title" formatted="false">Annual Increment Calculator (5% / 9%)</string>
+    <string name="search_item_increment_sub">Preview Basic, Gross &amp; OT rate hike and apply to month</string>
+    <string name="search_item_maternity_title">Maternity Benefit Calculator (Sec 45–50)</string>
+    <string name="search_item_maternity_sub">16-week leave dates &amp; 2-installment benefit payout</string>
 </resources>

@@ -1040,4 +1040,125 @@
     <string name="sync_in_progress_label">جارٍ المزامنة تلقائياً…</string>
     <string name="sync_pending_count_fmt">مزامنة تلقائية معلقة: %1$s تغيير(ات)</string>
     <string name="sync_diag_banner_title">سبب توقف المزامنة التلقائية أو تسجيل الخروج</string>
+
+    <!-- Stage 3: Payday Countdown, Leave Balance, BD Holiday Calendar & Personal Expenses -->
+    <string name="payday_strip_title_sec123">يوم الراتب (اليوم السابع للعمل)</string>
+    <string name="payday_strip_title_custom_fmt">موعد راتب المصنع (يوم %1$s)</string>
+    <string name="payday_countdown_today">اليوم هو موعد الراتب!</string>
+    <string name="payday_countdown_days_fmt">متبقي %1$s يوم عمل (%2$s)</string>
+    <string name="payday_for_month_fmt">راتب شهر %1$s</string>
+    <string name="payday_dialog_title">جدول موعد الراتب</string>
+    <string name="payday_dialog_desc">ينص قانون العمل على دفع الأجور خلال 7 أيام عمل (باستثناء الجمعة). يمكنك أيضاً تحديد يوم ثابت خاص بمصنعك.</string>
+    <string name="payday_option_statutory">القاعدة القانونية (اليوم السابع للعمل، مادة 123)</string>
+    <string name="payday_option_custom">يوم ثابت من الشهر</string>
+    <string name="payday_custom_day_label">يوم الشهر (1–31)</string>
+    <string name="payday_custom_day_error">أدخل يوماً صحيحاً بين 1 و 31</string>
+
+    <string name="leave_balance_card_title_fmt">رصيد الإجازات (%1$s)</string>
+    <string name="leave_casual_label">إجازة عارضة (CL)</string>
+    <string name="leave_sick_label">إجازة مرضية (SL)</string>
+    <string name="leave_earned_label">إجازة مكتسبة (EL)</string>
+    <string name="leave_maternity_label">إجازة أمومة</string>
+    <string name="leave_used_of_limit_fmt">استُخدم %1$s / %2$s</string>
+    <string name="leave_remaining_days_fmt">متبقي %1$s</string>
+    <string name="leave_maternity_days_fmt">الأمومة: %1$s يوم</string>
+    <string name="leave_legacy_unspecified_fmt">يشمل %1$s إجازة عامة سابقة بدون تصنيف (لا يخصم من رصيد العارضة/المرضية).</string>
+    <string name="leave_category_prompt">نوع الإجازة (قانون العمل)</string>
+    <string name="leave_category_optional_legacy">إجازة عامة</string>
+
+    <string name="bd_holiday_calendar_btn">العطلات الرسمية</string>
+    <string name="bd_holiday_dialog_title_fmt">عطلات الحكومة والمصانع (%1$s)</string>
+    <string name="bd_holiday_type_national">عطلة وطنية / رسمية</string>
+    <string name="bd_holiday_type_festival">عيد (تقديري)</string>
+    <string name="bd_holiday_moon_note">تعتمد تواريخ الأعياد على رؤية الهلال والإعلان الرسمي.</string>
+    <string name="bd_holiday_badge_fmt">عطلة رسمية: %1$s</string>
+    <string name="bd_holiday_sec103_reminder">تذكير مادة 103: العمل في العطلة الرسمية يستحق أجر إضافي مضاعف (2×) ويوم تعويض.</string>
+    <string name="bd_holiday_empty_year">العطلات الوطنية الثابتة معروضة أعلاه.</string>
+    <string name="calendar_legend_bd_holiday">عطلة رسمية</string>
+
+    <string name="personal_expense_card_title">المصاريف الشخصية والتحويلات</string>
+    <string name="personal_expense_card_subtitle">ميزانية شخصية فقط (لا تؤثر على كشف راتب المصنع)</string>
+    <string name="personal_expense_add_btn">إضافة</string>
+    <string name="personal_expense_sheet_add_title">إضافة مصروف شخصي</string>
+    <string name="personal_expense_sheet_edit_title">تعديل مصروف شخصي</string>
+    <string name="personal_expense_category_label">الفئة</string>
+    <string name="expense_cat_remittance">تحويل للأهل</string>
+    <string name="expense_cat_rent">إيجار السكن</string>
+    <string name="expense_cat_food">طعام / ميز</string>
+    <string name="expense_cat_savings">ادخار / DPS</string>
+    <string name="expense_cat_other">أخرى</string>
+    <string name="personal_expense_total_fmt">الإجمالي: %1$s</string>
+    <string name="personal_expense_empty_month">لم يتم تسجيل مصاريف شخصية أو تحويلات لهذا الشهر.</string>
+    <string name="personal_expense_note_hint">مثال: تحويل للأهل، إيجار السكن…</string>
+    <string name="personal_expense_delete_title">حذف المصروف؟</string>
+    <string name="personal_expense_delete_msg">هل تريد إزالة هذا المصروف الشخصي؟ لن يتأثر كشف راتب المصنع.</string>
+
+    <!-- Stage 4: Annual Increment, Maternity Benefit, Pay Slip Budget Summary & Global Search -->
+    <string name="info_calc_subtab_ot">الإضافي والأجر</string>
+    <string name="info_calc_subtab_increment">العلاوة السنوية</string>
+    <string name="info_hub_tile_increment_title">العلاوة السنوية</string>
+    <string name="info_hub_tile_increment_sub" formatted="false">زيادة 5% / 9% وتحديث الملف</string>
+    <string name="info_hub_tile_maternity_title">منحة الأمومة (45–50)</string>
+    <string name="info_hub_tile_maternity_sub">إجازة 16 أسبوعاً ودفعتان</string>
+    <string name="info_increment_title">حاسبة العلاوة السنوية</string>
+    <string name="info_increment_subtitle" formatted="false">احسب زيادة 5% القانونية أو 9% للمصانع أو أي نسبة مخصصة</string>
+    <string name="info_increment_current_basic_label">الراتب الأساسي الحالي (৳)</string>
+    <string name="info_increment_current_custom_label">الراتب الشهري الحالي (৳)</string>
+    <string name="info_increment_percent_label">نسبة الزيادة %</string>
+    <string name="info_increment_preset_5">5% (قانوني)</string>
+    <string name="info_increment_preset_9">9% (RMG)</string>
+    <string name="info_increment_before_col">الحالي</string>
+    <string name="info_increment_after_col">بعد الزيادة</string>
+    <string name="info_increment_diff_col">الزيادة</string>
+    <string name="info_increment_row_basic">الراتب الأساسي</string>
+    <string name="info_increment_row_rent">بدل السكن (50%)</string>
+    <string name="info_increment_row_gross">الراتب الإجمالي</string>
+    <string name="info_increment_row_ot_rate">أجر الساعة الإضافية</string>
+    <string name="info_increment_custom_mode_note">وضع الراتب المخصص نشط: سيتم تعديل سعر الساعة الإضافية بنفس النسبة ويمكن تعديله من الملف الشخصي.</string>
+    <string name="info_increment_apply_btn">تطبيق على الشهر الحالي</string>
+    <string name="info_increment_confirm_title">تطبيق العلاوة السنوية؟</string>
+    <string name="info_increment_confirm_msg_fmt">سيتم تحديث ملفك والراتب الأساسي للشهر الجاري من %1$s إلى %2$s (الإجمالي: %3$s). لن تتأثر الأشهر السابقة المقفلة.</string>
+    <string name="info_increment_confirm_custom_msg_fmt">سيتم تحديث الراتب المخصص للشهر الجاري من %1$s إلى %2$s. لن تتأثر الأشهر السابقة المقفلة.</string>
+    <string name="info_increment_apply_confirm_btn">تأكيد التحديث</string>
+    <string name="info_increment_applied_toast">تم تطبيق العلاوة على الملف والشهر الحالي</string>
+
+    <string name="info_subtab_maternity">الأمومة (مادة 45–50)</string>
+    <string name="info_maternity_title">حاسبة منحة الأمومة</string>
+    <string name="info_maternity_subtitle">إجازة 16 أسبوعاً (112 يوماً) ومنحة على دفعتين حسب قانون العمل مادة 45–50</string>
+    <string name="info_maternity_edd_label">تاريخ الولادة المتوقع (EDD)</string>
+    <string name="info_maternity_3m_wages_label">إجمالي أجور آخر 3 أشهر (৳)</string>
+    <string name="info_maternity_3m_days_label">أيام العمل الفعلية (3 أشهر)</string>
+    <string name="info_maternity_6m_service_label">خدمة متصلة 6+ أشهر (مادة 46)</string>
+    <string name="info_maternity_6m_service_hint">يشترط 6 أشهر خدمة متصلة قبل الولادة لاستحقاق المنحة النقدية.</string>
+    <string name="info_maternity_ineligible_title">إجازة غير مدفوعة فقط (أقل من 6 أشهر)</string>
+    <string name="info_maternity_ineligible_desc">بموجب مادة 46(2)، تحصل العاملة بأقل من 6 أشهر خدمة على 16 أسبوعاً إجازة محمية دون منحة نقدية.</string>
+    <string name="info_maternity_leave_start_label">بدء الإجازة (8 أسابيع قبل)</string>
+    <string name="info_maternity_rejoin_label">العودة للعمل (8 أسابيع بعد)</string>
+    <string name="info_maternity_daily_wage_label">متوسط الأجر اليومي (مادة 48)</string>
+    <string name="info_maternity_first_inst_label">الدفعة الأولى (56 يوماً قبل)</string>
+    <string name="info_maternity_second_inst_label">الدفعة الثانية (56 يوماً بعد)</string>
+    <string name="info_maternity_total_benefit_label">إجمالي المنحة المستحقة (112 يوماً)</string>
+    <string name="info_maternity_invalid_edd">اختر تاريخ ولادة متوقع صالحاً</string>
+
+    <string name="payslip_personal_budget_title">الميزانية الشخصية وصافي الادخار</string>
+    <string name="payslip_personal_budget_badge">شخصي فقط</string>
+    <string name="payslip_personal_budget_disclaimer">تتبع شخصي فقط — مستبعد من كشف راتب المصنع والخصومات الرسمية.</string>
+    <string name="payslip_budget_net_pay">صافي راتب المصنع</string>
+    <string name="payslip_budget_remittance">تحويل للأهل</string>
+    <string name="payslip_budget_savings">ادخار / DPS</string>
+    <string name="payslip_budget_living">الإيجار والطعام وأخرى</string>
+    <string name="payslip_budget_remaining_cash">المتبقي نقداً في اليد</string>
+
+    <string name="search_item_payday_title">العد التنازلي ليوم الراتب (مادة 123)</string>
+    <string name="search_item_payday_sub">اليوم السابع للعمل أو موعد راتب المصنع المخصص</string>
+    <string name="search_item_leave_balance_title">رصيد الإجازات العارضة والمرضية</string>
+    <string name="search_item_leave_balance_sub">متتبع 10 عارضة و14 مرضية والإجازة المكتسبة سنوياً</string>
+    <string name="search_item_holiday_cal_title">تقويم العطلات الرسمية والمصانع</string>
+    <string name="search_item_holiday_cal_sub">العطلات الوطنية والأعياد مع قاعدة الأجر المضاعف مادة 103</string>
+    <string name="search_item_personal_expense_title">المصاريف الشخصية والتحويلات للأهل</string>
+    <string name="search_item_personal_expense_sub">تتبع التحويلات والإيجار والطعام والادخار بشكل خاص</string>
+    <string name="search_item_increment_title" formatted="false">حاسبة العلاوة السنوية (5% / 9%)</string>
+    <string name="search_item_increment_sub">معاينة زيادة الأساسي والإجمالي وتطبيقها على الشهر</string>
+    <string name="search_item_maternity_title">حاسبة منحة الأمومة (مادة 45–50)</string>
+    <string name="search_item_maternity_sub">تواريخ إجازة 16 أسبوعاً وحساب الدفعتين</string>
 </resources>

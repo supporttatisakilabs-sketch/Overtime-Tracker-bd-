@@ -1040,4 +1040,125 @@
     <string name="sync_in_progress_label">स्वचालित सिंक हो रहा है…</string>
     <string name="sync_pending_count_fmt">लंबित ऑटो-सिंक: %1$s परिवर्तन</string>
     <string name="sync_diag_banner_title">ऑटो-सिंक या साइन-आउट रुकने का कारण</string>
+
+    <!-- Stage 3: Payday Countdown, Leave Balance, BD Holiday Calendar & Personal Expenses -->
+    <string name="payday_strip_title_sec123">7वां कार्यदिवस वेतन दिवस</string>
+    <string name="payday_strip_title_custom_fmt">फैक्ट्री वेतन तिथि (%1$s तारीख)</string>
+    <string name="payday_countdown_today">आज वेतन का दिन है!</string>
+    <string name="payday_countdown_days_fmt">%1$s कार्यदिवस शेष (%2$s)</string>
+    <string name="payday_for_month_fmt">%1$s का वेतन</string>
+    <string name="payday_dialog_title">वेतन तिथि सेटिंग</string>
+    <string name="payday_dialog_desc">श्रम कानून धारा 123 के अनुसार माह समाप्ति के 7 कार्यदिवसों (शुक्रवार छोड़कर) के भीतर वेतन देय है। आप अपनी फैक्ट्री की निश्चित तिथि भी चुन सकते हैं।</string>
+    <string name="payday_option_statutory">कानूनी नियम (7वां कार्यदिवस, धारा 123)</string>
+    <string name="payday_option_custom">महीने की निश्चित कस्टम तिथि</string>
+    <string name="payday_custom_day_label">महीने की तारीख (1–31)</string>
+    <string name="payday_custom_day_error">1 से 31 के बीच सही तारीख दर्ज करें</string>
+
+    <string name="leave_balance_card_title_fmt">अवकाश बैलेंस (%1$s)</string>
+    <string name="leave_casual_label">आकस्मिक अवकाश (CL)</string>
+    <string name="leave_sick_label">चिकित्सा अवकाश (SL)</string>
+    <string name="leave_earned_label">अर्जित अवकाश (EL)</string>
+    <string name="leave_maternity_label">मातृत्व अवकाश</string>
+    <string name="leave_used_of_limit_fmt">%1$s / %2$s उपयोग</string>
+    <string name="leave_remaining_days_fmt">%1$s शेष</string>
+    <string name="leave_maternity_days_fmt">मातृत्व: %1$s दिन</string>
+    <string name="leave_legacy_unspecified_fmt">बिना श्रेणी की %1$s पुरानी सामान्य छुट्टी शामिल है (इससे CL/SL कम नहीं होगा)।</string>
+    <string name="leave_category_prompt">छुट्टी का प्रकार (श्रम कानून)</string>
+    <string name="leave_category_optional_legacy">सामान्य अवकाश</string>
+
+    <string name="bd_holiday_calendar_btn">सरकारी छुट्टियाँ</string>
+    <string name="bd_holiday_dialog_title_fmt">BD सरकारी व RMG छुट्टियाँ (%1$s)</string>
+    <string name="bd_holiday_type_national">राष्ट्रीय / वैधानिक</string>
+    <string name="bd_holiday_type_festival">त्योहार (अनुमानित)</string>
+    <string name="bd_holiday_moon_note">त्योहार की तिथियाँ चाँद दिखने और सरकारी राजपत्र के अनुसार बदल सकती हैं।</string>
+    <string name="bd_holiday_badge_fmt">सरकारी अवकाश: %1$s</string>
+    <string name="bd_holiday_sec103_reminder">धारा 103 अनुस्मारक: अवकाश पर कार्य करने से 2× ओटी वेतन व प्रतिपूरक अवकाश मिलता है।</string>
+    <string name="bd_holiday_empty_year">इस वर्ष की निश्चित राष्ट्रीय छुट्टियाँ ऊपर दी गई हैं।</string>
+    <string name="calendar_legend_bd_holiday">सरकारी अवकाश</string>
+
+    <string name="personal_expense_card_title">व्यक्तिगत खर्च व घर भेजना</string>
+    <string name="personal_expense_card_subtitle">केवल व्यक्तिगत बजट (फैक्ट्री पे-स्लिप से अलग)</string>
+    <string name="personal_expense_add_btn">जोड़ें</string>
+    <string name="personal_expense_sheet_add_title">व्यक्तिगत खर्च जोड़ें</string>
+    <string name="personal_expense_sheet_edit_title">व्यक्तिगत खर्च संपादित करें</string>
+    <string name="personal_expense_category_label">श्रेणी</string>
+    <string name="expense_cat_remittance">घर भेजी गई राशि</string>
+    <string name="expense_cat_rent">मकान किराया</string>
+    <string name="expense_cat_food">भोजन / मेस</string>
+    <string name="expense_cat_savings">बचत / डीपीएस</string>
+    <string name="expense_cat_other">अन्य</string>
+    <string name="personal_expense_total_fmt">कुल: %1$s</string>
+    <string name="personal_expense_empty_month">इस महीने कोई व्यक्तिगत खर्च या घर भेजी गई राशि दर्ज नहीं है।</string>
+    <string name="personal_expense_note_hint">जैसे: घर पैसा भेजा, मकान किराया…</string>
+    <string name="personal_expense_delete_title">खर्च हटाएं?</string>
+    <string name="personal_expense_delete_msg">क्या इस व्यक्तिगत खर्च को हटाएं? फैक्ट्री पे-स्लिप पर कोई असर नहीं होगा।</string>
+
+    <!-- Stage 4: Annual Increment, Maternity Benefit, Pay Slip Budget Summary & Global Search -->
+    <string name="info_calc_subtab_ot">त्वरित OT व वेतन</string>
+    <string name="info_calc_subtab_increment">वार्षिक वेतन वृद्धि</string>
+    <string name="info_hub_tile_increment_title">वार्षिक वेतन वृद्धि</string>
+    <string name="info_hub_tile_increment_sub" formatted="false">5% / 9% वृद्धि व प्रोफ़ाइल अपडेट</string>
+    <string name="info_hub_tile_maternity_title">मातृत्व लाभ (धारा 45–50)</string>
+    <string name="info_hub_tile_maternity_sub">16 सप्ताह अवकाश व 2 किस्तें</string>
+    <string name="info_increment_title">वार्षिक वेतन वृद्धि कैलकुलेटर</string>
+    <string name="info_increment_subtitle" formatted="false">वैधानिक 5%, RMG 9% या कस्टम % वेतन वृद्धि की गणना करें</string>
+    <string name="info_increment_current_basic_label">वर्तमान बेसिक वेतन (৳)</string>
+    <string name="info_increment_current_custom_label">वर्तमान मासिक वेतन (৳)</string>
+    <string name="info_increment_percent_label">वृद्धि %</string>
+    <string name="info_increment_preset_5">5% (वैधानिक)</string>
+    <string name="info_increment_preset_9">9% (RMG)</string>
+    <string name="info_increment_before_col">वर्तमान</string>
+    <string name="info_increment_after_col">वृद्धि के बाद</string>
+    <string name="info_increment_diff_col">वृद्धि</string>
+    <string name="info_increment_row_basic">बेसिक वेतन</string>
+    <string name="info_increment_row_rent">मकान किराया (50%)</string>
+    <string name="info_increment_row_gross">कुल ग्रॉस वेतन</string>
+    <string name="info_increment_row_ot_rate">OT दर / घंटा</string>
+    <string name="info_increment_custom_mode_note">कस्टम वेतन मोड सक्रिय है: कस्टम OT दर समान अनुपात में बढ़ेगी; सटीक दर के लिए प्रोफ़ाइल संपादित करें।</string>
+    <string name="info_increment_apply_btn">चालू माह में लागू करें</string>
+    <string name="info_increment_confirm_title">वेतन वृद्धि लागू करें?</string>
+    <string name="info_increment_confirm_msg_fmt">आपकी प्रोफ़ाइल और चालू माह का बेसिक वेतन %1$s से %2$s (नया ग्रॉस: %3$s) हो जाएगा। पिछले लॉक किए गए माह नहीं बदलेंगे।</string>
+    <string name="info_increment_confirm_custom_msg_fmt">आपकी कस्टम प्रोफ़ाइल और चालू माह का वेतन %1$s से %2$s हो जाएगा। पिछले लॉक किए गए माह नहीं बदलेंगे।</string>
+    <string name="info_increment_apply_confirm_btn">पुष्टि करें</string>
+    <string name="info_increment_applied_toast">वेतन वृद्धि प्रोफ़ाइल और चालू माह में लागू हो गई</string>
+
+    <string name="info_subtab_maternity">मातृत्व (धारा 45–50)</string>
+    <string name="info_maternity_title">मातृत्व लाभ कैलकुलेटर</string>
+    <string name="info_maternity_subtitle">श्रम कानून धारा 45–50 के तहत 16 सप्ताह (112 दिन) अवकाश व 2 किस्त भुगतान</string>
+    <string name="info_maternity_edd_label">संभावित प्रसव तिथि (EDD)</string>
+    <string name="info_maternity_3m_wages_label">पिछले 3 माह की कुल मजदूरी (৳)</string>
+    <string name="info_maternity_3m_days_label">वास्तविक कार्य दिवस (3 माह)</string>
+    <string name="info_maternity_6m_service_label">6+ माह की निरंतर सेवा (धारा 46)</string>
+    <string name="info_maternity_6m_service_hint">नकद मातृत्व लाभ के लिए प्रसव से पहले कम से कम 6 माह की निरंतर सेवा आवश्यक है।</string>
+    <string name="info_maternity_ineligible_title">केवल अवैतनिक अवकाश (6 माह से कम सेवा)</string>
+    <string name="info_maternity_ineligible_desc">धारा 46(2) के तहत 6 माह से कम सेवा पर 16 सप्ताह सुरक्षित अवकाश मिलता है, पर नकद लाभ नहीं।</string>
+    <string name="info_maternity_leave_start_label">अवकाश प्रारंभ (8 सप्ताह पूर्व)</string>
+    <string name="info_maternity_rejoin_label">पुनः कार्यभार (8 सप्ताह बाद)</string>
+    <string name="info_maternity_daily_wage_label">दैनिक औसत वेतन (धारा 48)</string>
+    <string name="info_maternity_first_inst_label">पहली किस्त (56 दिन पूर्व)</string>
+    <string name="info_maternity_second_inst_label">दूसरी किस्त (56 दिन बाद)</string>
+    <string name="info_maternity_total_benefit_label">कुल देय लाभ (112 दिन)</string>
+    <string name="info_maternity_invalid_edd">कृपया मान्य प्रसव तिथि चुनें</string>
+
+    <string name="payslip_personal_budget_title">व्यक्तिगत बजट और शुद्ध बचत</string>
+    <string name="payslip_personal_budget_badge">केवल व्यक्तिगत</string>
+    <string name="payslip_personal_budget_disclaimer">केवल व्यक्तिगत ट्रैकिंग — फैक्ट्री पे-स्लिप या कटौती में शामिल नहीं।</string>
+    <string name="payslip_budget_net_pay">फैक्ट्री शुद्ध देय वेतन</string>
+    <string name="payslip_budget_remittance">घर भेजी राशि</string>
+    <string name="payslip_budget_savings">बचत / DPS</string>
+    <string name="payslip_budget_living">किराया, भोजन व अन्य</string>
+    <string name="payslip_budget_remaining_cash">हाथ में शेष नकद</string>
+
+    <string name="search_item_payday_title">वेतन दिवस काउंटडाउन (धारा 123)</string>
+    <string name="search_item_payday_sub">7वां कार्यदिवस या फैक्ट्री की निर्धारित वेतन तिथि</string>
+    <string name="search_item_leave_balance_title">आकस्मिक व चिकित्सा अवकाश शेष</string>
+    <string name="search_item_leave_balance_sub">वार्षिक 10 आकस्मिक, 14 चिकित्सा व अर्जित अवकाश ट्रैकर</string>
+    <string name="search_item_holiday_cal_title">सरकारी व RMG अवकाश कैलेंडर</string>
+    <string name="search_item_holiday_cal_sub">राष्ट्रीय व त्योहार अवकाश और धारा 103 2x OT नियम</string>
+    <string name="search_item_personal_expense_title">व्यक्तिगत खर्च व घर भेजी राशि</string>
+    <string name="search_item_personal_expense_sub">घर भेजी राशि, किराया, मेस व बचत का निजी हिसाब</string>
+    <string name="search_item_increment_title" formatted="false">वार्षिक वेतन वृद्धि कैलकुलेटर (5% / 9%)</string>
+    <string name="search_item_increment_sub">बेसिक, ग्रॉस व OT दर वृद्धि देखें और माह में लागू करें</string>
+    <string name="search_item_maternity_title">मातृत्व लाभ कैलकुलेटर (धारा 45–50)</string>
+    <string name="search_item_maternity_sub">16 सप्ताह अवकाश तिथियां व 2 किस्तों की गणना</string>
 </resources>

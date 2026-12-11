@@ -46,12 +46,15 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
 import com.example.data.model.OvertimeRecord
 import com.example.ui.components.AutoFitSingleLineText
+import com.example.ui.components.leaveCategoryLabelRes
 import com.example.ui.theme.NightBlue
 import com.example.ui.theme.SuccessGreen
 import com.example.ui.theme.WarningOrange
 import com.example.util.AppCustomizeManager
 import com.example.util.LaborLawCalculator
 import com.example.util.LanguageManager
+import com.example.util.LeaveBalanceAndHolidayCalculator
+import com.example.util.LeaveCategory
 import com.example.util.OtEntryInputMode
 import com.example.util.ResponsiveUtils
 import java.text.SimpleDateFormat
@@ -510,7 +513,8 @@ fun QuickOtEntryDialog(
     lang: String,
     onDismiss: () -> Unit,
     onNavigateToProfile: (String) -> Unit = {},
-    onSave: (date: String, hours: Double, nightBill: Boolean, tiffinBill: Boolean, isHoliday: Boolean, shiftType: String, note: String) -> Unit
+    onSave: (date: String, hours: Double, nightBill: Boolean, tiffinBill: Boolean, isHoliday: Boolean, shiftType: String, note: String) -> Unit = { _, _, _, _, _, _, _ -> },
+    onSaveWithCategory: ((date: String, hours: Double, nightBill: Boolean, tiffinBill: Boolean, isHoliday: Boolean, shiftType: String, note: String, leaveCategory: String) -> Unit)? = null
 ) {
     val isBnDigits = LanguageManager.isBengaliDigits(lang)
     val spacing = ResponsiveUtils.rememberAppSpacing()
@@ -520,6 +524,9 @@ fun QuickOtEntryDialog(
     var date by remember { mutableStateOf(todayStr) }
     var selectedShift by remember {
         mutableStateOf(initialRecord?.shiftType ?: "REGULAR")
+    }
+    var selectedLeaveCategory by remember {
+        mutableStateOf(LeaveCategory.fromCode(initialRecord?.leaveCategory).code)
     }
     var hoursText by remember {
         mutableStateOf(
@@ -656,6 +663,39 @@ fun QuickOtEntryDialog(
                     lang = lang
                 )
 
+                val bdHolidayOnDate = remember(date) {
+                    LeaveBalanceAndHolidayCalculator.getHolidayForDate(date)
+                }
+                if (bdHolidayOnDate != null) {
+                    Surface(
+                        shape = RoundedCornerShape(spacing.subCardRadius),
+                        color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.65f),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.tertiary.copy(alpha = 0.35f)),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("quick_ot_bd_holiday_banner")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(spacing.subCardPadding),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.EventAvailable,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.tertiary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Text(
+                                text = stringResource(R.string.bd_holiday_badge_fmt, bdHolidayOnDate.localizedTitle(lang)),
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onTertiaryContainer
+                            )
+                        }
+                    }
+                }
+
                 Text(
                     text = stringResource(R.string.shift_type_label),
                     style = MaterialTheme.typography.labelMedium,
@@ -697,7 +737,16 @@ fun QuickOtEntryDialog(
                                     ShiftType.DAY -> isHoliday = false
                                     ShiftType.REGULAR -> isHoliday = false
                                     ShiftType.WEEKLY_OFF -> isHoliday = false
-                                    ShiftType.LEAVE, ShiftType.ABSENT -> {
+                                    ShiftType.LEAVE -> {
+                                        hoursText = "0.0"
+                                        hasNightBill = false
+                                        hasTiffinBill = false
+                                        isHoliday = false
+                                        if (selectedLeaveCategory.isBlank() && (initialRecord == null || initialRecord.id == 0L)) {
+                                            selectedLeaveCategory = LeaveCategory.CASUAL.code
+                                        }
+                                    }
+                                    ShiftType.ABSENT -> {
                                         hoursText = "0.0"
                                         hasNightBill = false
                                         hasTiffinBill = false
@@ -754,6 +803,51 @@ fun QuickOtEntryDialog(
                     }
 
                     if (selectedShift == ShiftType.LEAVE.code) {
+                        Column(verticalArrangement = Arrangement.spacedBy(spacing.rowGapSm)) {
+                            Text(
+                                text = stringResource(R.string.leave_category_prompt),
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            @OptIn(ExperimentalLayoutApi::class)
+                            FlowRow(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(spacing.rowGapSm),
+                                verticalArrangement = Arrangement.spacedBy(spacing.rowGapSm)
+                            ) {
+                                listOf(
+                                    LeaveCategory.CASUAL,
+                                    LeaveCategory.SICK,
+                                    LeaveCategory.EARNED,
+                                    LeaveCategory.MATERNITY
+                                ).forEach { cat ->
+                                    val isCatSelected = selectedLeaveCategory == cat.code
+                                    FilterChip(
+                                        selected = isCatSelected,
+                                        onClick = {
+                                            hideKeyboard()
+                                            selectedLeaveCategory = cat.code
+                                        },
+                                        label = {
+                                            AutoFitSingleLineText(
+                                                text = stringResource(leaveCategoryLabelRes(cat.code)),
+                                                maxFontSize = 11.5.sp,
+                                                minFontSize = 8.5.sp
+                                            )
+                                        },
+                                        colors = FilterChipDefaults.filterChipColors(
+                                            selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+                                            selectedLabelColor = MaterialTheme.colorScheme.onSecondaryContainer
+                                        ),
+                                        modifier = Modifier
+                                            .heightIn(min = 48.dp)
+                                            .testTag("leave_cat_chip_${cat.code.lowercase()}")
+                                    )
+                                }
+                            }
+                        }
+
                         OutlinedTextField(
                             value = note,
                             onValueChange = { note = it },
@@ -1111,6 +1205,21 @@ fun QuickOtEntryDialog(
                                 modifier = Modifier.padding(spacing.subCardPadding)
                             )
                         }
+                    } else if (selectedShift == ShiftType.HOLIDAY.code && parsedHours > 0.0) {
+                        Surface(
+                            shape = RoundedCornerShape(spacing.subCardRadius),
+                            color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("holiday_sec103_reminder")
+                        ) {
+                            Text(
+                                text = stringResource(R.string.bd_holiday_sec103_reminder),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                modifier = Modifier.padding(spacing.subCardPadding)
+                            )
+                        }
                     }
 
                     Card(
@@ -1287,7 +1396,12 @@ fun QuickOtEntryDialog(
                                     shiftType = selectedShift,
                                     isHoliday = isHoliday
                                 )
-                                onSave(date, finalHours, hasNightBill, hasTiffinBill, normalizedHoliday, selectedShift, note)
+                                val finalLeaveCat = if (selectedShift == ShiftType.LEAVE.code) selectedLeaveCategory else ""
+                                if (onSaveWithCategory != null) {
+                                    onSaveWithCategory(date, finalHours, hasNightBill, hasTiffinBill, normalizedHoliday, selectedShift, note, finalLeaveCat)
+                                } else {
+                                    onSave(date, finalHours, hasNightBill, hasTiffinBill, normalizedHoliday, selectedShift, note)
+                                }
                             }
                         },
                         shape = RoundedCornerShape(spacing.cardRadius),
@@ -1457,7 +1571,12 @@ fun QuickOtEntryDialog(
                             shiftType = selectedShift,
                             isHoliday = isHoliday
                         )
-                        onSave(date, finalHours, hasNightBill, hasTiffinBill, normalizedHoliday, selectedShift, note)
+                        val finalLeaveCat = if (selectedShift == ShiftType.LEAVE.code) selectedLeaveCategory else ""
+                        if (onSaveWithCategory != null) {
+                            onSaveWithCategory(date, finalHours, hasNightBill, hasTiffinBill, normalizedHoliday, selectedShift, note, finalLeaveCat)
+                        } else {
+                            onSave(date, finalHours, hasNightBill, hasTiffinBill, normalizedHoliday, selectedShift, note)
+                        }
                     },
                     shape = RoundedCornerShape(spacing.subCardRadius),
                     contentPadding = spacing.compactButtonContentPadding,

@@ -52,7 +52,9 @@ import com.example.ui.screens.ShiftType
 import com.example.ui.theme.NightBlue
 import com.example.ui.theme.SuccessGreen
 import com.example.ui.theme.WarningOrange
+import com.example.util.BdHolidayEntry
 import com.example.util.LaborLawCalculator
+import com.example.util.LeaveBalanceAndHolidayCalculator
 import com.example.util.OtCalendarDayCell
 import com.example.util.OtCalendarHelper
 import com.example.util.OtFilterCategory
@@ -213,6 +215,9 @@ fun OtCalendarGridCard(
     val cells = remember(yearMonth, records) {
         OtCalendarHelper.buildMonthGridCells(yearMonth = yearMonth, records = records)
     }
+    val holidaysByDate = remember(yearMonth) {
+        LeaveBalanceAndHolidayCalculator.getHolidaysForMonth(yearMonth)
+    }
     val weeks = remember(cells) { cells.chunked(7) }
 
     val weekdayLabels = listOf(
@@ -278,6 +283,7 @@ fun OtCalendarGridCard(
                             } else {
                                 OtCalendarDayBox(
                                     cell = cell,
+                                    bdHoliday = holidaysByDate[cell.dateStr],
                                     selectedFilter = selectedFilter,
                                     isBnDigits = isBnDigits,
                                     onClick = { onDayCellClick(cell) },
@@ -303,6 +309,7 @@ fun OtCalendarGridCard(
                 CalendarLegendDot(color = ShiftType.HOLIDAY.color, label = stringResource(R.string.filter_holiday))
                 CalendarLegendDot(color = ShiftType.WEEKLY_OFF.color, label = stringResource(R.string.filter_weekly_off))
                 CalendarLegendDot(color = MaterialTheme.colorScheme.error, label = stringResource(R.string.filter_absent))
+                CalendarLegendDot(color = MaterialTheme.colorScheme.tertiary, label = stringResource(R.string.calendar_legend_bd_holiday))
             }
 
             Text(
@@ -318,6 +325,7 @@ fun OtCalendarGridCard(
 @Composable
 private fun OtCalendarDayBox(
     cell: OtCalendarDayCell,
+    bdHoliday: BdHolidayEntry?,
     selectedFilter: OtFilterCategory,
     isBnDigits: Boolean,
     onClick: () -> Unit,
@@ -343,12 +351,14 @@ private fun OtCalendarDayBox(
 
     val bgColor = when {
         statusColor != null -> statusColor.copy(alpha = 0.14f)
+        bdHoliday != null -> MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.45f)
         else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.30f)
     }
 
     val borderStroke = when {
         cell.isToday -> BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
         statusColor != null -> BorderStroke(1.dp, statusColor.copy(alpha = 0.38f))
+        bdHoliday != null -> BorderStroke(1.dp, MaterialTheme.colorScheme.tertiary.copy(alpha = 0.50f))
         else -> BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
     }
 
@@ -397,14 +407,27 @@ private fun OtCalendarDayBox(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.SpaceBetween
         ) {
-            AutoFitSingleLineText(
-                text = dayText,
-                style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
-                fontWeight = if (cell.isToday || rec != null) FontWeight.Bold else FontWeight.Medium,
-                maxFontSize = 12.5.sp,
-                minFontSize = 9.sp,
-                color = if (cell.isToday) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                AutoFitSingleLineText(
+                    text = dayText,
+                    style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                    fontWeight = if (cell.isToday || rec != null || bdHoliday != null) FontWeight.Bold else FontWeight.Medium,
+                    maxFontSize = 12.5.sp,
+                    minFontSize = 9.sp,
+                    color = if (cell.isToday) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                )
+                if (bdHoliday != null) {
+                    Box(
+                        modifier = Modifier
+                            .size(5.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.tertiary)
+                    )
+                }
+            }
 
             Spacer(modifier = Modifier.height(3.dp))
 
