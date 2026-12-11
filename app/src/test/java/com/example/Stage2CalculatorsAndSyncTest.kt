@@ -111,6 +111,20 @@ class Stage2CalculatorsAndSyncTest {
         val march2026 = LeaveBalanceAndHolidayCalculator.getHolidaysForMonth("2026-03")
         assertTrue(march2026.containsKey("2026-03-26"))
         assertTrue(march2026.containsKey("2026-03-21"))
+
+        assertEquals("2026-12-16", LeaveBalanceAndHolidayCalculator.normalizeDateKey(" ২০২৬-১২-১৬ "))
+        assertEquals("2026-03-09", LeaveBalanceAndHolidayCalculator.normalizeDateKey("2026-3-9"))
+
+        val bnDigitHoliday = LeaveBalanceAndHolidayCalculator.findHolidayForRecordDate(" ২০২৬-০৩-২১ ", march2026)
+        assertNotNull(bnDigitHoliday)
+        assertEquals(BdHolidayType.FESTIVAL_ESTIMATED, bnDigitHoliday!!.type)
+
+        val fallbackDec = LeaveBalanceAndHolidayCalculator.findHolidayForRecordDate("2026-12-16", march2026)
+        assertNotNull(fallbackDec)
+        assertEquals(BdHolidayType.NATIONAL, fallbackDec!!.type)
+
+        assertNull(LeaveBalanceAndHolidayCalculator.findHolidayForRecordDate("invalid-date", march2026))
+        assertNull(LeaveBalanceAndHolidayCalculator.findHolidayForRecordDate("2026-03-15", march2026))
     }
 
     @Test

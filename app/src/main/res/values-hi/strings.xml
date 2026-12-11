@@ -1039,7 +1039,7 @@
     <string name="app_customize_feature_expense_title">व्यक्तिगत खर्च व घर भेजे पैसे</string>
     <string name="app_customize_feature_expense_desc">होम व पे-स्लिप पर व्यक्तिगत खर्च, घर भेजे पैसे व बचत कार्ड दिखाएं। डेटा सुरक्षित रहेगा।</string>
     <string name="app_customize_feature_holiday_title">सरकारी अवकाश कैलेंडर हाइलाइट</string>
-    <string name="app_customize_feature_holiday_desc">ओटी कैलेंडर में सरकारी छुट्टियाँ हाइलाइट करें और त्वरित प्रविष्टि में अलर्ट दिखाएं।</string>
+    <string name="app_customize_feature_holiday_desc">ओटी कैलेंडर व ओटी खाता सूची में सरकारी अवकाश बैज और त्वरित प्रविष्टि में अलर्ट दिखाएं।</string>
     <string name="app_customize_toggle_on_fmt">चालू किया गया: %1$s</string>
     <string name="app_customize_toggle_off_fmt">छुपाया गया: %1$s (डेटा सुरक्षित है)</string>
     <string name="app_customize_data_safe_note">किसी सुविधा को बंद करने पर केवल स्क्रीन से कार्ड छिपता है—आपका सहेजा डेटा व क्लाउड सिंक 100% सुरक्षित रहता है।</string>

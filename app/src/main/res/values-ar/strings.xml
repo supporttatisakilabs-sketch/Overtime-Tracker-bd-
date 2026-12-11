@@ -1039,7 +1039,7 @@
     <string name="app_customize_feature_expense_title">المصروفات الشخصية وتحويلات المنزل</string>
     <string name="app_customize_feature_expense_desc">إظهار بطاقات المصروفات الشخصية وتحويلات المنزل والادخار في الرئيسية وقسيمة الراتب. البيانات تبقى محفوظة.</string>
     <string name="app_customize_feature_holiday_title">إبراز العطلات الرسمية في التقويم</string>
-    <string name="app_customize_feature_holiday_desc">تمييز العطلات الرسمية في تقويم الإضافي وإظهار تنبيه العطلة عند الإدخال السريع.</string>
+    <string name="app_customize_feature_holiday_desc">إبراز العطلات الرسمية في تقويم الإضافي وبطاقات سجل الإضافي وإظهار تنبيه عند الإدخال السريع.</string>
     <string name="app_customize_toggle_on_fmt">تم الإظهار: %1$s</string>
     <string name="app_customize_toggle_off_fmt">تم الإخفاء: %1$s (بياناتك محفوظة)</string>
     <string name="app_customize_data_safe_note">إيقاف أي ميزة يخفي بطاقتها من الشاشة فقط—تظل بياناتك المحفوظة والمزامنة السحابية آمنة بنسبة 100%.</string>

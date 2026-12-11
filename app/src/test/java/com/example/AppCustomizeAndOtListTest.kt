@@ -817,5 +817,154 @@ class AppCustomizeAndOtListTest {
         assertTrue(customizeItem!!.keywords.contains("বেতন কাউন্টডাউন"))
         assertTrue(customizeItem.keywords.contains("সরকারি ছুটি"))
     }
+
+    @Test
+    fun otListScreen_listMode_showsDynamicBdHolidayBadgesForNationalAndEstimatedDates_andRespectsToggle() {
+        val records = listOf(
+            OvertimeRecord(
+                id = 101L,
+                date = "2026-03-26", // Independence & National Day
+                yearMonth = "2026-03",
+                otHours = 4.0,
+                shiftType = "REGULAR",
+                isHoliday = true
+            ),
+            OvertimeRecord(
+                id = 102L,
+                date = "2026-03-21", // Eid-ul-Fitr (Est.)
+                yearMonth = "2026-03",
+                otHours = 3.0,
+                shiftType = "DAY",
+                isHoliday = false
+            ),
+            OvertimeRecord(
+                id = 103L,
+                date = "2026-03-15", // Regular workday (not a BD holiday)
+                yearMonth = "2026-03",
+                otHours = 2.0,
+                shiftType = "REGULAR",
+                isHoliday = false
+            ),
+            OvertimeRecord(
+                id = 104L,
+                date = "২০২৬-০৩-২০", // Localized Bengali digits for Eid-ul-Fitr Holiday (Est.)
+                yearMonth = "2026-03",
+                otHours = 2.5,
+                shiftType = "NIGHT",
+                isHoliday = false
+            )
+        )
+
+        var currentLang by mutableStateOf("bn")
+        composeTestRule.setContent {
+            MaterialTheme {
+                OtListScreen(
+                    selectedMonth = "2026-03",
+                    records = records,
+                    hourlyRate = 100.0,
+                    lang = currentLang,
+                    onPreviousMonth = {},
+                    onNextMonth = {},
+                    onAddClick = {},
+                    onEditClick = {},
+                    onDeleteClick = {}
+                )
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        // National holiday badge appears with Bengali localized title
+        composeTestRule.onNodeWithTag("ot_list_screen").performScrollToKey(101L)
+        composeTestRule.onNodeWithTag("ot_list_bd_holiday_badge_101")
+            .assertIsDisplayed()
+            .assertTextContains("স্বাধীনতা ও জাতীয় দিবস", substring = true)
+
+        // Estimated festival holiday badge appears with Bengali localized title even when isHoliday=false
+        composeTestRule.onNodeWithTag("ot_list_screen").performScrollToKey(102L)
+        composeTestRule.onNodeWithTag("ot_list_bd_holiday_badge_102")
+            .assertIsDisplayed()
+            .assertTextContains("ঈদুল ফিতর (সম্ভাব্য)", substring = true)
+
+        // Non-holiday workday does NOT display any BD holiday badge
+        composeTestRule.onNodeWithTag("ot_list_screen").performScrollToKey(103L)
+        assertTrue(
+            composeTestRule.onAllNodesWithTag("ot_list_bd_holiday_badge_103")
+                .fetchSemanticsNodes().isEmpty()
+        )
+
+        // Record with Bengali digits in date still resolves holiday badge dynamically
+        composeTestRule.onNodeWithTag("ot_list_screen").performScrollToKey(104L)
+        composeTestRule.onNodeWithTag("ot_list_bd_holiday_badge_104")
+            .assertIsDisplayed()
+            .assertTextContains("ঈদুল ফিতরের ছুটি (সম্ভাব্য)", substring = true)
+
+        // Switching language dynamically updates badge title without modifying saved records
+        currentLang = "en"
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("ot_list_screen").performScrollToKey(101L)
+        composeTestRule.onNodeWithTag("ot_list_bd_holiday_badge_101")
+            .assertIsDisplayed()
+            .assertTextContains("Independence & National Day", substring = true)
+
+        // Turning OFF BD Holiday Highlights hides badges immediately while keeping OT records intact
+        composeTestRule.runOnIdle {
+            AppCustomizeManager.setShowBdHolidayHighlights(context, false)
+        }
+        composeTestRule.waitForIdle()
+        assertTrue(composeTestRule.onAllNodesWithTag("ot_list_bd_holiday_badge_101").fetchSemanticsNodes().isEmpty())
+        assertTrue(composeTestRule.onAllNodesWithTag("ot_list_bd_holiday_badge_102").fetchSemanticsNodes().isEmpty())
+        assertTrue(composeTestRule.onAllNodesWithTag("ot_list_bd_holiday_badge_104").fetchSemanticsNodes().isEmpty())
+        composeTestRule.onNodeWithTag("ot_list_screen").performScrollToKey(101L)
+        composeTestRule.onAllNodesWithText("2026-03-26", useUnmergedTree = true).let {
+            assertTrue(it.fetchSemanticsNodes().isNotEmpty())
+        }
+
+        // Turning ON restores badges immediately
+        composeTestRule.runOnIdle {
+            AppCustomizeManager.setShowBdHolidayHighlights(context, true)
+        }
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("ot_list_screen").performScrollToKey(101L)
+        composeTestRule.onNodeWithTag("ot_list_bd_holiday_badge_101").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(sdk = [36], qualifiers = "w320dp-h640dp")
+    fun otListScreen_compactWidth_rendersLongEstimatedHolidayNameWithoutClippingDate() {
+        val longHolidayRecord = OvertimeRecord(
+            id = 201L,
+            date = "2026-10-21", // Durga Puja / Bijoya Dashami (Est.)
+            yearMonth = "2026-10",
+            otHours = 8.0,
+            shiftType = "HOLIDAY",
+            isHoliday = true
+        )
+
+        composeTestRule.setContent {
+            MaterialTheme {
+                OtListScreen(
+                    selectedMonth = "2026-10",
+                    records = listOf(longHolidayRecord),
+                    hourlyRate = 120.0,
+                    lang = "bn",
+                    onPreviousMonth = {},
+                    onNextMonth = {},
+                    onAddClick = {},
+                    onEditClick = {},
+                    onDeleteClick = {}
+                )
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithTag("ot_list_screen").performScrollToKey(201L)
+        composeTestRule.onNodeWithTag("ot_list_bd_holiday_badge_201")
+            .assertIsDisplayed()
+            .assertTextContains("দুর্গাপূজা", substring = true)
+        assertTrue(
+            composeTestRule.onAllNodesWithText("2026-10-21", useUnmergedTree = true)
+                .fetchSemanticsNodes().isNotEmpty()
+        )
+    }
 }
 

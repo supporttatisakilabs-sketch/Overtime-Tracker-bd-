@@ -1060,7 +1060,7 @@
     <string name="app_customize_feature_expense_title">Personal Expense &amp; Remittance</string>
     <string name="app_customize_feature_expense_desc">Show personal expense, remittance, and savings cards on Home and Pay Slip. Saved data stays safe.</string>
     <string name="app_customize_feature_holiday_title">BD Govt Holiday Highlights</string>
-    <string name="app_customize_feature_holiday_desc">Highlight Bangladesh public holidays on OT Calendar and show holiday alerts in Quick OT.</string>
+    <string name="app_customize_feature_holiday_desc">Highlight Bangladesh public holidays on OT Calendar, OT Khata cards, and show holiday alerts in Quick OT.</string>
     <string name="app_customize_toggle_on_fmt">Shown: %1$s</string>
     <string name="app_customize_toggle_off_fmt">Hidden: %1$s (saved data safe)</string>
     <string name="app_customize_data_safe_note">Turning a feature off only hides its card on screen. Your saved records and cloud sync stay 100% intact.</string>

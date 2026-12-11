@@ -232,17 +232,46 @@ object LeaveBalanceAndHolidayCalculator {
         return (fixed + variable).sortedBy { it.date }
     }
 
+    fun normalizeDateKey(rawDate: String): String {
+        val clean = LaborLawCalculator.toEnglishDigits(rawDate).trim()
+        if (clean.isEmpty()) return ""
+        val parts = clean.split("-")
+        if (parts.size != 3) return clean
+        val year = parts[0].trim().padStart(4, '0')
+        val month = parts[1].trim().padStart(2, '0')
+        val day = parts[2].trim().padStart(2, '0')
+        return if (year.length == 4 && month.length == 2 && day.length == 2 &&
+            year.all { it.isDigit() } && month.all { it.isDigit() } && day.all { it.isDigit() }
+        ) {
+            "$year-$month-$day"
+        } else {
+            clean
+        }
+    }
+
     fun getHolidaysForMonth(yearMonth: String): Map<String, BdHolidayEntry> {
-        val parts = yearMonth.trim().split("-")
-        val year = parts.getOrNull(0)?.toIntOrNull() ?: return emptyMap()
+        val cleanYm = LaborLawCalculator.toEnglishDigits(yearMonth).trim()
+        val parts = cleanYm.split("-")
+        val year = parts.getOrNull(0)?.trim()?.toIntOrNull() ?: return emptyMap()
+        val monthStr = parts.getOrNull(1)?.trim()?.padStart(2, '0') ?: return emptyMap()
+        val normalizedYm = "${year.toString().padStart(4, '0')}-$monthStr"
         return getHolidaysForYear(year)
-            .filter { it.date.startsWith(yearMonth.trim()) }
+            .filter { it.date.startsWith(normalizedYm) }
             .associateBy { it.date }
     }
 
     fun getHolidayForDate(date: String): BdHolidayEntry? {
-        val clean = date.trim()
+        val clean = normalizeDateKey(date)
         val year = clean.take(4).toIntOrNull() ?: return null
         return getHolidaysForYear(year).firstOrNull { it.date == clean }
+    }
+
+    fun findHolidayForRecordDate(
+        rawDate: String,
+        monthHolidays: Map<String, BdHolidayEntry> = emptyMap()
+    ): BdHolidayEntry? {
+        val key = normalizeDateKey(rawDate)
+        if (key.isEmpty()) return null
+        return monthHolidays[key] ?: getHolidayForDate(key)
     }
 }

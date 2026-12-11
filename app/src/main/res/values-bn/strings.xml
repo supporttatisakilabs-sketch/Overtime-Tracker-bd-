@@ -1059,7 +1059,7 @@
     <string name="app_customize_feature_expense_title">ব্যক্তিগত খরচ ও বাড়িতে টাকা</string>
     <string name="app_customize_feature_expense_desc">হোম ও পে-স্লিপে ব্যক্তিগত খরচ, বাড়িতে টাকা ও সঞ্চয় কার্ড দেখাবে। সেভ করা ডেটা অক্ষত থাকবে।</string>
     <string name="app_customize_feature_holiday_title">সরকারি ছুটির ক্যালেন্ডার হাইলাইট</string>
-    <string name="app_customize_feature_holiday_desc">ওটি ক্যালেন্ডারে বাংলাদেশের সরকারি ছুটির রঙ/বাটন এবং কুইক এন্ট্রিতে ছুটির সতর্কতা দেখাবে।</string>
+    <string name="app_customize_feature_holiday_desc">ওটি ক্যালেন্ডার ও ওটি খাতার তালিকায় সরকারি ছুটির ব্যাজ এবং কুইক এন্ট্রিতে ছুটির সতর্কতা দেখাবে।</string>
     <string name="app_customize_toggle_on_fmt">চালু করা হয়েছে: %1$s</string>
     <string name="app_customize_toggle_off_fmt">লুকানো হয়েছে: %1$s (ডেটা নিরাপদ আছে)</string>
     <string name="app_customize_data_safe_note">যেকোনো ফিচার অফ করলে শুধু স্ক্রিন থেকে কার্ড লুকাবে—আপনার সেভ করা ডেটা ও ক্লাউড সিঙ্ক ১০০% অক্ষত থাকবে।</string>

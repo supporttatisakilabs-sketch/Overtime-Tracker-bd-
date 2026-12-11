@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -17,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -67,9 +69,10 @@ fun OtListScreen(
     var showLockedInfoDialog by remember { mutableStateOf(false) }
     var showUnlockConfirmDialog by remember { mutableStateOf(false) }
     var showBdHolidayDialog by remember { mutableStateOf(false) }
-    val monthHolidaysCount = remember(selectedMonth) {
-        LeaveBalanceAndHolidayCalculator.getHolidaysForMonth(selectedMonth).size
+    val monthHolidaysMap = remember(selectedMonth) {
+        LeaveBalanceAndHolidayCalculator.getHolidaysForMonth(selectedMonth)
     }
+    val monthHolidaysCount = monthHolidaysMap.size
     val initialDisplayMode = remember { AppCustomizeManager.getOtDisplayMode(context) }
     val displayMode by AppCustomizeManager.otDisplayModeFlow.collectAsStateWithLifecycle(initialValue = initialDisplayMode)
     val initialShowBdHolidays = remember { AppCustomizeManager.getShowBdHolidayHighlights(context) }
@@ -435,6 +438,17 @@ fun OtListScreen(
                                 }
                             }
                     ) {
+                        val bdHolidayOnRecordDate = remember(record.date, showBdHolidayHighlights, monthHolidaysMap) {
+                            if (showBdHolidayHighlights) {
+                                LeaveBalanceAndHolidayCalculator.findHolidayForRecordDate(
+                                    rawDate = record.date,
+                                    monthHolidays = monthHolidaysMap
+                                )
+                            } else {
+                                null
+                            }
+                        }
+
                         Column(modifier = Modifier.padding(spacing.listItemPadding)) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -535,6 +549,49 @@ fun OtListScreen(
                             }
 
                             Spacer(modifier = Modifier.height(spacing.rowGapSm))
+
+                            if (bdHolidayOnRecordDate != null) {
+                                Surface(
+                                    shape = RoundedCornerShape(spacing.badgeRadius),
+                                    color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.78f),
+                                    border = BorderStroke(
+                                        1.dp,
+                                        MaterialTheme.colorScheme.tertiary.copy(alpha = 0.35f)
+                                    ),
+                                    modifier = Modifier
+                                        .semantics(mergeDescendants = true) {}
+                                        .testTag("ot_list_bd_holiday_badge_${record.id}")
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(
+                                            horizontal = spacing.badgeH,
+                                            vertical = spacing.badgeV
+                                        ),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.EventAvailable,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.tertiary,
+                                            modifier = Modifier.size(13.dp)
+                                        )
+                                        Text(
+                                            text = stringResource(
+                                                R.string.bd_holiday_badge_fmt,
+                                                bdHolidayOnRecordDate.localizedTitle(lang)
+                                            ),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontSize = spacing.adaptiveSp(11.5f, 10f, 9.5f),
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = MaterialTheme.colorScheme.onTertiaryContainer,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                                Spacer(modifier = Modifier.height(spacing.rowGapSm))
+                            }
 
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
