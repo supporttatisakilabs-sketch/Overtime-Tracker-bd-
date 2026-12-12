@@ -19,14 +19,18 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogProperties
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import com.example.R
 import com.example.data.model.TrashItem
 import com.example.ui.components.AutoFitSingleLineText
 import com.example.util.LaborLawCalculator
 import com.example.util.LanguageManager
 import com.example.util.ResponsiveUtils
+import com.example.util.TrashCountdownCalculator
 import com.google.firebase.auth.FirebaseUser
-import kotlin.math.max
+import kotlinx.coroutines.delay
 
 @Composable
 fun TrashManagementDialog(
@@ -35,12 +39,63 @@ fun TrashManagementDialog(
     onRestore: (TrashItem) -> Unit,
     onDeletePermanently: (TrashItem) -> Unit,
     onClearAll: () -> Unit,
-    onDismiss: () -> Unit
+    onPurgeExpired: () -> Unit = {},
+    onDismiss: () -> Unit,
+    nowProvider: () -> Long = { System.currentTimeMillis() }
 ) {
     val isBnDigits = LanguageManager.isBengaliDigits(effectiveLang)
     val spacing = ResponsiveUtils.rememberAppSpacing()
+    val lifecycleOwner = LocalLifecycleOwner.current
     var itemToDeletePermanently by remember { mutableStateOf<TrashItem?>(null) }
     var showClearAllConfirm by remember { mutableStateOf(false) }
+    var nowMillis by remember { mutableLongStateOf(nowProvider()) }
+
+    LaunchedEffect(lifecycleOwner, trashItems.isEmpty()) {
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            nowMillis = nowProvider()
+            if (trashItems.isEmpty()) return@repeatOnLifecycle
+            while (true) {
+                delay(1000L)
+                nowMillis = nowProvider()
+            }
+        }
+    }
+
+    val countdownById = remember(trashItems, nowMillis, isBnDigits) {
+        trashItems.associate { item ->
+            item.id to TrashCountdownCalculator.calculateRemaining(
+                deletedAtMillis = item.deletedAt,
+                nowMillis = nowMillis,
+                isBnDigits = isBnDigits
+            )
+        }
+    }
+    val visibleTrashItems = remember(trashItems, countdownById) {
+        trashItems.filter { item -> countdownById[item.id]?.isExpired == false }
+    }
+    val expiredIds = remember(trashItems, countdownById) {
+        trashItems.filter { item -> countdownById[item.id]?.isExpired == true }.map { it.id }.toSet()
+    }
+    var lastPurgedIdBatch by remember { mutableStateOf<Set<Long>>(emptySet()) }
+
+    LaunchedEffect(expiredIds) {
+        if (expiredIds.isEmpty()) {
+            lastPurgedIdBatch = emptySet()
+        } else {
+            val newExpired = expiredIds - lastPurgedIdBatch
+            if (newExpired.isNotEmpty()) {
+                lastPurgedIdBatch = lastPurgedIdBatch + newExpired
+                onPurgeExpired()
+            }
+        }
+    }
+
+    LaunchedEffect(visibleTrashItems, itemToDeletePermanently) {
+        val target = itemToDeletePermanently
+        if (target != null && visibleTrashItems.none { it.id == target.id }) {
+            itemToDeletePermanently = null
+        }
+    }
 
     BackHandler(enabled = itemToDeletePermanently == null && !showClearAllConfirm) {
         onDismiss()
@@ -88,7 +143,7 @@ fun TrashManagementDialog(
                         )
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        if (trashItems.isNotEmpty()) {
+                        if (visibleTrashItems.isNotEmpty()) {
                             TextButton(
                                 onClick = { showClearAllConfirm = true },
                                 contentPadding = spacing.compactButtonContentPadding,
@@ -128,7 +183,7 @@ fun TrashManagementDialog(
                 )
                 HorizontalDivider(modifier = Modifier.padding(vertical = spacing.badgeV))
 
-                if (trashItems.isEmpty()) {
+                if (visibleTrashItems.isEmpty()) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -166,11 +221,13 @@ fun TrashManagementDialog(
                             .fillMaxWidth(),
                         verticalArrangement = Arrangement.spacedBy(spacing.rowGapMd)
                     ) {
-                        items(trashItems.size, key = { trashItems[it].id }) { index ->
-                            val item = trashItems[index]
-                            val now = System.currentTimeMillis()
-                            val elapsedMillis = now - item.deletedAt
-                            val remainingHours = max(0, 24 - (elapsedMillis / (1000 * 60 * 60)).toInt())
+                        items(visibleTrashItems.size, key = { visibleTrashItems[it].id }) { index ->
+                            val item = visibleTrashItems[index]
+                            val countdown = countdownById[item.id] ?: TrashCountdownCalculator.calculateRemaining(
+                                deletedAtMillis = item.deletedAt,
+                                nowMillis = nowMillis,
+                                isBnDigits = isBnDigits
+                            )
 
                             val decodedOt = remember(item.id, item.jsonData) { item.toOvertimeRecord() }
                             val decodedPiece = remember(item.id, item.jsonData) { item.toPieceRateRecord() }
@@ -253,11 +310,12 @@ fun TrashManagementDialog(
                                         Spacer(modifier = Modifier.width(spacing.rowGapSm))
 
                                         AutoFitSingleLineText(
-                                            text = stringResource(R.string.trash_hours_left_fmt, remainingHours),
-                                            style = MaterialTheme.typography.labelSmall,
+                                            text = stringResource(R.string.trash_time_left_fmt, countdown.formattedHms),
+                                            style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
                                             color = MaterialTheme.colorScheme.error,
                                             fontWeight = FontWeight.SemiBold,
-                                            minFontSize = 8.sp
+                                            minFontSize = 8.sp,
+                                            modifier = Modifier.testTag("trash_countdown_${item.id}")
                                         )
                                     }
 

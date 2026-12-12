@@ -20,6 +20,7 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.model.OvertimeRecord
+import com.example.data.model.TrashItem
 import com.example.data.model.UserProfile
 import com.example.ui.components.PaydayPickerDialog
 import com.example.ui.screens.OtListScreen
@@ -27,6 +28,7 @@ import com.example.ui.screens.ProfileGoogleAccountSection
 import com.example.ui.screens.ProfileScreen
 import com.example.ui.screens.QuickOtEntryDialog
 import com.example.ui.screens.SettingsSheet
+import com.example.ui.screens.TrashManagementDialog
 import com.example.util.AppCustomizeManager
 import com.example.util.GlobalSearchEngine
 import com.example.util.LanguageManager
@@ -34,6 +36,7 @@ import com.example.util.OtEntryInputMode
 import com.example.util.OtListDisplayMode
 import com.example.util.PaydayCountdownCalculator
 import com.example.util.PaydayDisplayMode
+import com.example.util.TrashCountdownCalculator
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -1138,6 +1141,92 @@ class AppCustomizeAndOtListTest {
         assertTrue(
             composeTestRule.onAllNodesWithText("2026-10-21", useUnmergedTree = true)
                 .fetchSemanticsNodes().isNotEmpty()
+        )
+    }
+
+    @Test
+    fun trashManagementDialog_rendersLiveHmsCountdownAcrossLocales_andAutoPurgesOnExpiry() {
+        listOf("en", "bn", "hi", "ta", "ar").forEach { tag ->
+            val lctx = LanguageManager.getLocalizedContext(context, tag)
+            val formatted = lctx.getString(R.string.trash_time_left_fmt, "23:59:45")
+            assertTrue("Blank trash_time_left_fmt for $tag", formatted.isNotBlank())
+            assertTrue("Missing formatted HMS for $tag", formatted.contains("23:59:45"))
+        }
+
+        var fakeNow = 1_700_000_000_000L
+        val activeItem = TrashItem(
+            id = 1L,
+            itemType = "OT",
+            originalId = 11L,
+            title = "ওভারটাইম: 2026-04-01",
+            subtitle = "2.0 ঘণ্টা • ৳200.00",
+            date = "2026-04-01",
+            jsonData = "{}",
+            deletedAt = fakeNow - 15_000L // 23:59:45 left
+        )
+        val expiringItem = TrashItem(
+            id = 2L,
+            itemType = "OT",
+            originalId = 12L,
+            title = "ওভারটাইম: 2026-04-02",
+            subtitle = "3.0 ঘণ্টা • ৳300.00",
+            date = "2026-04-02",
+            jsonData = "{}",
+            deletedAt = fakeNow - (TrashCountdownCalculator.RETENTION_MILLIS - 1_500L) // 00:00:02 left
+        )
+
+        var purgeCallCount = 0
+        var trashList by mutableStateOf(listOf(activeItem, expiringItem))
+
+        composeTestRule.setContent {
+            MaterialTheme {
+                TrashManagementDialog(
+                    trashItems = trashList,
+                    effectiveLang = "bn",
+                    onRestore = {},
+                    onDeletePermanently = {},
+                    onClearAll = {},
+                    onPurgeExpired = {
+                        purgeCallCount++
+                        trashList = trashList.filterNot { it.id == 2L }
+                    },
+                    onDismiss = {},
+                    nowProvider = { fakeNow }
+                )
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        // Both cards initially show live HH:MM:SS in Bengali digits
+        composeTestRule.onNodeWithTag("trash_countdown_1")
+            .assertIsDisplayed()
+            .assertTextContains("বাকি ২৩:৫৯:৪৫")
+        composeTestRule.onNodeWithTag("trash_countdown_2")
+            .assertIsDisplayed()
+            .assertTextContains("বাকি ০০:০০:০২")
+
+        // Advance fake clock and Compose clock by 2 seconds -> item 1 ticks to 23:59:43, item 2 expires & purges
+        fakeNow += 2_000L
+        composeTestRule.mainClock.advanceTimeBy(2_100L)
+        composeTestRule.waitForIdle()
+
+        assertEquals(1, purgeCallCount)
+        composeTestRule.onNodeWithTag("trash_countdown_1")
+            .assertIsDisplayed()
+            .assertTextContains("বাকি ২৩:৫৯:৪৩")
+        assertTrue(composeTestRule.onAllNodesWithTag("trash_countdown_2").fetchSemanticsNodes().isEmpty())
+
+        // Expiring remaining item transitions cleanly to empty state
+        trashList = listOf(
+            activeItem.copy(deletedAt = fakeNow - TrashCountdownCalculator.RETENTION_MILLIS)
+        )
+        composeTestRule.waitForIdle()
+        assertEquals(2, purgeCallCount)
+        assertTrue(composeTestRule.onAllNodesWithTag("trash_countdown_1").fetchSemanticsNodes().isEmpty())
+        assertTrue(
+            composeTestRule.onAllNodesWithText(
+                LanguageManager.getLocalizedContext(context, "bn").getString(R.string.trash_empty_title)
+            ).fetchSemanticsNodes().isNotEmpty()
         )
     }
 }

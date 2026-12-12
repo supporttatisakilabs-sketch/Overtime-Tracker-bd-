@@ -340,6 +340,7 @@
     <string name="trash_type_advance">Advance</string>
     <string name="trash_type_apon">Apon Bazar</string>
     <string name="trash_hours_left_fmt">%1$d hrs left</string>
+    <string name="trash_time_left_fmt">Left %1$s</string>
     <string name="trash_delete_perm_title">Delete permanently?</string>
     <string name="trash_delete_perm_msg">This record will be permanently deleted and cannot be restored.</string>
     <string name="trash_empty_confirm_title">Empty Recycle Bin?</string>

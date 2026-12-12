@@ -1119,6 +1119,7 @@ fun OvertimeApp(
                                 onRestoreTrash = { viewModel.restoreTrashItem(it) },
                                 onDeleteTrashPermanently = { viewModel.deleteTrashItemPermanently(it) },
                                 onClearAllTrash = { viewModel.clearAllTrash() },
+                                onPurgeExpiredTrash = { viewModel.purgeExpiredTrash() },
                                 onDeleteAllData = { onResult ->
                                     viewModel.deleteAllData { success ->
                                         onResult(success)

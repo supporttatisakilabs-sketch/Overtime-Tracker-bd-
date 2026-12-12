@@ -65,6 +65,7 @@ fun ProfileScreen(
     onRestoreTrash: (TrashItem) -> Unit = {},
     onDeleteTrashPermanently: (TrashItem) -> Unit = {},
     onClearAllTrash: () -> Unit = {},
+    onPurgeExpiredTrash: () -> Unit = {},
     onDeleteAllData: ((Boolean) -> Unit) -> Unit = { it(true) },
     highlightField: String? = null,
     highlightTriggerId: Int = 0,
@@ -750,6 +751,7 @@ fun ProfileScreen(
                     onClearAllTrash()
                     AppToastManager.showError(localizedCtx.getString(R.string.trash_emptied_toast))
                 },
+                onPurgeExpired = onPurgeExpiredTrash,
                 onDismiss = { showTrashDialog = false }
             )
         }

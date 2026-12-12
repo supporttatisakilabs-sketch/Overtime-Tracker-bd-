@@ -340,6 +340,7 @@
     <string name="trash_type_advance">অগ্রিম কর্তন</string>
     <string name="trash_type_apon">আপন বাজার</string>
     <string name="trash_hours_left_fmt">বাকি: %1$d ঘণ্টা</string>
+    <string name="trash_time_left_fmt">বাকি %1$s</string>
     <string name="trash_delete_perm_title">স্থায়ীভাবে মুছে ফেলবেন?</string>
     <string name="trash_delete_perm_msg">এই রেকর্ডটি চিরতরে মুছে ফেলা হবে এবং আর ফিরিয়ে আনা যাবে না।</string>
     <string name="trash_empty_confirm_title">রিসাইকেল বিন খালি করবেন?</string>

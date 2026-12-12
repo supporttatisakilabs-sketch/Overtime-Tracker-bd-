@@ -340,6 +340,7 @@
     <string name="trash_type_advance">முன்பணம்</string>
     <string name="trash_type_apon">அபோன் பஜார்</string>
     <string name="trash_hours_left_fmt">%1$d மணி மீதம்</string>
+    <string name="trash_time_left_fmt">மீதம் %1$s</string>
     <string name="trash_delete_perm_title">நிரந்தரமாக நீக்கவா?</string>
     <string name="trash_delete_perm_msg">இந்த பதிவு நிரந்தரமாக நீக்கப்படும், மீண்டும் மீட்டமைக்க முடியாது.</string>
     <string name="trash_empty_confirm_title">குப்பைத் தொட்டியை காலி செய்யவா?</string>

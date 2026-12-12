@@ -11,6 +11,7 @@ import com.example.util.MaternityBenefitCalculator
 import com.example.util.PaydayCountdownCalculator
 import com.example.util.PaydayDisplayMode
 import com.example.util.RestoreMode
+import com.example.util.TrashCountdownCalculator
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -291,6 +292,89 @@ class Stage2CalculatorsAndSyncTest {
 
         assertEquals("increment", com.example.util.GlobalSearchEngine.normalizeForSearch("  INCREMENT "))
         assertEquals("ইনক্রিমেন্ট 5%", com.example.util.GlobalSearchEngine.normalizeForSearch("ইনক্রিমেন্ট ৫%"))
+    }
+
+    @Test
+    fun trashCountdownCalculator_formatsExactHms_handlesPartialSecondsSkewAndExpiry() {
+        val baseNow = 1_700_000_000_000L
+        val fullDayMs = TrashCountdownCalculator.RETENTION_MILLIS
+
+        // Exact deletion time -> 24:00:00, not expired
+        val atZero = TrashCountdownCalculator.calculateRemaining(deletedAtMillis = baseNow, nowMillis = baseNow)
+        assertEquals(fullDayMs, atZero.remainingMillis)
+        assertEquals("24:00:00", atZero.formattedHms)
+        assertFalse(atZero.isExpired)
+
+        // 1 second elapsed -> 23:59:59 (English & Bengali digits)
+        val after1sEn = TrashCountdownCalculator.calculateRemaining(
+            deletedAtMillis = baseNow,
+            nowMillis = baseNow + 1_000L,
+            isBnDigits = false
+        )
+        assertEquals("23:59:59", after1sEn.formattedHms)
+        assertEquals(23, after1sEn.hours)
+        assertEquals(59, after1sEn.minutes)
+        assertEquals(59, after1sEn.seconds)
+        assertFalse(after1sEn.isExpired)
+
+        val after1sBn = TrashCountdownCalculator.calculateRemaining(
+            deletedAtMillis = baseNow,
+            nowMillis = baseNow + 1_000L,
+            isBnDigits = true
+        )
+        assertEquals("২৩:৫৯:৫৯", after1sBn.formattedHms)
+
+        // 12h 34m 56s elapsed -> 11:25:04 remaining
+        val elapsedMid = ((12L * 3600L) + (34L * 60L) + 56L) * 1000L
+        val midRes = TrashCountdownCalculator.calculateRemaining(
+            deletedAtMillis = baseNow,
+            nowMillis = baseNow + elapsedMid
+        )
+        assertEquals("11:25:04", midRes.formattedHms)
+        assertFalse(midRes.isExpired)
+
+        // Final partial second (500ms left) -> ceils to 00:00:01, not expired yet
+        val partialFinal = TrashCountdownCalculator.calculateRemaining(
+            deletedAtMillis = baseNow,
+            nowMillis = baseNow + fullDayMs - 500L,
+            isBnDigits = true
+        )
+        assertEquals(500L, partialFinal.remainingMillis)
+        assertEquals("০০:০০:০১", partialFinal.formattedHms)
+        assertFalse(partialFinal.isExpired)
+
+        // Exact 24h boundary -> 00:00:00 and expired
+        val exactExpiry = TrashCountdownCalculator.calculateRemaining(
+            deletedAtMillis = baseNow,
+            nowMillis = baseNow + fullDayMs
+        )
+        assertEquals(0L, exactExpiry.remainingMillis)
+        assertEquals("00:00:00", exactExpiry.formattedHms)
+        assertTrue(exactExpiry.isExpired)
+
+        // Past 24h (25h elapsed) -> clamped 00:00:00 and expired
+        val pastExpiry = TrashCountdownCalculator.calculateRemaining(
+            deletedAtMillis = baseNow,
+            nowMillis = baseNow + fullDayMs + 3_600_000L
+        )
+        assertEquals(0L, pastExpiry.remainingMillis)
+        assertEquals("00:00:00", pastExpiry.formattedHms)
+        assertTrue(pastExpiry.isExpired)
+
+        // Clock skew (deletedAt in the future) -> clamped to 24:00:00, not expired
+        val clockSkew = TrashCountdownCalculator.calculateRemaining(
+            deletedAtMillis = baseNow + 120_000L,
+            nowMillis = baseNow
+        )
+        assertEquals(fullDayMs, clockSkew.remainingMillis)
+        assertEquals("24:00:00", clockSkew.formattedHms)
+        assertFalse(clockSkew.isExpired)
+
+        // Invalid deletedAt (<= 0L) -> safely treated as expired
+        val invalidTs = TrashCountdownCalculator.calculateRemaining(deletedAtMillis = 0L, nowMillis = baseNow)
+        assertEquals(0L, invalidTs.remainingMillis)
+        assertEquals("00:00:00", invalidTs.formattedHms)
+        assertTrue(invalidTs.isExpired)
     }
 }
 
