@@ -36,6 +36,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -45,7 +46,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
-import com.example.ui.theme.SuccessGreen
 import com.example.util.AppToastManager
 import com.example.util.AppToastMessage
 import com.example.util.AppToastType
@@ -95,31 +95,8 @@ private fun AppToastPill(
     onDismiss: () -> Unit
 ) {
     val shape = RoundedCornerShape(16.dp)
-    val baseContainerColor = when (toast.type) {
-        AppToastType.SUCCESS -> MaterialTheme.colorScheme.surface
-        AppToastType.ERROR -> MaterialTheme.colorScheme.errorContainer
-        AppToastType.INFO -> MaterialTheme.colorScheme.surface
-    }
-    val tintOverlayColor = when (toast.type) {
-        AppToastType.SUCCESS -> SuccessGreen.copy(alpha = 0.11f)
-        AppToastType.ERROR -> MaterialTheme.colorScheme.errorContainer
-        AppToastType.INFO -> MaterialTheme.colorScheme.primary.copy(alpha = 0.08f)
-    }
-    val borderColor = when (toast.type) {
-        AppToastType.SUCCESS -> SuccessGreen.copy(alpha = 0.50f)
-        AppToastType.ERROR -> MaterialTheme.colorScheme.error.copy(alpha = 0.55f)
-        AppToastType.INFO -> MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)
-    }
-    val accentColor = when (toast.type) {
-        AppToastType.SUCCESS -> SuccessGreen
-        AppToastType.ERROR -> MaterialTheme.colorScheme.error
-        AppToastType.INFO -> MaterialTheme.colorScheme.primary
-    }
-    val contentColor = when (toast.type) {
-        AppToastType.SUCCESS -> MaterialTheme.colorScheme.onSurface
-        AppToastType.ERROR -> MaterialTheme.colorScheme.onErrorContainer
-        AppToastType.INFO -> MaterialTheme.colorScheme.onSurface
-    }
+    val isDarkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val visuals = AppToastPalette.resolve(type = toast.type, isDarkTheme = isDarkTheme)
     val iconVector = when (toast.type) {
         AppToastType.SUCCESS -> Icons.Default.CheckCircle
         AppToastType.ERROR -> Icons.Default.ErrorOutline
@@ -128,10 +105,11 @@ private fun AppToastPill(
 
     Surface(
         shape = shape,
-        color = baseContainerColor,
-        border = BorderStroke(0.9.dp, borderColor),
-        shadowElevation = 6.dp,
-        tonalElevation = 2.dp,
+        color = visuals.containerColor,
+        contentColor = visuals.contentColor,
+        border = BorderStroke(1.25.dp, visuals.borderColor),
+        shadowElevation = 10.dp,
+        tonalElevation = 0.dp,
         modifier = Modifier
             .widthIn(min = 180.dp, max = 460.dp)
             .clip(shape)
@@ -146,24 +124,22 @@ private fun AppToastPill(
             .clickable(onClick = onDismiss)
     ) {
         Row(
-            modifier = Modifier
-                .background(tintOverlayColor)
-                .padding(horizontal = 12.dp, vertical = 10.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 11.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Start
         ) {
             Box(
                 modifier = Modifier
-                    .size(26.dp)
-                    .background(accentColor.copy(alpha = 0.16f), CircleShape)
+                    .size(28.dp)
+                    .background(visuals.badgeBackgroundColor, CircleShape)
                     .testTag("app_toast_icon_${toast.type.name.lowercase()}"),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = iconVector,
                     contentDescription = null,
-                    tint = accentColor,
-                    modifier = Modifier.size(16.dp)
+                    tint = visuals.accentColor,
+                    modifier = Modifier.size(17.dp)
                 )
             }
             Spacer(modifier = Modifier.width(10.dp))
@@ -171,9 +147,9 @@ private fun AppToastPill(
                 text = toast.message,
                 style = MaterialTheme.typography.bodySmall,
                 fontSize = 12.5.sp,
-                lineHeight = 16.5.sp,
-                fontWeight = FontWeight.Medium,
-                color = contentColor,
+                lineHeight = 17.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = visuals.contentColor,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f, fill = false)
@@ -182,8 +158,8 @@ private fun AppToastPill(
             Icon(
                 imageVector = Icons.Default.Close,
                 contentDescription = stringResource(R.string.close),
-                tint = contentColor.copy(alpha = 0.55f),
-                modifier = Modifier.size(14.dp)
+                tint = visuals.closeTintColor,
+                modifier = Modifier.size(15.dp)
             )
         }
     }

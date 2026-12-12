@@ -22,7 +22,11 @@
 
 # Firebase App Check, Core, Auth, Firestore, Tasks & Google Play Integrity
 -keep class com.google.firebase.appcheck.** { *; }
+-keep class * extends com.google.firebase.appcheck.FirebaseAppCheckException { *; }
 -keep class com.google.android.play.core.integrity.** { *; }
+-keep class * extends com.google.android.play.core.integrity.StandardIntegrityException { *; }
+-keepnames class com.google.android.gms.common.api.ApiException
+-keepnames class com.google.firebase.FirebaseApiNotAvailableException
 -keep class com.google.firebase.FirebaseApp { *; }
 -keep class com.google.firebase.FirebaseException { *; }
 -keep class com.google.firebase.FirebaseNetworkException { *; }
@@ -35,20 +39,41 @@
 -keep class com.google.firebase.firestore.** { *; }
 -keep class com.google.android.gms.tasks.** { *; }
 
-# Room Database & Data Models Protection (R8 Full Mode Safe)
--keep class * extends androidx.room.RoomDatabase
--keepclassmembers class * extends androidx.room.RoomDatabase { *; }
+# Room Database & Data Models Protection (R8 Full Mode Safe — allows DAO SQL impl obfuscation)
+-keep @androidx.room.Database class * extends androidx.room.RoomDatabase {
+    <init>(...);
+}
+-keep class * extends androidx.room.RoomDatabase {
+    <init>(...);
+}
+-keepclassmembers class * extends androidx.room.RoomDatabase {
+    public abstract <methods>;
+}
 -keep @androidx.room.Entity class * { *; }
 -keep @androidx.room.Dao interface * { *; }
+-keepclassmembers class * {
+    @androidx.room.TypeConverter <methods>;
+}
 -keep class com.example.data.model.** { *; }
 -keepclassmembers class com.example.data.model.** { *; }
--keep class com.example.data.local.** { *; }
--keepclassmembers class com.example.data.local.** { *; }
 
-# Annotations, Generic Signatures & Deobfuscation Metadata
+# Preserve Kotlin/Java Enum values() & valueOf() under R8 Full Mode
+-keepclassmembers enum * {
+    public static **[] values();
+    public static ** valueOf(java.lang.String);
+}
+
+# Annotations, Generic Signatures & Deobfuscation Metadata (Play Console Crash Mapping)
 -keepattributes *Annotation*,Signature,InnerClasses,EnclosingMethod
 -keepattributes SourceFile,LineNumberTable
 -renamesourcefileattribute SourceFile
+
+# Strip Debug/Verbose Logs in Release Builds (prevents FCM token / UID leakage; keeps Log.w / Log.e)
+-assumenosideeffects class android.util.Log {
+    public static boolean isLoggable(java.lang.String, int);
+    public static int v(...);
+    public static int d(...);
+}
 
 # Kotlin Coroutines (consumer rules in coroutines.pro handle volatile AFU fields & Dispatchers)
 -keep class * implements kotlinx.coroutines.CoroutineExceptionHandler
@@ -104,8 +129,10 @@
 -keep class androidx.credentials.playservices.** { public *; }
 -keep class com.google.android.libraries.identity.googleid.** { *; }
 
-# Firebase Cloud Messaging
+# Firebase Cloud Messaging & Background Alarm/Boot Entry Points
 -keep class com.google.firebase.messaging.FirebaseMessaging { public *; }
 -keep class com.google.firebase.messaging.RemoteMessage { public *; }
 -keep class com.example.receiver.MyFirebaseMessagingService { *; }
-
+-keep class com.example.receiver.BootReceiver { <init>(); public *; }
+-keep class com.example.receiver.NotificationReceiver { <init>(); public *; }
+-keep class com.example.receiver.TrashAutoDeleteReceiver { <init>(); public *; }

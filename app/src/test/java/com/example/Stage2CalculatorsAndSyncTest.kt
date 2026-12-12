@@ -376,5 +376,133 @@ class Stage2CalculatorsAndSyncTest {
         assertEquals("00:00:00", invalidTs.formattedHms)
         assertTrue(invalidTs.isExpired)
     }
+
+    @Test
+    fun appToastPalette_enforcesHighContrastTextAndScreenSeparationInLightAndDark() {
+        val appLightCardAndScreenSurfaces = listOf(
+            com.example.ui.theme.BackgroundLight,
+            com.example.ui.theme.SurfaceLight,
+            com.example.ui.theme.SlateCanvasLight,
+            com.example.ui.theme.SlateChipBgLight,
+            com.example.ui.theme.PrimaryContainerLight,
+            com.example.ui.theme.SecondaryContainerLight
+        )
+        val appDarkSurfaces = listOf(
+            com.example.ui.theme.BackgroundDark,
+            com.example.ui.theme.SurfaceDark,
+            com.example.ui.theme.SlateCanvasDark,
+            com.example.ui.theme.SlateCardDark,
+            com.example.ui.theme.SlateSubCardDark
+        )
+
+        com.example.util.AppToastType.entries.forEach { type ->
+            val lightVisuals = com.example.ui.components.AppToastPalette.resolve(type, isDarkTheme = false)
+            val textContrastLight = com.example.ui.components.AppToastPalette.contrastRatio(
+                lightVisuals.contentColor,
+                lightVisuals.containerColor
+            )
+            assertTrue(
+                "Light toast $type text contrast ($textContrastLight) must be >= 7.0 (WCAG AAA)",
+                textContrastLight >= 7.0
+            )
+            appLightCardAndScreenSurfaces.forEach { screenColor ->
+                val pillVsScreen = com.example.ui.components.AppToastPalette.contrastRatio(
+                    lightVisuals.containerColor,
+                    screenColor
+                )
+                assertTrue(
+                    "Light toast $type container must stand out from app surface $screenColor (ratio=$pillVsScreen)",
+                    pillVsScreen >= 4.5
+                )
+            }
+            val borderVsHero = com.example.ui.components.AppToastPalette.contrastRatio(
+                lightVisuals.borderColor.copy(alpha = 1f),
+                com.example.ui.theme.EmeraldHeroStartLight
+            )
+            assertTrue(
+                "Light toast $type luminous rim must stand out against deep emerald hero ($borderVsHero)",
+                borderVsHero >= 4.5
+            )
+
+            val darkVisuals = com.example.ui.components.AppToastPalette.resolve(type, isDarkTheme = true)
+            val textContrastDark = com.example.ui.components.AppToastPalette.contrastRatio(
+                darkVisuals.contentColor,
+                darkVisuals.containerColor
+            )
+            assertTrue(
+                "Dark toast $type text contrast ($textContrastDark) must be >= 7.0 (WCAG AAA)",
+                textContrastDark >= 7.0
+            )
+            appDarkSurfaces.forEach { screenColor ->
+                val pillVsScreen = com.example.ui.components.AppToastPalette.contrastRatio(
+                    darkVisuals.containerColor,
+                    screenColor
+                )
+                assertTrue(
+                    "Dark toast $type container must stand out from app surface $screenColor (ratio=$pillVsScreen)",
+                    pillVsScreen >= 8.0
+                )
+            }
+        }
+    }
+
+    @Test
+    fun proguardRulesAndKeepXml_enforceReleaseSecurityAndR8FullModeSafety() {
+        val proguardFile = listOf(
+            java.io.File("proguard-rules.pro"),
+            java.io.File("app/proguard-rules.pro")
+        ).firstOrNull { it.exists() }
+        assertNotNull("proguard-rules.pro must exist", proguardFile)
+        val rules = proguardFile!!.readText()
+
+        // 1. Debug/verbose log stripping (keep Log.w/e intact)
+        assertTrue(rules.contains("-assumenosideeffects class android.util.Log"))
+        assertTrue(rules.contains("public static int v(...)"))
+        assertTrue(rules.contains("public static int d(...)"))
+        assertFalse(rules.contains("public static int e(...)"))
+        assertFalse(rules.contains("public static int w(...)"))
+
+        // 2. Targeted Room rules (DAO SQL impls allowed to obfuscate, entities/database kept)
+        assertFalse(
+            "Overly broad data.local.** wildcard should not expose Room DAO queries",
+            rules.contains("-keep class com.example.data.local.** { *; }")
+        )
+        assertTrue(rules.contains("@androidx.room.Database"))
+        assertTrue(rules.contains("@androidx.room.Entity"))
+        assertTrue(rules.contains("@androidx.room.Dao"))
+        assertTrue(rules.contains("@androidx.room.TypeConverter"))
+        assertTrue(rules.contains("-keep class com.example.data.model.** { *; }"))
+
+        // 3. Reflection/enum/crash-deobfuscation & SDK protections
+        assertTrue(rules.contains("-keepclassmembers enum *"))
+        assertTrue(rules.contains("FirebaseAppCheckException"))
+        assertTrue(rules.contains("StandardIntegrityException"))
+        assertTrue(rules.contains("ApiException"))
+        assertTrue(rules.contains("FirebaseApiNotAvailableException"))
+        assertTrue(rules.contains("-keepattributes SourceFile,LineNumberTable"))
+        assertTrue(rules.contains("-renamesourcefileattribute SourceFile"))
+        assertTrue(rules.contains("com.example.receiver.BootReceiver"))
+        assertTrue(rules.contains("com.example.receiver.NotificationReceiver"))
+        assertTrue(rules.contains("com.example.receiver.TrashAutoDeleteReceiver"))
+        assertTrue(rules.contains("com.example.receiver.MyFirebaseMessagingService"))
+
+        // 4. Resource Shrinker keep guard
+        val keepXml = listOf(
+            java.io.File("src/main/res/raw/keep.xml"),
+            java.io.File("app/src/main/res/raw/keep.xml")
+        ).firstOrNull { it.exists() }
+        assertNotNull("res/raw/keep.xml must exist", keepXml)
+        val keepText = keepXml!!.readText()
+        assertTrue(keepText.contains("@drawable/ic_notification"))
+        assertTrue(keepText.contains("@xml/backup_rules"))
+        assertTrue(keepText.contains("@xml/data_extraction_rules"))
+        assertTrue(keepText.contains("@xml/file_paths"))
+
+        // 5. CloudSyncDiagnostics classifies AppCheck / Integrity class names accurately
+        val integrityFailure = com.example.util.CloudSyncDiagnostics.classifyThrowable(
+            RuntimeException("AppCheck attestation failed")
+        )
+        assertEquals(com.example.util.SyncFailureCategory.APP_CHECK_OR_INTEGRITY, integrityFailure.first)
+    }
 }
 

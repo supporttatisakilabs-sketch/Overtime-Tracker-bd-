@@ -87,6 +87,24 @@ val StatusAlertRedDark = Color(0xFFF87171)
 val SearchMatchRoseLight = Color(0xFFBE185D)
 val SearchMatchRoseDark = Color(0xFFF472B6)
 
+// High-Contrast Inverted Toast Palette (Stands out cleanly from white/emerald Light & dark surfaces)
+val ToastDarkContainer = Color(0xFF131D29)
+val ToastOnDarkContent = Color(0xFFF8FAFC)
+val ToastSuccessAccentLight = Color(0xFF22C55E)
+val ToastInfoAccentLight = Color(0xFF38BDF8)
+val ToastErrorContainerLight = Color(0xFF991B1B)
+val ToastOnErrorLight = Color(0xFFFFFFFF)
+val ToastErrorAccentLight = Color(0xFFFECACA)
+val ToastErrorBorderLight = Color(0xFFFCA5A5)
+
+val ToastLightContainer = Color(0xFFF1F5F9)
+val ToastOnLightContent = Color(0xFF0F172A)
+val ToastSuccessAccentDark = Color(0xFF15803D)
+val ToastInfoAccentDark = Color(0xFF0369A1)
+val ToastErrorContainerDark = Color(0xFFFEE2E2)
+val ToastOnErrorDark = Color(0xFF7F1D1D)
+val ToastErrorAccentDark = Color(0xFFDC2626)
+
 // 9-Stage Earned Leave Cycle Colors (Red -> Orange -> Amber -> Gold -> Lime -> Teal -> Emerald Green)
 val EarnedLeaveStageColorsLight = listOf(
     Color(0xFFDC2626), // Stage 1 (Days 1-2): Crimson Red

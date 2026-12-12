@@ -11,6 +11,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -25,9 +28,11 @@ import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.model.UserProfile
 import com.example.ui.components.AppToastHost
+import com.example.ui.components.AppToastPalette
 import com.example.ui.screens.PrivacySecurityDialog
 import com.example.ui.screens.QuickOtCalculatorSection
 import com.example.ui.screens.rememberInfoHubPalette
+import com.example.ui.theme.MyApplicationTheme
 import com.example.ui.viewmodel.MonthlySummaryState
 import com.example.ui.viewmodel.UiToastEvent
 import com.example.util.AppToastManager
@@ -268,5 +273,82 @@ class AppToastHostTest {
         assertEquals(AppToastType.SUCCESS, successToast!!.type)
         assertEquals(AppToastManager.SHORT_DURATION_MS, successToast.durationMs)
         composeTestRule.onNodeWithTag("app_toast_icon_success", useUnmergedTree = true).assertIsDisplayed()
+    }
+
+    @Test
+    @Config(sdk = [36], qualifiers = "w320dp-h640dp")
+    fun appToastHost_switchesBetweenLightAndDarkInvertedPalettes_onCompactWidthWithoutOverlap() {
+        var darkTheme by mutableStateOf(false)
+        var minClearancePx = 0f
+
+        composeTestRule.setContent {
+            minClearancePx = with(LocalDensity.current) { 12.dp.toPx() }
+            MyApplicationTheme(darkTheme = darkTheme) {
+                Scaffold(
+                    modifier = Modifier.fillMaxSize(),
+                    snackbarHost = {
+                        AppToastHost(modifier = Modifier.testTag("main_app_toast_host"))
+                    },
+                    bottomBar = {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(100.dp)
+                                .testTag("compact_admob_bottom_bar")
+                        )
+                    }
+                ) { innerPadding ->
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(innerPadding)
+                    )
+                }
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        // Light mode: INFO, SUCCESS, ERROR render cleanly with >= 12dp clearance above AdMob
+        listOf(
+            Triple(AppToastType.INFO, "অটো ক্লাউড সিঙ্ক চালু হয়েছে", "app_toast_icon_info"),
+            Triple(AppToastType.SUCCESS, "তথ্য সফলভাবে সংরক্ষিত হয়েছে!", "app_toast_icon_success"),
+            Triple(AppToastType.ERROR, "ইন্টারনেট সংযোগ পাওয়া যায়নি!", "app_toast_icon_error")
+        ).forEach { (type, message, iconTag) ->
+            composeTestRule.runOnIdle {
+                AppToastManager.show(message = message, type = type)
+            }
+            composeTestRule.waitForIdle()
+
+            val pillNode = composeTestRule.onNodeWithTag("app_toast_pill")
+                .assertIsDisplayed()
+                .assertTextContains(message)
+            composeTestRule.onNodeWithTag(iconTag, useUnmergedTree = true).assertIsDisplayed()
+
+            val pillBottom = pillNode.fetchSemanticsNode().boundsInRoot.bottom
+            val bottomBarTop = composeTestRule.onNodeWithTag("compact_admob_bottom_bar")
+                .fetchSemanticsNode().boundsInRoot.top
+            assertTrue(
+                "Compact $type pill ($pillBottom) must clear bottomAd ($bottomBarTop) by >= $minClearancePx px",
+                pillBottom <= bottomBarTop - minClearancePx + 1f
+            )
+        }
+
+        // Switch to Dark mode -> inverted bright palette resolves distinctly from light palette
+        darkTheme = true
+        composeTestRule.waitForIdle()
+        composeTestRule.runOnIdle {
+            AppToastManager.showInfo("ডার্ক মোডে হাই-কনট্রাস্ট টোস্ট")
+        }
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("app_toast_pill")
+            .assertIsDisplayed()
+            .assertTextContains("ডার্ক মোডে হাই-কনট্রাস্ট টোস্ট")
+        composeTestRule.onNodeWithTag("app_toast_icon_info", useUnmergedTree = true).assertIsDisplayed()
+
+        // Light and Dark resolved containers must remain strictly distinct
+        assertTrue(
+            AppToastPalette.resolve(AppToastType.SUCCESS, isDarkTheme = false).containerColor !=
+                AppToastPalette.resolve(AppToastType.SUCCESS, isDarkTheme = true).containerColor
+        )
     }
 }
