@@ -9,6 +9,7 @@ import com.example.util.IncrementCalculator
 import com.example.util.LeaveBalanceAndHolidayCalculator
 import com.example.util.MaternityBenefitCalculator
 import com.example.util.PaydayCountdownCalculator
+import com.example.util.PaydayDisplayMode
 import com.example.util.RestoreMode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -31,19 +32,41 @@ class Stage2CalculatorsAndSyncTest {
         assertEquals("2026-12-08", resOnDec01.targetPayDate)
         assertEquals("2026-11", resOnDec01.targetWageYearMonth)
         assertFalse(resOnDec01.isPaydayToday)
+        assertTrue(resOnDec01.isVisibleOnHome)
+        assertEquals(PaydayDisplayMode.PAYDAY_WINDOW_ONLY, resOnDec01.displayMode)
         // Dec 2,3,5,6,7,8 = 6 working days remaining (Dec 4 Friday skipped), 7 calendar days remaining
         assertEquals(6, resOnDec01.workingDaysRemaining)
         assertEquals(7, resOnDec01.calendarDaysRemaining)
 
-        // Exactly on payday (Dec 8)
+        // Exactly on payday (Dec 8) -> visible in both modes
         val resOnPayday = PaydayCountdownCalculator.calculateCountdown(0, parseDate("2026-12-08"))
         assertTrue(resOnPayday.isPaydayToday)
+        assertTrue(resOnPayday.isVisibleOnHome)
         assertEquals(0, resOnPayday.workingDaysRemaining)
 
-        // Past Dec 8 -> rolls to Jan 2027 (Jan 1=Fri(skip), 2,3,4,5,6,7, 8=Fri(skip), 9=Sat -> 7th working day is 2027-01-09)
-        val resAfterPayday = PaydayCountdownCalculator.calculateCountdown(0, parseDate("2026-12-10"))
-        assertEquals("2027-01-09", resAfterPayday.targetPayDate)
-        assertEquals("2026-12", resAfterPayday.targetWageYearMonth)
+        // Day after payday (Dec 9 & Dec 10) -> default PAYDAY_WINDOW_ONLY hides until 1st of next month (2027-01)
+        val resAfterPaydayDefault = PaydayCountdownCalculator.calculateCountdown(0, parseDate("2026-12-10"))
+        assertFalse(resAfterPaydayDefault.isVisibleOnHome)
+        assertFalse(resAfterPaydayDefault.isPaydayToday)
+        assertEquals(0, resAfterPaydayDefault.workingDaysRemaining)
+        assertEquals("2027-01", resAfterPaydayDefault.nextResumeYearMonth)
+
+        // Next month 1st (Jan 1, 2027) -> automatically visible again targeting Jan 9
+        val resNextMonthFirst = PaydayCountdownCalculator.calculateCountdown(0, parseDate("2027-01-01"))
+        assertTrue(resNextMonthFirst.isVisibleOnHome)
+        assertEquals("2027-01-09", resNextMonthFirst.targetPayDate)
+        assertEquals("2026-12", resNextMonthFirst.targetWageYearMonth)
+
+        // Optional FULL_MONTH mode -> remains visible after Dec 8 and rolls over immediately to 2027-01-09
+        val resAfterPaydayFullMonth = PaydayCountdownCalculator.calculateCountdown(
+            customPayDayOfMonth = 0,
+            todayDate = parseDate("2026-12-10"),
+            displayMode = PaydayDisplayMode.FULL_MONTH
+        )
+        assertTrue(resAfterPaydayFullMonth.isVisibleOnHome)
+        assertEquals(PaydayDisplayMode.FULL_MONTH, resAfterPaydayFullMonth.displayMode)
+        assertEquals("2027-01-09", resAfterPaydayFullMonth.targetPayDate)
+        assertEquals("2026-12", resAfterPaydayFullMonth.targetWageYearMonth)
     }
 
     @Test
@@ -53,11 +76,34 @@ class Stage2CalculatorsAndSyncTest {
         assertEquals("2026-02-28", febNonLeap.targetPayDate)
         assertEquals(28, febNonLeap.effectiveDayOfMonth)
         assertTrue(febNonLeap.isCustomDay)
+        assertTrue(febNonLeap.isVisibleOnHome)
 
         // Leap Feb 2028 with custom day 31 clamps to Feb 29
         val febLeap = PaydayCountdownCalculator.calculateCountdown(31, parseDate("2028-02-10"))
         assertEquals("2028-02-29", febLeap.targetPayDate)
         assertEquals(29, febLeap.effectiveDayOfMonth)
+        assertTrue(febLeap.isVisibleOnHome)
+    }
+
+    @Test
+    fun paydayCountdown_customDayWindowVsFullMonth_transitionsCleanly() {
+        // Custom day = 10 in April 2026
+        val apr1 = PaydayCountdownCalculator.calculateCountdown(10, parseDate("2026-04-01"), PaydayDisplayMode.PAYDAY_WINDOW_ONLY)
+        assertTrue(apr1.isVisibleOnHome)
+        assertEquals("2026-04-10", apr1.targetPayDate)
+
+        val apr10 = PaydayCountdownCalculator.calculateCountdown(10, parseDate("2026-04-10"), PaydayDisplayMode.PAYDAY_WINDOW_ONLY)
+        assertTrue(apr10.isVisibleOnHome)
+        assertTrue(apr10.isPaydayToday)
+
+        val apr11Window = PaydayCountdownCalculator.calculateCountdown(10, parseDate("2026-04-11"), PaydayDisplayMode.PAYDAY_WINDOW_ONLY)
+        assertFalse(apr11Window.isVisibleOnHome)
+        assertEquals("2026-05", apr11Window.nextResumeYearMonth)
+
+        val apr11Full = PaydayCountdownCalculator.calculateCountdown(10, parseDate("2026-04-11"), PaydayDisplayMode.FULL_MONTH)
+        assertTrue(apr11Full.isVisibleOnHome)
+        assertEquals("2026-05-10", apr11Full.targetPayDate)
+        assertEquals("2026-04", apr11Full.targetWageYearMonth)
     }
 
     @Test

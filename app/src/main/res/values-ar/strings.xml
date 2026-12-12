@@ -1033,7 +1033,7 @@
     <string name="app_customize_future_note">سيتم إضافة المزيد من خيارات التخصيص هنا تدريجياً.</string>
     <string name="app_customize_features_section">ميزات الصفحة الرئيسية والعرض</string>
     <string name="app_customize_feature_payday_title">شريط العد التنازلي ليوم الراتب</string>
-    <string name="app_customize_feature_payday_desc">إظهار العد التنازلي ليوم الراتب السابع أو المخصص. التاريخ المحفوظ يبقى آمناً.</string>
+    <string name="app_customize_feature_payday_desc">عرض العد التنازلي ليوم الراتب من أول الشهر حتى يوم الراتب أو طوال الشهر. التاريخ المحفوظ يبقى آمناً.</string>
     <string name="app_customize_feature_leave_title">بطاقة الإجازات العارضة والمرضية</string>
     <string name="app_customize_feature_leave_desc">إظهار رصيد الإجازات العارضة (10) والمرضية (14) والمكتسبة سنوياً. السجلات تبقى محفوظة.</string>
     <string name="app_customize_feature_expense_title">المصروفات الشخصية وتحويلات المنزل</string>
@@ -1054,17 +1054,28 @@
     <string name="sync_diag_banner_title">سبب توقف المزامنة التلقائية أو تسجيل الخروج</string>
 
     <!-- Stage 3: Payday Countdown, Leave Balance, BD Holiday Calendar & Personal Expenses -->
-    <string name="payday_strip_title_sec123">يوم الراتب (اليوم السابع للعمل)</string>
-    <string name="payday_strip_title_custom_fmt">موعد راتب المصنع (يوم %1$s)</string>
+    <string name="payday_strip_title_sec123">العد التنازلي للراتب (اليوم السابع للعمل)</string>
+    <string name="payday_strip_title_custom_fmt">العد التنازلي للراتب (يوم %1$s من الشهر)</string>
     <string name="payday_countdown_today">اليوم هو موعد الراتب!</string>
     <string name="payday_countdown_days_fmt">متبقي %1$s يوم عمل (%2$s)</string>
     <string name="payday_for_month_fmt">راتب شهر %1$s</string>
-    <string name="payday_dialog_title">جدول موعد الراتب</string>
-    <string name="payday_dialog_desc">ينص قانون العمل على دفع الأجور خلال 7 أيام عمل (باستثناء الجمعة). يمكنك أيضاً تحديد يوم ثابت خاص بمصنعك.</string>
-    <string name="payday_option_statutory">القاعدة القانونية (اليوم السابع للعمل، مادة 123)</string>
-    <string name="payday_option_custom">يوم ثابت من الشهر</string>
+    <string name="payday_dialog_title">إعدادات موعد الراتب والعرض</string>
+    <string name="payday_dialog_desc">اختر كيفية حساب موعد راتبك الشهري (باستثناء الجمعة في أيام العمل) ومتى يظهر العد التنازلي في الرئيسية.</string>
+    <string name="payday_schedule_section">طريقة حساب موعد الراتب</string>
+    <string name="payday_option_statutory">جدول تلقائي (اليوم السابع للعمل)</string>
+    <string name="payday_option_custom">تاريخ شهري ثابت (1–31)</string>
     <string name="payday_custom_day_label">يوم الشهر (1–31)</string>
     <string name="payday_custom_day_error">أدخل يوماً صحيحاً بين 1 و 31</string>
+    <string name="payday_display_mode_section">وضع عرض العد التنازلي بالرئيسية</string>
+    <string name="payday_mode_window_title">من 1 الشهر حتى يوم الراتب فقط</string>
+    <string name="payday_mode_window_desc">يظهر من أول كل شهر حتى يوم الراتب، ثم يختفي تلقائياً حتى 1 من الشهر التالي.</string>
+    <string name="payday_mode_full_title">عرض طوال الشهر</string>
+    <string name="payday_mode_full_desc">يظل ظاهراً دائماً في الرئيسية؛ وينتقل لعد الشهر التالي فور مرور يوم الراتب.</string>
+    <string name="payday_current_schedule_auto_fmt">الجدول الحالي: تلقائي (اليوم السابع للعمل • %1$s)</string>
+    <string name="payday_current_schedule_custom_fmt">الجدول الحالي: يوم %1$s من كل شهر (%2$s)</string>
+    <string name="payday_change_btn">تغيير</string>
+    <string name="payday_hidden_until_next_month_fmt">مخفي في الرئيسية بعد مرور يوم الراتب لهذا الشهر. سيظهر تلقائياً في 1 %1$s.</string>
+    <string name="payday_settings_saved_toast">تم حفظ موعد الراتب ووضع العرض</string>
 
     <string name="leave_balance_card_title_fmt">رصيد الإجازات (%1$s)</string>
     <string name="leave_casual_label">إجازة عارضة (CL)</string>
@@ -1161,8 +1172,8 @@
     <string name="payslip_budget_living">الإيجار والطعام وأخرى</string>
     <string name="payslip_budget_remaining_cash">المتبقي نقداً في اليد</string>
 
-    <string name="search_item_payday_title">العد التنازلي ليوم الراتب (مادة 123)</string>
-    <string name="search_item_payday_sub">اليوم السابع للعمل أو موعد راتب المصنع المخصص</string>
+    <string name="search_item_payday_title">العد التنازلي وجدول الراتب</string>
+    <string name="search_item_payday_sub">تحديد اليوم السابع للعمل أو تاريخ الراتب الثابت وطريقة العرض</string>
     <string name="search_item_leave_balance_title">رصيد الإجازات العارضة والمرضية</string>
     <string name="search_item_leave_balance_sub">متتبع 10 عارضة و14 مرضية والإجازة المكتسبة سنوياً</string>
     <string name="search_item_holiday_cal_title">تقويم العطلات الرسمية والمصانع</string>

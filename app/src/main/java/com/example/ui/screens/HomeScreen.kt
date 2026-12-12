@@ -62,6 +62,7 @@ import com.example.ui.theme.WarningOrange
 import com.example.ui.viewmodel.MonthlySummaryState
 import com.example.util.AnnualLeaveBalanceSummary
 import com.example.util.AppCustomizeManager
+import com.example.util.AppToastManager
 import com.example.util.EarnedLeaveSummary
 import com.example.util.LaborLawCalculator
 import com.example.util.LanguageManager
@@ -97,7 +98,7 @@ fun HomeScreen(
     onOpenGlobalSearch: () -> Unit = {},
     annualEarnedLeave: EarnedLeaveSummary = EarnedLeaveSummary(),
     onOpenServiceBenefit: (() -> Unit)? = null,
-    paydayCountdown: PaydayCountdownResult = PaydayCountdownCalculator.calculateCountdown(profile.customPayDayOfMonth),
+    paydayCountdown: PaydayCountdownResult? = null,
     annualLeaveBalance: AnnualLeaveBalanceSummary = AnnualLeaveBalanceSummary(),
     personalExpenses: List<PersonalExpenseRecord> = emptyList(),
     onUpdateCustomPayDay: (Int) -> Unit = {},
@@ -111,6 +112,16 @@ fun HomeScreen(
     val showPaydayCountdown by AppCustomizeManager.showPaydayCountdownFlow.collectAsStateWithLifecycle(
         initialValue = initialShowPayday
     )
+    val initialPaydayDisplayMode = remember { AppCustomizeManager.getPaydayDisplayMode(context) }
+    val paydayDisplayMode by AppCustomizeManager.paydayDisplayModeFlow.collectAsStateWithLifecycle(
+        initialValue = initialPaydayDisplayMode
+    )
+    val resolvedPaydayCountdown = paydayCountdown ?: remember(profile.customPayDayOfMonth, paydayDisplayMode) {
+        PaydayCountdownCalculator.calculateCountdown(
+            customPayDayOfMonth = profile.customPayDayOfMonth,
+            displayMode = paydayDisplayMode
+        )
+    }
     val initialShowLeaveBalance = remember { AppCustomizeManager.getShowLeaveBalanceCard(context) }
     val showLeaveBalanceCard by AppCustomizeManager.showLeaveBalanceCardFlow.collectAsStateWithLifecycle(
         initialValue = initialShowLeaveBalance
@@ -417,11 +428,11 @@ fun HomeScreen(
                 }
             }
 
-            // Slim 7th Working Day Payday Countdown Strip
-            if (showPaydayCountdown) {
+            // Slim Monthly Payday Countdown Strip
+            if (showPaydayCountdown && resolvedPaydayCountdown.isVisibleOnHome) {
                 item(key = "home_payday_countdown_strip") {
                     PaydayCountdownStrip(
-                        countdown = paydayCountdown,
+                        countdown = resolvedPaydayCountdown,
                         effectiveLang = effectiveLang,
                         onClick = { showPaydayPickerDialog = true }
                     )
@@ -2569,12 +2580,22 @@ fun HomeScreen(
     }
 
     if (showPaydayCountdown && showPaydayPickerDialog) {
+        val localizedCtx = remember(context, effectiveLang) {
+            LanguageManager.getLocalizedContext(context, effectiveLang)
+        }
         PaydayPickerDialog(
             currentCustomDay = profile.customPayDayOfMonth,
+            currentDisplayMode = paydayDisplayMode,
             onDismiss = { showPaydayPickerDialog = false },
             onSaveDay = { day ->
                 onUpdateCustomPayDay(day)
                 showPaydayPickerDialog = false
+            },
+            onSaveSettings = { day, mode ->
+                onUpdateCustomPayDay(day)
+                AppCustomizeManager.setPaydayDisplayMode(context, mode)
+                showPaydayPickerDialog = false
+                AppToastManager.showSuccess(localizedCtx.getString(R.string.payday_settings_saved_toast))
             }
         )
     }

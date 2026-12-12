@@ -18,6 +18,7 @@ import com.example.data.repository.OvertimeRepository
 import com.example.receiver.MyFirebaseMessagingService
 import com.example.receiver.ReminderScheduler
 import com.example.util.AnnualLeaveBalanceSummary
+import com.example.util.AppCustomizeManager
 import com.example.util.AppToastType
 import com.example.util.CloudSyncDiagnosticState
 import com.example.util.CloudSyncDiagnostics
@@ -70,6 +71,10 @@ class OvertimeViewModel(application: Application) : AndroidViewModel(application
 
     private val _uiMessage = MutableSharedFlow<UiToastEvent>(extraBufferCapacity = 1)
     val uiMessage: SharedFlow<UiToastEvent> = _uiMessage.asSharedFlow()
+
+    private val _paydayDateKey = MutableStateFlow(
+        SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+    )
 
     @Volatile
     private var isManualSignInActive = false
@@ -265,15 +270,30 @@ class OvertimeViewModel(application: Application) : AndroidViewModel(application
         )
     )
 
-    val paydayCountdown: StateFlow<PaydayCountdownResult> = userProfile
-        .map { profile ->
-            PaydayCountdownCalculator.calculateCountdown(customPayDayOfMonth = profile.customPayDayOfMonth)
+    fun refreshPaydayCalendarDate() {
+        val todayKey = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+        if (_paydayDateKey.value != todayKey) {
+            _paydayDateKey.value = todayKey
         }
-        .stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5000),
-            initialValue = PaydayCountdownCalculator.calculateCountdown(customPayDayOfMonth = 0)
+    }
+
+    val paydayCountdown: StateFlow<PaydayCountdownResult> = combine(
+        userProfile,
+        AppCustomizeManager.paydayDisplayModeFlow,
+        _paydayDateKey
+    ) { profile, displayMode, _ ->
+        PaydayCountdownCalculator.calculateCountdown(
+            customPayDayOfMonth = profile.customPayDayOfMonth,
+            displayMode = displayMode
         )
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5000),
+        initialValue = PaydayCountdownCalculator.calculateCountdown(
+            customPayDayOfMonth = 0,
+            displayMode = AppCustomizeManager.getPaydayDisplayMode(application)
+        )
+    )
 
     val previousMonthSettings: StateFlow<com.example.data.model.MonthlySalarySettings?> = repository
         .getMonthlySalarySettings(com.example.util.MonthLockPolicy.getPreviousCalendarYearMonth())

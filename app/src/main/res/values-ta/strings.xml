@@ -1033,7 +1033,7 @@
     <string name="app_customize_future_note">மேலும் தனிப்பயனாக்க விருப்பங்கள் படிப்படியாக இங்கு சேர்க்கப்படும்.</string>
     <string name="app_customize_features_section">முகப்பு &amp; காட்சி அம்சங்கள்</string>
     <string name="app_customize_feature_payday_title">சம்பள நாள் கவுண்ட்டவுன்</string>
-    <string name="app_customize_feature_payday_desc">முகப்பில் 7-வது வேலை நாள் அல்லது தனிப்பயன் சம்பள நாளைக் காட்டும். சேமித்த தேதி பாதுகாப்பாக இருக்கும்.</string>
+    <string name="app_customize_feature_payday_desc">மாதம் 1-ஆம் தேதி முதல் சம்பள நாள் வரை அல்லது மாதம் முழுவதும் முகப்பில் கவுண்ட்டவுனைக் காட்டும். சேமித்த தேதி பாதுகாப்பாக இருக்கும்.</string>
     <string name="app_customize_feature_leave_title">தற்செயல் &amp; மருத்துவ விடுப்பு அட்டை</string>
     <string name="app_customize_feature_leave_desc">முகப்பில் வருடாந்திர தற்செயல் (10), மருத்துவ (14), ஈட்டிய விடுப்பைக் காட்டும். பதிவுகள் பாதுகாப்பாக இருக்கும்.</string>
     <string name="app_customize_feature_expense_title">தனிப்பட்ட செலவு &amp; பணம் அனுப்புதல்</string>
@@ -1054,17 +1054,28 @@
     <string name="sync_diag_banner_title">தானியங்கி ஒத்திசைவு அல்லது வெளியேற்றம் நின்ற காரணம்</string>
 
     <!-- Stage 3: Payday Countdown, Leave Balance, BD Holiday Calendar & Personal Expenses -->
-    <string name="payday_strip_title_sec123">7வது வேலை நாள் சம்பள நாள்</string>
-    <string name="payday_strip_title_custom_fmt">தொழிற்சாலை சம்பள நாள் (தேதி %1$s)</string>
+    <string name="payday_strip_title_sec123">சம்பள கவுண்ட்டவுன் (7வது வேலை நாள்)</string>
+    <string name="payday_strip_title_custom_fmt">சம்பள கவுண்ட்டவுன் (மாதம் %1$s-ஆம் தேதி)</string>
     <string name="payday_countdown_today">இன்று சம்பள நாள்!</string>
     <string name="payday_countdown_days_fmt">இன்னும் %1$s வேலை நாட்கள் (%2$s)</string>
     <string name="payday_for_month_fmt">%1$s மாத சம்பளம்</string>
-    <string name="payday_dialog_title">சம்பள நாள் அமைப்பு</string>
-    <string name="payday_dialog_desc">தொழிலாளர் சட்டம் பிரிவு 123-ன்படி 7 வேலை நாட்களுக்குள் (வெள்ளி தவிர்த்து) சம்பளம் வழங்க வேண்டும். உங்கள் தொழிற்சாலையின் நிலையான தேதியையும் அமைக்கலாம்.</string>
-    <string name="payday_option_statutory">சட்ட விதி (7வது வேலை நாள், பிரிவு 123)</string>
-    <string name="payday_option_custom">மாதத்தின் நிலையான தேதி</string>
+    <string name="payday_dialog_title">சம்பள தேதி மற்றும் காட்சி அமைப்பு</string>
+    <string name="payday_dialog_desc">மாதாந்திர சம்பள தேதி எவ்வாறு கணக்கிடப்பட வேண்டும் (வேலை நாட்களில் வெள்ளி தவிர்த்து) மற்றும் முகப்பில் எப்போது காட்டப்பட வேண்டும் என்பதைத் தேர்ந்தெடுக்கவும்.</string>
+    <string name="payday_schedule_section">சம்பள தேதி கணக்கீட்டு முறை</string>
+    <string name="payday_option_statutory">தானியங்கி அட்டவணை (7வது வேலை நாள்)</string>
+    <string name="payday_option_custom">நிலையான மாதாந்திர தேதி (1–31)</string>
     <string name="payday_custom_day_label">மாதத் தேதி (1–31)</string>
     <string name="payday_custom_day_error">1 முதல் 31-க்குள் சரியான தேதியை உள்ளிடவும்</string>
+    <string name="payday_display_mode_section">முகப்பு கவுண்ட்டவுன் காட்சி முறை</string>
+    <string name="payday_mode_window_title">1-ஆம் தேதி முதல் சம்பள நாள் வரை</string>
+    <string name="payday_mode_window_desc">ஒவ்வொரு மாதமும் 1-ஆம் தேதி முதல் சம்பள நாள் வரை காட்டும்; பிறகு அடுத்த மாதம் 1-ஆம் தேதி வரை தானாக மறையும்.</string>
+    <string name="payday_mode_full_title">மாதம் முழுவதும் காட்டு</string>
+    <string name="payday_mode_full_desc">முகப்பில் எப்போதும் காட்டும்; சம்பள நாளுக்குப் பிறகு உடனே அடுத்த மாத கவுண்ட்டவுன் தொடங்கும்.</string>
+    <string name="payday_current_schedule_auto_fmt">தற்போதைய அட்டவணை: தானியங்கி (7வது வேலை நாள் • %1$s)</string>
+    <string name="payday_current_schedule_custom_fmt">தற்போதைய அட்டவணை: ஒவ்வொரு மாதமும் %1$s-ஆம் தேதி (%2$s)</string>
+    <string name="payday_change_btn">மாற்று</string>
+    <string name="payday_hidden_until_next_month_fmt">இந்த மாத சம்பள நாளுக்குப் பிறகு முகப்பில் மறைக்கப்பட்டுள்ளது. %1$s 1-ஆம் தேதி தானாக மீண்டும் தோன்றும்.</string>
+    <string name="payday_settings_saved_toast">சம்பள தேதி மற்றும் காட்சி முறை சேமிக்கப்பட்டது</string>
 
     <string name="leave_balance_card_title_fmt">விடுப்பு இருப்பு (%1$s)</string>
     <string name="leave_casual_label">சாதாரண விடுப்பு (CL)</string>
@@ -1161,8 +1172,8 @@
     <string name="payslip_budget_living">வாடகை, உணவு &amp; மற்றவை</string>
     <string name="payslip_budget_remaining_cash">கையில் மீதமுள்ள பணம்</string>
 
-    <string name="search_item_payday_title">சம்பள நாள் கவுண்ட்டவுன் (பிரிவு 123)</string>
-    <string name="search_item_payday_sub">7வது வேலை நாள் அல்லது தொழிற்சாலை சம்பள தேதி</string>
+    <string name="search_item_payday_title">சம்பள கவுண்ட்டவுன் &amp; தேதி அமைப்பு</string>
+    <string name="search_item_payday_sub">7வது வேலை நாள் அல்லது நிலையான சம்பள தேதி &amp; காட்சி முறையை அமைக்கவும்</string>
     <string name="search_item_leave_balance_title">தற்செயல் &amp; மருத்துவ விடுப்பு இருப்பு</string>
     <string name="search_item_leave_balance_sub">ஆண்டு 10 தற்செயல், 14 மருத்துவ &amp; ஈட்டிய விடுப்பு</string>
     <string name="search_item_holiday_cal_title">அரசு &amp; RMG விடுமுறை நாட்காட்டி</string>

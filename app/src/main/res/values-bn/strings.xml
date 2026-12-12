@@ -1053,7 +1053,7 @@
     <string name="app_customize_future_note">পর্যায়ক্রমে এখানে আরও কাস্টমাইজ অপশন যুক্ত হবে।</string>
     <string name="app_customize_features_section">হোম ও ডিসপ্লে ফিচার</string>
     <string name="app_customize_feature_payday_title">বেতন কাউন্টডাউন স্ট্রিপ</string>
-    <string name="app_customize_feature_payday_desc">হোমে ৭ম কর্মদিবস বা কাস্টম বেতনের দিন গণনা দেখাবে। সেভ করা তারিখ অক্ষত থাকবে।</string>
+    <string name="app_customize_feature_payday_desc">মাসের ১ তারিখ থেকে বেতনের দিন পর্যন্ত বা পুরো মাস হোমে বেতন কাউন্টডাউন দেখাবে। সেভ করা তারিখ অক্ষত থাকবে।</string>
     <string name="app_customize_feature_leave_title">নৈমিত্তিক ও চিকিৎসা ছুটির কার্ড</string>
     <string name="app_customize_feature_leave_desc">হোমে বার্ষিক নৈমিত্তিক (১০), চিকিৎসা (১৪) ও অর্জিত ছুটির হিসাব দেখাবে। রেকর্ড অক্ষত থাকবে।</string>
     <string name="app_customize_feature_expense_title">ব্যক্তিগত খরচ ও বাড়িতে টাকা</string>
@@ -1074,17 +1074,28 @@
     <string name="sync_diag_banner_title">কেন সিঙ্ক বা লগআউট আটকেছে</string>
 
     <!-- Stage 3: Payday Countdown, Leave Balance, BD Holiday Calendar & Personal Expenses -->
-    <string name="payday_strip_title_sec123">৭ম কর্মদিবসে বেতন</string>
-    <string name="payday_strip_title_custom_fmt">কারখানার বেতন দিন (%1$s তারিখ)</string>
+    <string name="payday_strip_title_sec123">বেতন কাউন্টডাউন (৭ম কর্মদিবস)</string>
+    <string name="payday_strip_title_custom_fmt">বেতন কাউন্টডাউন (প্রতি মাসের %1$s তারিখ)</string>
     <string name="payday_countdown_today">আজ বেতন পাওয়ার দিন!</string>
     <string name="payday_countdown_days_fmt">আর %1$s কর্মদিবস বাকি (%2$s)</string>
     <string name="payday_for_month_fmt">%1$s মাসের বেতন</string>
-    <string name="payday_dialog_title">বেতন পাওয়ার তারিখ সেটিং</string>
-    <string name="payday_dialog_desc">বাংলাদেশ শ্রম আইন ধারা ১২৩ অনুযায়ী মাস শেষের ৭ কর্মদিবসের (শুক্রবার বাদে) মধ্যে বেতন পরিশোধ বাধ্যতামূলক। চাইলে আপনার কারখানার নির্দিষ্ট তারিখ সেট করতে পারেন।</string>
-    <string name="payday_option_statutory">আইন অনুযায়ী (৭ম কর্মদিবস, ধারা ১২৩)</string>
-    <string name="payday_option_custom">কাস্টম নির্দিষ্ট তারিখ</string>
+    <string name="payday_dialog_title">বেতনের তারিখ ও প্রদর্শন সেটিংস</string>
+    <string name="payday_dialog_desc">প্রতি মাসে আপনার বেতনের তারিখ কীভাবে হিসাব হবে (কর্মদিবসে শুক্রবার বাদে) এবং হোমে কখন কাউন্টডাউন দেখাবে তা বেছে নিন।</string>
+    <string name="payday_schedule_section">বেতনের তারিখ হিসাব পদ্ধতি</string>
+    <string name="payday_option_statutory">স্বয়ংক্রিয় শিডিউল (৭ম কর্মদিবস)</string>
+    <string name="payday_option_custom">নির্ধারিত মাসিক তারিখ (১–৩১)</string>
     <string name="payday_custom_day_label">মাসের তারিখ (১–৩১)</string>
     <string name="payday_custom_day_error">১ থেকে ৩১-এর মধ্যে সঠিক তারিখ লিখুন</string>
+    <string name="payday_display_mode_section">হোম কাউন্টডাউন প্রদর্শনের ধরন</string>
+    <string name="payday_mode_window_title">১ তারিখ থেকে বেতনের দিন পর্যন্ত</string>
+    <string name="payday_mode_window_desc">প্রতি মাসের ১ তারিখ থেকে বেতনের দিন পর্যন্ত দেখাবে, এরপর পরের মাসের ১ তারিখ পর্যন্ত স্বয়ংক্রিয়ভাবে লুকানো থাকবে।</string>
+    <string name="payday_mode_full_title">পুরো মাস জুড়ে দেখান</string>
+    <string name="payday_mode_full_desc">সবসময় হোমে দেখাবে; বেতনের দিন পার হলেই পরের মাসের কাউন্টডাউন শুরু হবে।</string>
+    <string name="payday_current_schedule_auto_fmt">বর্তমান শিডিউল: স্বয়ংক্রিয় (৭ম কর্মদিবস • %1$s)</string>
+    <string name="payday_current_schedule_custom_fmt">বর্তমান শিডিউল: প্রতি মাসের %1$s তারিখ (%2$s)</string>
+    <string name="payday_change_btn">পরিবর্তন</string>
+    <string name="payday_hidden_until_next_month_fmt">এই মাসের বেতনের দিন পার হওয়ায় হোমে লুকানো আছে। %1$s-এর ১ তারিখে স্বয়ংক্রিয়ভাবে আবার দেখাবে।</string>
+    <string name="payday_settings_saved_toast">বেতনের তারিখ ও প্রদর্শনের ধরন সেভ হয়েছে</string>
 
     <string name="leave_balance_card_title_fmt">ছুটির ব্যালেন্স (%1$s)</string>
     <string name="leave_casual_label">নৈমিত্তিক ছুটি (CL)</string>
@@ -1181,8 +1192,8 @@
     <string name="payslip_budget_living">ভাড়া, বাজার ও অন্যান্য</string>
     <string name="payslip_budget_remaining_cash">হাতে থাকা অবশিষ্ট টাকা</string>
 
-    <string name="search_item_payday_title">বেতন কাউন্টডাউন (ধারা ১২৩)</string>
-    <string name="search_item_payday_sub">৭ম কর্মদিবস বা কারখানার নির্ধারিত বেতন তারিখ</string>
+    <string name="search_item_payday_title">বেতন কাউন্টডাউন ও তারিখ সেটিংস</string>
+    <string name="search_item_payday_sub">৭ম কর্মদিবস বা নির্ধারিত বেতনের তারিখ ও প্রদর্শনের ধরন ঠিক করুন</string>
     <string name="search_item_leave_balance_title">নৈমিত্তিক ও চিকিৎসা ছুটির ব্যালেন্স</string>
     <string name="search_item_leave_balance_sub">বার্ষিক ১০ দিন নৈমিত্তিক, ১৪ দিন চিকিৎসা ও অর্জিত ছুটি</string>
     <string name="search_item_holiday_cal_title">সরকারি ও গার্মেন্টস ছুটির ক্যালেন্ডার</string>

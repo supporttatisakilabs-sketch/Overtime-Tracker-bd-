@@ -71,6 +71,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -92,6 +93,7 @@ import com.example.util.LanguageManager
 import com.example.util.LeaveBalanceAndHolidayCalculator
 import com.example.util.LeaveCategory
 import com.example.util.PaydayCountdownResult
+import com.example.util.PaydayDisplayMode
 import com.example.util.ResponsiveUtils
 
 enum class PersonalExpenseCategoryOption(
@@ -248,14 +250,17 @@ fun PaydayCountdownStrip(
 @Composable
 fun PaydayPickerDialog(
     currentCustomDay: Int,
+    currentDisplayMode: PaydayDisplayMode = PaydayDisplayMode.PAYDAY_WINDOW_ONLY,
     onDismiss: () -> Unit,
-    onSaveDay: (Int) -> Unit
+    onSaveDay: (Int) -> Unit = {},
+    onSaveSettings: ((Int, PaydayDisplayMode) -> Unit)? = null
 ) {
     val spacing = ResponsiveUtils.rememberAppSpacing()
     var useCustom by remember(currentCustomDay) { mutableStateOf(currentCustomDay in 1..31) }
     var customDayText by remember(currentCustomDay) {
         mutableStateOf(if (currentCustomDay in 1..31) currentCustomDay.toString() else "10")
     }
+    var selectedMode by remember(currentDisplayMode) { mutableStateOf(currentDisplayMode) }
     var showError by remember { mutableStateOf(false) }
 
     BackHandler { onDismiss() }
@@ -284,11 +289,21 @@ fun PaydayPickerDialog(
             }
         },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
                 Text(
                     text = stringResource(R.string.payday_dialog_desc),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                Text(
+                    text = stringResource(R.string.payday_schedule_section),
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary
                 )
 
                 Surface(
@@ -299,7 +314,7 @@ fun PaydayPickerDialog(
                         .fillMaxWidth()
                         .heightIn(min = 48.dp)
                         .clip(RoundedCornerShape(spacing.subCardRadius))
-                        .clickable {
+                        .clickable(role = Role.RadioButton) {
                             useCustom = false
                             showError = false
                         }
@@ -311,12 +326,9 @@ fun PaydayPickerDialog(
                     ) {
                         RadioButton(
                             selected = !useCustom,
-                            onClick = {
-                                useCustom = false
-                                showError = false
-                            }
+                            onClick = null
                         )
-                        Spacer(modifier = Modifier.width(6.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = stringResource(R.string.payday_option_statutory),
                             style = MaterialTheme.typography.bodyMedium,
@@ -333,7 +345,7 @@ fun PaydayPickerDialog(
                         .fillMaxWidth()
                         .heightIn(min = 48.dp)
                         .clip(RoundedCornerShape(spacing.subCardRadius))
-                        .clickable { useCustom = true }
+                        .clickable(role = Role.RadioButton) { useCustom = true }
                         .testTag("payday_option_custom")
                 ) {
                     Row(
@@ -342,9 +354,9 @@ fun PaydayPickerDialog(
                     ) {
                         RadioButton(
                             selected = useCustom,
-                            onClick = { useCustom = true }
+                            onClick = null
                         )
-                        Spacer(modifier = Modifier.width(6.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = stringResource(R.string.payday_option_custom),
                             style = MaterialTheme.typography.bodyMedium,
@@ -375,20 +387,51 @@ fun PaydayPickerDialog(
                             .testTag("payday_custom_day_input")
                     )
                 }
+
+                HorizontalDivider(
+                    thickness = 0.8.dp,
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                    modifier = Modifier.padding(vertical = 2.dp)
+                )
+
+                Text(
+                    text = stringResource(R.string.payday_display_mode_section),
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary
+                )
+
+                PaydayDisplayModeOptionCard(
+                    title = stringResource(R.string.payday_mode_window_title),
+                    subtitle = stringResource(R.string.payday_mode_window_desc),
+                    badgeText = stringResource(R.string.app_customize_default_badge),
+                    selected = selectedMode == PaydayDisplayMode.PAYDAY_WINDOW_ONLY,
+                    onClick = { selectedMode = PaydayDisplayMode.PAYDAY_WINDOW_ONLY },
+                    modifier = Modifier.testTag("payday_mode_window_only")
+                )
+
+                PaydayDisplayModeOptionCard(
+                    title = stringResource(R.string.payday_mode_full_title),
+                    subtitle = stringResource(R.string.payday_mode_full_desc),
+                    badgeText = null,
+                    selected = selectedMode == PaydayDisplayMode.FULL_MONTH,
+                    onClick = { selectedMode = PaydayDisplayMode.FULL_MONTH },
+                    modifier = Modifier.testTag("payday_mode_full_month")
+                )
             }
         },
         confirmButton = {
             Button(
                 onClick = {
-                    if (!useCustom) {
-                        onSaveDay(0)
-                    } else {
-                        val parsed = LaborLawCalculator.parseLocalizedDouble(customDayText).toInt()
-                        if (parsed in 1..31) {
-                            onSaveDay(parsed)
+                    val resolvedDay = if (!useCustom) 0 else LaborLawCalculator.parseLocalizedDouble(customDayText).toInt()
+                    if (!useCustom || resolvedDay in 1..31) {
+                        if (onSaveSettings != null) {
+                            onSaveSettings(resolvedDay, selectedMode)
                         } else {
-                            showError = true
+                            onSaveDay(resolvedDay)
                         }
+                    } else {
+                        showError = true
                     }
                 },
                 modifier = Modifier
@@ -407,6 +450,80 @@ fun PaydayPickerDialog(
             }
         }
     )
+}
+
+@Composable
+private fun PaydayDisplayModeOptionCard(
+    title: String,
+    subtitle: String,
+    badgeText: String?,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val spacing = ResponsiveUtils.rememberAppSpacing()
+    Surface(
+        shape = RoundedCornerShape(spacing.subCardRadius),
+        color = if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+        else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
+        border = if (selected) {
+            BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f))
+        } else null,
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .clip(RoundedCornerShape(spacing.subCardRadius))
+            .clickable(role = Role.RadioButton, onClick = onClick)
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            RadioButton(
+                selected = selected,
+                onClick = null
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    if (!badgeText.isNullOrBlank()) {
+                        Surface(
+                            shape = RoundedCornerShape(5.dp),
+                            color = MaterialTheme.colorScheme.secondaryContainer
+                        ) {
+                            Text(
+                                text = badgeText,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontSize = 9.5.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
+                            )
+                        }
+                    }
+                }
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    fontSize = 11.sp,
+                    lineHeight = 14.5.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
 }
 
 @Composable

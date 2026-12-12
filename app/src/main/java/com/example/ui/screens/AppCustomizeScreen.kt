@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -31,12 +32,15 @@ import androidx.compose.material.icons.filled.AccessTime
 import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.EventAvailable
 import androidx.compose.material.icons.filled.FlashOn
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.MedicalServices
 import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material.icons.filled.RadioButtonUnchecked
+import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -46,7 +50,10 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.semantics.Role
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -66,21 +73,32 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
 import com.example.ui.components.AutoFitSingleLineText
+import com.example.ui.components.PaydayPickerDialog
 import com.example.util.AppCustomizeManager
 import com.example.util.AppToastManager
+import com.example.util.LaborLawCalculator
 import com.example.util.LanguageManager
 import com.example.util.OtEntryInputMode
 import com.example.util.OtListDisplayMode
+import com.example.util.PaydayCountdownCalculator
+import com.example.util.PaydayCountdownResult
+import com.example.util.PaydayDisplayMode
+import java.util.Date
 
 @Composable
 fun AppCustomizeScreen(
     effectiveLang: String,
+    customPayDayOfMonth: Int = 0,
+    paydayCountdown: PaydayCountdownResult? = null,
+    onUpdateCustomPayDay: ((Int) -> Unit)? = null,
+    onWindowDialogVisibilityChanged: (Boolean) -> Unit = {},
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
     val localizedCtx = remember(context, effectiveLang) {
         LanguageManager.getLocalizedContext(context, effectiveLang)
     }
+    val isBnDigits = LanguageManager.isBengaliDigits(effectiveLang)
 
     val initialDisplayMode = remember { AppCustomizeManager.getOtDisplayMode(context) }
     val selectedDisplayMode by AppCustomizeManager.otDisplayModeFlow.collectAsStateWithLifecycle(
@@ -96,6 +114,39 @@ fun AppCustomizeScreen(
     val showPaydayCountdown by AppCustomizeManager.showPaydayCountdownFlow.collectAsStateWithLifecycle(
         initialValue = initialPayday
     )
+
+    val initialPaydayMode = remember { AppCustomizeManager.getPaydayDisplayMode(context) }
+    val selectedPaydayMode by AppCustomizeManager.paydayDisplayModeFlow.collectAsStateWithLifecycle(
+        initialValue = initialPaydayMode
+    )
+
+    val effectiveCountdown = remember(paydayCountdown, customPayDayOfMonth, selectedPaydayMode) {
+        if (
+            paydayCountdown != null &&
+            paydayCountdown.displayMode == selectedPaydayMode &&
+            paydayCountdown.isCustomDay == (customPayDayOfMonth in 1..31)
+        ) {
+            paydayCountdown
+        } else {
+            PaydayCountdownCalculator.calculateCountdown(
+                customPayDayOfMonth = customPayDayOfMonth,
+                todayDate = Date(),
+                displayMode = selectedPaydayMode
+            )
+        }
+    }
+
+    var showPaydayScheduleDialog by remember { mutableStateOf(false) }
+
+    LaunchedEffect(showPaydayCountdown) {
+        if (!showPaydayCountdown) showPaydayScheduleDialog = false
+    }
+    LaunchedEffect(showPaydayScheduleDialog) {
+        onWindowDialogVisibilityChanged(showPaydayScheduleDialog)
+    }
+    DisposableEffect(Unit) {
+        onDispose { onWindowDialogVisibilityChanged(false) }
+    }
 
     val initialLeaveBalance = remember { AppCustomizeManager.getShowLeaveBalanceCard(context) }
     val showLeaveBalanceCard by AppCustomizeManager.showLeaveBalanceCardFlow.collectAsStateWithLifecycle(
@@ -128,7 +179,7 @@ fun AppCustomizeScreen(
         AppToastManager.showSuccess(msg)
     }
 
-    BackHandler {
+    BackHandler(enabled = !showPaydayScheduleDialog) {
         onBack()
     }
 
@@ -324,6 +375,208 @@ fun AppCustomizeScreen(
                         },
                         testTag = "app_customize_toggle_payday"
                     )
+                    AnimatedVisibility(visible = showPaydayCountdown) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 12.dp, end = 12.dp, bottom = 10.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            val formattedTargetDate = remember(effectiveCountdown.targetPayDate, isBnDigits) {
+                                if (isBnDigits) {
+                                    LaborLawCalculator.toBengaliDigits(effectiveCountdown.targetPayDate)
+                                } else {
+                                    effectiveCountdown.targetPayDate
+                                }
+                            }
+                            val scheduleSummaryText = if (customPayDayOfMonth in 1..31) {
+                                val dayStr = LaborLawCalculator.formatNumber(
+                                    customPayDayOfMonth.toDouble(),
+                                    isBnDigits,
+                                    0
+                                )
+                                stringResource(
+                                    R.string.payday_current_schedule_custom_fmt,
+                                    dayStr,
+                                    formattedTargetDate
+                                )
+                            } else {
+                                stringResource(
+                                    R.string.payday_current_schedule_auto_fmt,
+                                    formattedTargetDate
+                                )
+                            }
+
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
+                                border = BorderStroke(
+                                    0.7.dp,
+                                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+                                ),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .padding(end = 6.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Schedule,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        Text(
+                                            text = scheduleSummaryText,
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontSize = 11.5.sp,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                    if (onUpdateCustomPayDay != null) {
+                                        TextButton(
+                                            onClick = { showPaydayScheduleDialog = true },
+                                            modifier = Modifier
+                                                .heightIn(min = 48.dp)
+                                                .testTag("app_customize_payday_change_btn")
+                                        ) {
+                                            Text(
+                                                text = stringResource(R.string.payday_change_btn),
+                                                fontWeight = FontWeight.Bold,
+                                                fontSize = 12.sp
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
+                            Text(
+                                text = stringResource(R.string.payday_display_mode_section),
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.padding(horizontal = 4.dp)
+                            )
+
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = MaterialTheme.colorScheme.surface,
+                                border = BorderStroke(
+                                    0.7.dp,
+                                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                                ),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(modifier = Modifier.fillMaxWidth()) {
+                                    CustomizeOptionRow(
+                                        icon = Icons.Default.Schedule,
+                                        title = stringResource(R.string.payday_mode_window_title),
+                                        subtitle = stringResource(R.string.payday_mode_window_desc),
+                                        badgeText = stringResource(R.string.app_customize_default_badge),
+                                        selected = selectedPaydayMode == PaydayDisplayMode.PAYDAY_WINDOW_ONLY,
+                                        onClick = {
+                                            if (selectedPaydayMode != PaydayDisplayMode.PAYDAY_WINDOW_ONLY) {
+                                                AppCustomizeManager.setPaydayDisplayMode(
+                                                    context,
+                                                    PaydayDisplayMode.PAYDAY_WINDOW_ONLY
+                                                )
+                                                showInstantToast(
+                                                    localizedCtx.getString(R.string.payday_mode_window_title)
+                                                )
+                                            }
+                                        },
+                                        testTag = "app_customize_payday_mode_window"
+                                    )
+                                    HorizontalDivider(
+                                        thickness = 0.6.dp,
+                                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
+                                        modifier = Modifier.padding(start = 52.dp, end = 12.dp)
+                                    )
+                                    CustomizeOptionRow(
+                                        icon = Icons.Default.DateRange,
+                                        title = stringResource(R.string.payday_mode_full_title),
+                                        subtitle = stringResource(R.string.payday_mode_full_desc),
+                                        badgeText = null,
+                                        selected = selectedPaydayMode == PaydayDisplayMode.FULL_MONTH,
+                                        onClick = {
+                                            if (selectedPaydayMode != PaydayDisplayMode.FULL_MONTH) {
+                                                AppCustomizeManager.setPaydayDisplayMode(
+                                                    context,
+                                                    PaydayDisplayMode.FULL_MONTH
+                                                )
+                                                showInstantToast(
+                                                    localizedCtx.getString(R.string.payday_mode_full_title)
+                                                )
+                                            }
+                                        },
+                                        testTag = "app_customize_payday_mode_full"
+                                    )
+                                }
+                            }
+
+                            if (
+                                !effectiveCountdown.isVisibleOnHome &&
+                                selectedPaydayMode == PaydayDisplayMode.PAYDAY_WINDOW_ONLY &&
+                                effectiveCountdown.nextResumeYearMonth.isNotBlank()
+                            ) {
+                                val nextMonthLabel = remember(
+                                    effectiveCountdown.nextResumeYearMonth,
+                                    effectiveLang
+                                ) {
+                                    LanguageManager.formatYearMonth(
+                                        effectiveCountdown.nextResumeYearMonth,
+                                        effectiveLang
+                                    )
+                                }
+                                Surface(
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.45f),
+                                    border = BorderStroke(
+                                        0.7.dp,
+                                        MaterialTheme.colorScheme.secondary.copy(alpha = 0.35f)
+                                    ),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("app_customize_payday_hidden_note")
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Info,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.secondary,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        Text(
+                                            text = stringResource(
+                                                R.string.payday_hidden_until_next_month_fmt,
+                                                nextMonthLabel
+                                            ),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            fontSize = 11.sp,
+                                            lineHeight = 14.5.sp,
+                                            color = MaterialTheme.colorScheme.onSecondaryContainer
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
                     HorizontalDivider(
                         thickness = 0.6.dp,
                         color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
@@ -385,6 +638,24 @@ fun AppCustomizeScreen(
                 )
             }
         }
+    }
+
+    if (showPaydayScheduleDialog && onUpdateCustomPayDay != null) {
+        PaydayPickerDialog(
+            currentCustomDay = customPayDayOfMonth,
+            currentDisplayMode = selectedPaydayMode,
+            onDismiss = { showPaydayScheduleDialog = false },
+            onSaveDay = { day ->
+                onUpdateCustomPayDay(day)
+                showPaydayScheduleDialog = false
+            },
+            onSaveSettings = { day, mode ->
+                onUpdateCustomPayDay(day)
+                AppCustomizeManager.setPaydayDisplayMode(context, mode)
+                showPaydayScheduleDialog = false
+                AppToastManager.showSuccess(localizedCtx.getString(R.string.payday_settings_saved_toast))
+            }
+        )
     }
 }
 

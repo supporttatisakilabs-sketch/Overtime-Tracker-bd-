@@ -16,10 +16,12 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToKey
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.model.OvertimeRecord
 import com.example.data.model.UserProfile
+import com.example.ui.components.PaydayPickerDialog
 import com.example.ui.screens.OtListScreen
 import com.example.ui.screens.ProfileGoogleAccountSection
 import com.example.ui.screens.ProfileScreen
@@ -30,9 +32,13 @@ import com.example.util.GlobalSearchEngine
 import com.example.util.LanguageManager
 import com.example.util.OtEntryInputMode
 import com.example.util.OtListDisplayMode
+import com.example.util.PaydayCountdownCalculator
+import com.example.util.PaydayDisplayMode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import java.text.SimpleDateFormat
+import java.util.Locale
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -496,10 +502,30 @@ class AppCustomizeAndOtListTest {
         assertTrue(AppCustomizeManager.showPersonalExpenseCardFlow.value)
         assertTrue(AppCustomizeManager.getShowBdHolidayHighlights(context))
         assertTrue(AppCustomizeManager.showBdHolidayHighlightsFlow.value)
+        assertEquals(PaydayDisplayMode.PAYDAY_WINDOW_ONLY, AppCustomizeManager.getPaydayDisplayMode(context))
+        assertEquals(PaydayDisplayMode.PAYDAY_WINDOW_ONLY, AppCustomizeManager.paydayDisplayModeFlow.value)
+    }
+
+    @Test
+    fun appCustomizeManager_paydayDisplayModeDefaultsWindowOnly_persistsAndResets() {
+        assertEquals(PaydayDisplayMode.PAYDAY_WINDOW_ONLY, AppCustomizeManager.getPaydayDisplayMode(context))
+        assertEquals(PaydayDisplayMode.PAYDAY_WINDOW_ONLY, AppCustomizeManager.paydayDisplayModeFlow.value)
+
+        AppCustomizeManager.setPaydayDisplayMode(context, PaydayDisplayMode.FULL_MONTH)
+        assertEquals(PaydayDisplayMode.FULL_MONTH, AppCustomizeManager.getPaydayDisplayMode(context))
+        assertEquals(PaydayDisplayMode.FULL_MONTH, AppCustomizeManager.paydayDisplayModeFlow.value)
+
+        AppCustomizeManager.resetToDefault(context)
+        assertEquals(PaydayDisplayMode.PAYDAY_WINDOW_ONLY, AppCustomizeManager.getPaydayDisplayMode(context))
+        assertEquals(PaydayDisplayMode.PAYDAY_WINDOW_ONLY, AppCustomizeManager.paydayDisplayModeFlow.value)
     }
 
     @Test
     fun appCustomizeScreen_rendersAndTogglesAllFourFeatureSwitchesAcrossLocales() {
+        val forbiddenPaydayTerms = listOf(
+            "123", "১২৩", "sec 123", "section 123", "labour act", "labor act", "statutory",
+            "শ্রম আইন", "ধারা", "আইন অনুযায়ী", "कानूनी", "धारा", "பிரிவு", "சட்ட விதி", "مادة", "قانون"
+        )
         listOf("en", "bn", "hi", "ta", "ar").forEach { tag ->
             val lctx = LanguageManager.getLocalizedContext(context, tag)
             assertTrue(lctx.getString(R.string.app_customize_features_section).isNotBlank())
@@ -514,6 +540,38 @@ class AppCustomizeAndOtListTest {
             assertTrue(lctx.getString(R.string.app_customize_toggle_on_fmt, "Test").isNotBlank())
             assertTrue(lctx.getString(R.string.app_customize_toggle_off_fmt, "Test").isNotBlank())
             assertTrue(lctx.getString(R.string.app_customize_data_safe_note).isNotBlank())
+
+            val paydayStrings = listOf(
+                lctx.getString(R.string.payday_strip_title_sec123),
+                lctx.getString(R.string.payday_strip_title_custom_fmt, "10"),
+                lctx.getString(R.string.payday_dialog_title),
+                lctx.getString(R.string.payday_dialog_desc),
+                lctx.getString(R.string.payday_schedule_section),
+                lctx.getString(R.string.payday_option_statutory),
+                lctx.getString(R.string.payday_option_custom),
+                lctx.getString(R.string.payday_display_mode_section),
+                lctx.getString(R.string.payday_mode_window_title),
+                lctx.getString(R.string.payday_mode_window_desc),
+                lctx.getString(R.string.payday_mode_full_title),
+                lctx.getString(R.string.payday_mode_full_desc),
+                lctx.getString(R.string.payday_current_schedule_auto_fmt, "2026-04-08"),
+                lctx.getString(R.string.payday_current_schedule_custom_fmt, "10", "2026-04-10"),
+                lctx.getString(R.string.payday_change_btn),
+                lctx.getString(R.string.payday_hidden_until_next_month_fmt, "May 2026"),
+                lctx.getString(R.string.payday_settings_saved_toast),
+                lctx.getString(R.string.search_item_payday_title),
+                lctx.getString(R.string.search_item_payday_sub)
+            )
+            paydayStrings.forEach { text ->
+                assertTrue("Blank payday string for locale=$tag", text.isNotBlank())
+                val lower = text.lowercase(Locale.US)
+                forbiddenPaydayTerms.forEach { bad ->
+                    assertFalse(
+                        "Unexpected legal/section term '$bad' in locale=$tag text='$text'",
+                        lower.contains(bad.lowercase(Locale.US))
+                    )
+                }
+            }
         }
 
         composeTestRule.setContent {
@@ -563,6 +621,12 @@ class AppCustomizeAndOtListTest {
             earnedAccrued = 4,
             earnedUsed = 1
         )
+        val april10Date = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply { isLenient = false }.parse("2026-04-10")!!
+        val inWindowCountdown = PaydayCountdownCalculator.calculateCountdown(
+            customPayDayOfMonth = 12,
+            todayDate = april10Date,
+            displayMode = PaydayDisplayMode.PAYDAY_WINDOW_ONLY
+        )
 
         composeTestRule.setContent {
             MaterialTheme {
@@ -579,6 +643,7 @@ class AppCustomizeAndOtListTest {
                     onEditTargetClick = {},
                     onRecordClick = {},
                     onViewAllClick = {},
+                    paydayCountdown = inWindowCountdown,
                     annualLeaveBalance = sampleLeaveBalance
                 )
             }
@@ -615,6 +680,115 @@ class AppCustomizeAndOtListTest {
         composeTestRule.onNodeWithTag("payday_countdown_strip").assertIsDisplayed()
         composeTestRule.onNodeWithTag("home_screen").performScrollToKey("home_annual_leave_balance_card")
         composeTestRule.onNodeWithTag("annual_leave_balance_card").assertIsDisplayed()
+    }
+
+    @Test
+    fun homeScreen_paydayDisplayMode_hidesAfterPaydayByDefaultAndShowsInFullMonth() {
+        val sampleProfile = UserProfile(
+            userName = "Karim",
+            basicSalary = 12_000.0,
+            customPayDayOfMonth = 10
+        )
+        val apr15 = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply { isLenient = false }.parse("2026-04-15")!!
+        val hiddenWindowResult = PaydayCountdownCalculator.calculateCountdown(10, apr15, PaydayDisplayMode.PAYDAY_WINDOW_ONLY)
+        val fullMonthResult = PaydayCountdownCalculator.calculateCountdown(10, apr15, PaydayDisplayMode.FULL_MONTH)
+
+        var activeCountdown by mutableStateOf(hiddenWindowResult)
+        composeTestRule.setContent {
+            MaterialTheme {
+                com.example.ui.screens.HomeScreen(
+                    selectedMonth = "2026-04",
+                    summary = com.example.ui.viewmodel.MonthlySummaryState(),
+                    profile = sampleProfile,
+                    recentRecords = emptyList(),
+                    effectiveLang = "bn",
+                    onPreviousMonth = {},
+                    onNextMonth = {},
+                    onOpenLanguagePicker = {},
+                    onQuickAddOtClick = {},
+                    onEditTargetClick = {},
+                    onRecordClick = {},
+                    onViewAllClick = {},
+                    paydayCountdown = activeCountdown
+                )
+            }
+        }
+        composeTestRule.waitForIdle()
+        assertTrue(composeTestRule.onAllNodesWithTag("payday_countdown_strip").fetchSemanticsNodes().isEmpty())
+
+        composeTestRule.runOnIdle {
+            activeCountdown = fullMonthResult
+        }
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("home_screen").performScrollToKey("home_payday_countdown_strip")
+        composeTestRule.onNodeWithTag("payday_countdown_strip").assertIsDisplayed()
+    }
+
+    @Test
+    fun appCustomizeScreen_paydayDisplayModeAndHiddenHelperNote_renderAndSwitchCleanly() {
+        val apr15 = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply { isLenient = false }.parse("2026-04-15")!!
+        val postPaydayResult = PaydayCountdownCalculator.calculateCountdown(10, apr15, PaydayDisplayMode.PAYDAY_WINDOW_ONLY)
+
+        composeTestRule.setContent {
+            MaterialTheme {
+                com.example.ui.screens.AppCustomizeScreen(
+                    effectiveLang = "bn",
+                    customPayDayOfMonth = 10,
+                    paydayCountdown = postPaydayResult,
+                    onUpdateCustomPayDay = {},
+                    onBack = {}
+                )
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithTag("app_customize_payday_change_btn")
+            .performScrollTo()
+            .assertIsDisplayed()
+        composeTestRule.onNodeWithTag("app_customize_payday_mode_window")
+            .performScrollTo()
+            .assertIsDisplayed()
+        composeTestRule.onNodeWithTag("app_customize_payday_hidden_note")
+            .performScrollTo()
+            .assertIsDisplayed()
+
+        composeTestRule.onNodeWithTag("app_customize_payday_mode_full")
+            .performScrollTo()
+            .performClick()
+        composeTestRule.waitForIdle()
+
+        assertEquals(PaydayDisplayMode.FULL_MONTH, AppCustomizeManager.getPaydayDisplayMode(context))
+        assertTrue(composeTestRule.onAllNodesWithTag("app_customize_payday_hidden_note").fetchSemanticsNodes().isEmpty())
+    }
+
+    @Test
+    fun paydayPickerDialog_switchesScheduleAndDisplayMode() {
+        var savedDay = -1
+        var savedMode: PaydayDisplayMode? = null
+
+        composeTestRule.setContent {
+            MaterialTheme {
+                PaydayPickerDialog(
+                    currentCustomDay = 0,
+                    currentDisplayMode = PaydayDisplayMode.PAYDAY_WINDOW_ONLY,
+                    onDismiss = {},
+                    onSaveSettings = { day, mode ->
+                        savedDay = day
+                        savedMode = mode
+                    }
+                )
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithTag("payday_option_custom").performScrollTo().performClick()
+        composeTestRule.onNodeWithTag("payday_custom_day_input").performScrollTo().performTextReplacement("15")
+        composeTestRule.onNodeWithTag("payday_mode_full_month").performScrollTo().performClick()
+        composeTestRule.onNodeWithTag("payday_save_btn").performClick()
+        composeTestRule.waitForIdle()
+
+        assertEquals(15, savedDay)
+        assertEquals(PaydayDisplayMode.FULL_MONTH, savedMode)
     }
 
     @Test

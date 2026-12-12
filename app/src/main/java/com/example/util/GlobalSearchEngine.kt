@@ -70,6 +70,7 @@ sealed interface GlobalSearchDestination {
     data class EditOtRecord(val recordId: Long, val yearMonth: String) : GlobalSearchDestination
     data object OpenTargetGoal : GlobalSearchDestination
     data object OpenAddPieceWork : GlobalSearchDestination
+    data object OpenPaydayDialog : GlobalSearchDestination
 }
 
 data class GlobalSearchItem(
@@ -638,8 +639,8 @@ object GlobalSearchEngine {
                     title = lctx.getString(R.string.search_item_payday_title),
                     subtitle = lctx.getString(R.string.search_item_payday_sub),
                     breadcrumb = homeCrumb,
-                    keywords = listOf("payday", "countdown", "7th working day", "123", "বেতন দিন", "কাউন্টডাউন", "৭ম কর্মদিবস", "ধারা ১২৩", "বেতন কবে"),
-                    destination = GlobalSearchDestination.OpenTab(0)
+                    keywords = listOf("payday", "countdown", "7th working day", "pay schedule", "বেতন দিন", "কাউন্টডাউন", "৭ম কর্মদিবস", "বেতন কবে", "বেতনের তারিখ"),
+                    destination = GlobalSearchDestination.OpenPaydayDialog
                 )
             )
         }

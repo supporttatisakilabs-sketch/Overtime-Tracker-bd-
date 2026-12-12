@@ -53,6 +53,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -86,6 +88,8 @@ import com.example.util.LaborLawCalculator
 import com.example.util.LanguageManager
 import com.example.util.OtEntryInputMode
 import com.example.util.OtListDisplayMode
+import com.example.util.PaydayCountdownCalculator
+import com.example.util.PaydayCountdownResult
 import com.example.util.PrivacySecurityManager
 import com.example.util.StealthCoverType
 import com.example.util.SyncFailureCategory
@@ -103,6 +107,9 @@ fun SettingsSheet(
     syncDiagnostics: CloudSyncDiagnosticState = CloudSyncDiagnosticState(),
     trashCount: Int,
     hasBlockingDialogOpen: Boolean,
+    paydayCountdown: PaydayCountdownResult? = null,
+    onUpdateCustomPayDay: ((Int) -> Unit)? = null,
+    onWindowDialogVisibilityChanged: (Boolean) -> Unit = {},
     onOpenLanguagePicker: () -> Unit,
     onSignInWithGoogle: () -> Unit,
     onRequestSignOut: () -> Unit,
@@ -123,6 +130,16 @@ fun SettingsSheet(
     val otEntryInputMode by AppCustomizeManager.otEntryInputModeFlow.collectAsStateWithLifecycle(initialValue = initialOtEntryInputMode)
     var showPrivacySecurityDialog by remember { mutableStateOf(false) }
     var showAppCustomizeScreen by remember { mutableStateOf(false) }
+    var isAppCustomizeDialogOpen by remember { mutableStateOf(false) }
+
+    LaunchedEffect(showPrivacySecurityDialog, showAppCustomizeScreen, isAppCustomizeDialogOpen) {
+        onWindowDialogVisibilityChanged(
+            showPrivacySecurityDialog || (showAppCustomizeScreen && isAppCustomizeDialogOpen)
+        )
+    }
+    DisposableEffect(Unit) {
+        onDispose { onWindowDialogVisibilityChanged(false) }
+    }
 
     BackHandler(enabled = !hasBlockingDialogOpen && !showPrivacySecurityDialog && !showAppCustomizeScreen) {
         onDismiss()
@@ -728,6 +745,10 @@ fun SettingsSheet(
         if (showAppCustomizeScreen) {
             AppCustomizeScreen(
                 effectiveLang = effectiveLang,
+                customPayDayOfMonth = profile.customPayDayOfMonth,
+                paydayCountdown = paydayCountdown ?: PaydayCountdownCalculator.calculateCountdown(profile.customPayDayOfMonth),
+                onUpdateCustomPayDay = onUpdateCustomPayDay,
+                onWindowDialogVisibilityChanged = { isAppCustomizeDialogOpen = it },
                 onBack = { showAppCustomizeScreen = false }
             )
         }

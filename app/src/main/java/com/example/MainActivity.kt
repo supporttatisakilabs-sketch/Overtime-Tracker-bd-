@@ -385,6 +385,7 @@ fun OvertimeApp(
             }
             if (event == Lifecycle.Event.ON_RESUME) {
                 viewModel.refreshMonthRolloverIfNeeded()
+                viewModel.refreshPaydayCalendarDate()
                 // Keep Android 13+ system App Language changes synced into UserProfile
                 val currentSystemAppSetting = LanguageManager.getSelectedSettingTag(context)
                 if (hasRunLocaleMigration && currentSystemAppSetting != latestProfileLanguage) {
@@ -453,13 +454,14 @@ fun OvertimeApp(
     }
     var showPieceDialog by rememberSaveable { mutableStateOf(false) }
     var showTargetDialog by rememberSaveable { mutableStateOf(false) }
+    var showSearchPaydayDialog by rememberSaveable { mutableStateOf(false) }
     var showShareCardSheet by rememberSaveable { mutableStateOf(false) }
     var shareCardInitialPeriod by rememberSaveable { mutableStateOf(ShareCardPeriod.MONTHLY) }
     var isHomeSheetOpen by remember { mutableStateOf(false) }
     var isProfileSheetOpen by remember { mutableStateOf(false) }
 
     // Back handling: Return to Home if on secondary tab when no in-screen sheet/panel is open
-    BackHandler(enabled = !isCoverActive && isAppReady && currentTab != 0 && !showGlobalSearch && !showQuickOtDialog && !showMissingOtDialog && !showMissingSalaryDialog && !showPieceDialog && !showTargetDialog && !showLanguagePicker && !showShareCardSheet) {
+    BackHandler(enabled = !isCoverActive && isAppReady && currentTab != 0 && !showGlobalSearch && !showQuickOtDialog && !showMissingOtDialog && !showMissingSalaryDialog && !showPieceDialog && !showTargetDialog && !showSearchPaydayDialog && !showLanguagePicker && !showShareCardSheet) {
         currentTab = 0
     }
 
@@ -470,6 +472,7 @@ fun OvertimeApp(
         showMissingSalaryDialog ||
         showPieceDialog ||
         showTargetDialog ||
+        showSearchPaydayDialog ||
         showLanguagePicker ||
         showShareCardSheet ||
         isHomeSheetOpen ||
@@ -549,6 +552,7 @@ fun OvertimeApp(
     // Only true window-level dialogs and modal bottom sheets cover the bottom banner;
     // in-screen content panels (Salary Guide, Quick OT, Missing OT, Piece, Target) stay above bottomBar.
     val isAnyOverlayOccludingBanner = showLanguagePicker ||
+        showSearchPaydayDialog ||
         isHomeSheetOpen ||
         isProfileSheetOpen ||
         pendingConsentUser != null ||
@@ -1138,6 +1142,7 @@ fun OvertimeApp(
                                 navigationAction = profileNavAction,
                                 navigationTriggerId = profileNavTriggerId,
                                 onConsumeNavigationAction = { profileNavAction = null },
+                                paydayCountdown = paydayCountdown,
                                 onStealthTestCover = { isStealthSessionUnlocked = false }
                             )
                         }
@@ -1374,6 +1379,9 @@ fun OvertimeApp(
                                             pieceRequestedSubTabTriggerId += 1
                                             showPieceDialog = true
                                         }
+                                        is GlobalSearchDestination.OpenPaydayDialog -> {
+                                            showSearchPaydayDialog = true
+                                        }
                                     }
                                 }
                             )
@@ -1390,6 +1398,29 @@ fun OvertimeApp(
                 selectedSettingTag = selectedSettingTag,
                 onSelectLanguage = { tag -> viewModel.setLanguage(tag) },
                 onDismiss = { showLanguagePicker = false }
+            )
+        }
+
+        // Payday Schedule & Display Mode Dialog opened from Global Search
+        if (showSearchPaydayDialog) {
+            val paydayDisplayMode by com.example.util.AppCustomizeManager.paydayDisplayModeFlow.collectAsStateWithLifecycle(
+                initialValue = com.example.util.AppCustomizeManager.getPaydayDisplayMode(context)
+            )
+            com.example.ui.components.PaydayPickerDialog(
+                currentCustomDay = profile.customPayDayOfMonth,
+                currentDisplayMode = paydayDisplayMode,
+                onDismiss = { showSearchPaydayDialog = false },
+                onSaveDay = { day ->
+                    viewModel.updateCustomPayDayOfMonth(day)
+                    showSearchPaydayDialog = false
+                },
+                onSaveSettings = { day, mode ->
+                    viewModel.updateCustomPayDayOfMonth(day)
+                    com.example.util.AppCustomizeManager.setPaydayDisplayMode(context, mode)
+                    showSearchPaydayDialog = false
+                    val lctx = LanguageManager.getLocalizedContext(context, latestEffectiveLang)
+                    AppToastManager.showSuccess(lctx.getString(R.string.payday_settings_saved_toast))
+                }
             )
         }
 

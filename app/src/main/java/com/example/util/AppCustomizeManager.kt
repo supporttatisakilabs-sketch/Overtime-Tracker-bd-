@@ -20,6 +20,7 @@ object AppCustomizeManager {
     private const val KEY_SHOW_LEAVE_BALANCE_CARD = "show_leave_balance_card"
     private const val KEY_SHOW_PERSONAL_EXPENSE_CARD = "show_personal_expense_card"
     private const val KEY_SHOW_BD_HOLIDAY_HIGHLIGHTS = "show_bd_holiday_highlights"
+    private const val KEY_PAYDAY_DISPLAY_MODE = "payday_display_mode"
 
     private val _otDisplayModeFlow = MutableStateFlow(OtListDisplayMode.LIST)
     val otDisplayModeFlow: StateFlow<OtListDisplayMode> = _otDisplayModeFlow.asStateFlow()
@@ -39,6 +40,9 @@ object AppCustomizeManager {
     private val _showBdHolidayHighlightsFlow = MutableStateFlow(true)
     val showBdHolidayHighlightsFlow: StateFlow<Boolean> = _showBdHolidayHighlightsFlow.asStateFlow()
 
+    private val _paydayDisplayModeFlow = MutableStateFlow(PaydayDisplayMode.PAYDAY_WINDOW_ONLY)
+    val paydayDisplayModeFlow: StateFlow<PaydayDisplayMode> = _paydayDisplayModeFlow.asStateFlow()
+
     @Volatile
     private var isInitialized = false
 
@@ -57,6 +61,13 @@ object AppCustomizeManager {
         return OtEntryInputMode.entries.firstOrNull {
             it.name.equals(normalized, ignoreCase = true)
         } ?: OtEntryInputMode.QUICK_HOURS
+    }
+
+    fun parsePaydayDisplayMode(raw: String?): PaydayDisplayMode {
+        val normalized = raw?.trim().orEmpty()
+        return PaydayDisplayMode.entries.firstOrNull {
+            it.name.equals(normalized, ignoreCase = true)
+        } ?: PaydayDisplayMode.PAYDAY_WINDOW_ONLY
     }
 
     fun getOtDisplayMode(context: Context): OtListDisplayMode {
@@ -153,6 +164,23 @@ object AppCustomizeManager {
         _showBdHolidayHighlightsFlow.value = enabled
     }
 
+    fun getPaydayDisplayMode(context: Context): PaydayDisplayMode {
+        val loaded = parsePaydayDisplayMode(
+            prefs(context).getString(KEY_PAYDAY_DISPLAY_MODE, PaydayDisplayMode.PAYDAY_WINDOW_ONLY.name)
+        )
+        if (_paydayDisplayModeFlow.value != loaded) {
+            _paydayDisplayModeFlow.value = loaded
+        }
+        return loaded
+    }
+
+    fun setPaydayDisplayMode(context: Context, mode: PaydayDisplayMode) {
+        prefs(context).edit()
+            .putString(KEY_PAYDAY_DISPLAY_MODE, mode.name)
+            .apply()
+        _paydayDisplayModeFlow.value = mode
+    }
+
     fun hydrateAll(context: Context) {
         getOtDisplayMode(context)
         getOtEntryInputMode(context)
@@ -160,6 +188,7 @@ object AppCustomizeManager {
         getShowLeaveBalanceCard(context)
         getShowPersonalExpenseCard(context)
         getShowBdHolidayHighlights(context)
+        getPaydayDisplayMode(context)
     }
 
     fun resetToDefault(context: Context) {
@@ -170,6 +199,7 @@ object AppCustomizeManager {
             .remove(KEY_SHOW_LEAVE_BALANCE_CARD)
             .remove(KEY_SHOW_PERSONAL_EXPENSE_CARD)
             .remove(KEY_SHOW_BD_HOLIDAY_HIGHLIGHTS)
+            .remove(KEY_PAYDAY_DISPLAY_MODE)
             .apply()
         _otDisplayModeFlow.value = OtListDisplayMode.LIST
         _otEntryInputModeFlow.value = OtEntryInputMode.QUICK_HOURS
@@ -177,6 +207,7 @@ object AppCustomizeManager {
         _showLeaveBalanceCardFlow.value = true
         _showPersonalExpenseCardFlow.value = true
         _showBdHolidayHighlightsFlow.value = true
+        _paydayDisplayModeFlow.value = PaydayDisplayMode.PAYDAY_WINDOW_ONLY
         isInitialized = true
     }
 }

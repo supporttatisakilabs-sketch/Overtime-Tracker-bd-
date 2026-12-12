@@ -40,6 +40,7 @@ import com.example.util.CloudSyncDiagnosticState
 import com.example.util.LaborLawCalculator
 import com.example.util.LanguageManager
 import com.example.util.NetworkMonitor
+import com.example.util.PaydayCountdownResult
 import com.example.util.ResponsiveUtils
 import com.example.util.SalaryOnboardingPolicy
 import com.google.firebase.auth.FirebaseUser
@@ -72,6 +73,7 @@ fun ProfileScreen(
     navigationAction: String? = null,
     navigationTriggerId: Int = 0,
     onConsumeNavigationAction: () -> Unit = {},
+    paydayCountdown: PaydayCountdownResult? = null,
     onStealthTestCover: () -> Unit = {}
 ) {
     val context = LocalContext.current
@@ -85,6 +87,7 @@ fun ProfileScreen(
     var showEditIdentitySheet by remember { mutableStateOf(false) }
     var showSalarySheet by remember { mutableStateOf(false) }
     var showSettingsDialog by remember { mutableStateOf(false) }
+    var isSettingsWindowDialogOpen by remember { mutableStateOf(false) }
     var showTrashDialog by remember { mutableStateOf(false) }
     var showDeleteAllConfirmDialog by remember { mutableStateOf(false) }
     var showSignOutConfirmDialog by remember { mutableStateOf(false) }
@@ -143,7 +146,10 @@ fun ProfileScreen(
     }
 
     // Only true window-level AlertDialogs overlap bottomBar AdmobBanner
-    val hasBlockingWindowDialog = showDeleteAllConfirmDialog || showSignOutConfirmDialog || showOfflineSignOutAlert
+    val hasBlockingWindowDialog = showDeleteAllConfirmDialog ||
+        showSignOutConfirmDialog ||
+        showOfflineSignOutAlert ||
+        (showSettingsDialog && isSettingsWindowDialogOpen)
     LaunchedEffect(hasBlockingWindowDialog) {
         onModalSheetVisibilityChanged(hasBlockingWindowDialog)
     }
@@ -709,6 +715,14 @@ fun ProfileScreen(
                 syncDiagnostics = syncDiagnostics,
                 trashCount = trashItems.size,
                 hasBlockingDialogOpen = showDeleteAllConfirmDialog || showSignOutConfirmDialog || showOfflineSignOutAlert || showTrashDialog,
+                paydayCountdown = paydayCountdown,
+                onUpdateCustomPayDay = { day ->
+                    val clamped = day.coerceIn(0, 31)
+                    if (profile.customPayDayOfMonth != clamped) {
+                        onSaveProfile(profile.copy(customPayDayOfMonth = clamped))
+                    }
+                },
+                onWindowDialogVisibilityChanged = { isSettingsWindowDialogOpen = it },
                 onOpenLanguagePicker = onOpenLanguagePicker,
                 onSignInWithGoogle = onSignInWithGoogle,
                 onRequestSignOut = requestSignOutWithOfflineCheck,

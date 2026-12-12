@@ -1054,7 +1054,7 @@
     <string name="app_customize_future_note">More customization options will be added here step by step.</string>
     <string name="app_customize_features_section">Home &amp; Display Features</string>
     <string name="app_customize_feature_payday_title">Payday Countdown Strip</string>
-    <string name="app_customize_feature_payday_desc">Show 7th working day or custom payday countdown on Home. Saved date stays intact.</string>
+    <string name="app_customize_feature_payday_desc">Show payday countdown on Home from the 1st of the month until payday, or all month long. Saved date stays intact.</string>
     <string name="app_customize_feature_leave_title">Casual &amp; Sick Leave Card</string>
     <string name="app_customize_feature_leave_desc">Show yearly Casual (10), Sick (14), and Earned Leave balance on Home. Records stay safe.</string>
     <string name="app_customize_feature_expense_title">Personal Expense &amp; Remittance</string>
@@ -1075,17 +1075,28 @@
     <string name="sync_diag_banner_title">Why auto-sync or sign-out stopped</string>
 
     <!-- Stage 3: Payday Countdown, Leave Balance, BD Holiday Calendar & Personal Expenses -->
-    <string name="payday_strip_title_sec123">7th Working Day Payday</string>
-    <string name="payday_strip_title_custom_fmt">Factory Payday (Day %1$s)</string>
+    <string name="payday_strip_title_sec123">Payday Countdown (7th Working Day)</string>
+    <string name="payday_strip_title_custom_fmt">Payday Countdown (Day %1$s)</string>
     <string name="payday_countdown_today">Payday Today!</string>
     <string name="payday_countdown_days_fmt">%1$s working days left (%2$s)</string>
     <string name="payday_for_month_fmt">Salary for %1$s</string>
-    <string name="payday_dialog_title">Payday Schedule</string>
-    <string name="payday_dialog_desc">Bangladesh Labour Act Sec 123 requires wage payment within 7 working days (excluding Fridays). You can also set your factory\'s fixed payday.</string>
-    <string name="payday_option_statutory">Statutory Rule (7th Working Day, Sec 123)</string>
-    <string name="payday_option_custom">Custom Fixed Day of Month</string>
+    <string name="payday_dialog_title">Payday Schedule &amp; Display</string>
+    <string name="payday_dialog_desc">Choose how your monthly payday date is calculated (Fridays skipped for working days) and when the countdown appears on Home.</string>
+    <string name="payday_schedule_section">Payday Date Calculation</string>
+    <string name="payday_option_statutory">Auto Schedule (7th Working Day)</string>
+    <string name="payday_option_custom">Fixed Monthly Date (1–31)</string>
     <string name="payday_custom_day_label">Day of Month (1–31)</string>
     <string name="payday_custom_day_error">Enter a day between 1 and 31</string>
+    <string name="payday_display_mode_section">Home Countdown Display Mode</string>
+    <string name="payday_mode_window_title">1st to Payday Only</string>
+    <string name="payday_mode_window_desc">Counts down from the 1st of each month until payday, then hides automatically until next month\'s 1st.</string>
+    <string name="payday_mode_full_title">Show All Month</string>
+    <string name="payday_mode_full_desc">Always visible on Home; rolls over to next month\'s payday countdown right after payday.</string>
+    <string name="payday_current_schedule_auto_fmt">Current schedule: Auto (7th working day • %1$s)</string>
+    <string name="payday_current_schedule_custom_fmt">Current schedule: Day %1$s of every month (%2$s)</string>
+    <string name="payday_change_btn">Change</string>
+    <string name="payday_hidden_until_next_month_fmt">Hidden on Home after this month\'s payday. Will appear automatically on 1st of %1$s.</string>
+    <string name="payday_settings_saved_toast">Payday schedule and display mode saved</string>
 
     <string name="leave_balance_card_title_fmt">Leave Balance (%1$s)</string>
     <string name="leave_casual_label">Casual Leave (CL)</string>
@@ -1182,8 +1193,8 @@
     <string name="payslip_budget_living">Rent, Food &amp; Other</string>
     <string name="payslip_budget_remaining_cash">Remaining Cash in Hand</string>
 
-    <string name="search_item_payday_title">Payday Countdown (Sec 123)</string>
-    <string name="search_item_payday_sub">7th working day or custom factory payday schedule</string>
+    <string name="search_item_payday_title">Payday Countdown &amp; Schedule</string>
+    <string name="search_item_payday_sub">Set 7th working day or fixed payday &amp; display mode</string>
     <string name="search_item_leave_balance_title">Casual &amp; Sick Leave Balance</string>
     <string name="search_item_leave_balance_sub">10 Casual, 14 Sick &amp; Earned Leave yearly tracker</string>
     <string name="search_item_holiday_cal_title">BD Govt &amp; RMG Holiday Calendar</string>

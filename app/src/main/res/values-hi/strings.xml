@@ -1033,7 +1033,7 @@
     <string name="app_customize_future_note">आगे चलकर यहाँ और कस्टमाइज़ेशन विकल्प जोड़े जाएंगे।</string>
     <string name="app_customize_features_section">होम और डिस्प्ले सुविधाएँ</string>
     <string name="app_customize_feature_payday_title">वेतन उलटी गिनती पट्टी</string>
-    <string name="app_customize_feature_payday_desc">होम पर 7वां कार्यदिवस या कस्टम वेतन दिवस दिखाएं। सहेजी गई तारीख सुरक्षित रहेगी।</string>
+    <string name="app_customize_feature_payday_desc">माह की 1 तारीख से वेतन दिवस तक या पूरे महीने होम पर वेतन काउंटडाउन दिखाएं। सहेजी गई तिथि सुरक्षित रहेगी।</string>
     <string name="app_customize_feature_leave_title">आकस्मिक व चिकित्सा अवकाश कार्ड</string>
     <string name="app_customize_feature_leave_desc">होम पर वार्षिक आकस्मिक (10), चिकित्सा (14) व अर्जित अवकाश दिखाएं। रिकॉर्ड सुरक्षित रहेंगे।</string>
     <string name="app_customize_feature_expense_title">व्यक्तिगत खर्च व घर भेजे पैसे</string>
@@ -1054,17 +1054,28 @@
     <string name="sync_diag_banner_title">ऑटो-सिंक या साइन-आउट रुकने का कारण</string>
 
     <!-- Stage 3: Payday Countdown, Leave Balance, BD Holiday Calendar & Personal Expenses -->
-    <string name="payday_strip_title_sec123">7वां कार्यदिवस वेतन दिवस</string>
-    <string name="payday_strip_title_custom_fmt">फैक्ट्री वेतन तिथि (%1$s तारीख)</string>
+    <string name="payday_strip_title_sec123">वेतन काउंटडाउन (7वां कार्यदिवस)</string>
+    <string name="payday_strip_title_custom_fmt">वेतन काउंटडाउन (हर माह की %1$s तारीख)</string>
     <string name="payday_countdown_today">आज वेतन का दिन है!</string>
     <string name="payday_countdown_days_fmt">%1$s कार्यदिवस शेष (%2$s)</string>
     <string name="payday_for_month_fmt">%1$s का वेतन</string>
-    <string name="payday_dialog_title">वेतन तिथि सेटिंग</string>
-    <string name="payday_dialog_desc">श्रम कानून धारा 123 के अनुसार माह समाप्ति के 7 कार्यदिवसों (शुक्रवार छोड़कर) के भीतर वेतन देय है। आप अपनी फैक्ट्री की निश्चित तिथि भी चुन सकते हैं।</string>
-    <string name="payday_option_statutory">कानूनी नियम (7वां कार्यदिवस, धारा 123)</string>
-    <string name="payday_option_custom">महीने की निश्चित कस्टम तिथि</string>
+    <string name="payday_dialog_title">वेतन तिथि और डिस्प्ले सेटिंग</string>
+    <string name="payday_dialog_desc">चुनें कि हर महीने आपकी वेतन तिथि की गणना कैसे हो (कार्यदिवसों में शुक्रवार छोड़कर) और होम पर काउंटडाउन कब दिखे।</string>
+    <string name="payday_schedule_section">वेतन तिथि गणना तरीका</string>
+    <string name="payday_option_statutory">ऑटो शेड्यूल (7वां कार्यदिवस)</string>
+    <string name="payday_option_custom">निश्चित मासिक तिथि (1–31)</string>
     <string name="payday_custom_day_label">महीने की तारीख (1–31)</string>
     <string name="payday_custom_day_error">1 से 31 के बीच सही तारीख दर्ज करें</string>
+    <string name="payday_display_mode_section">होम काउंटडाउन डिस्प्ले मोड</string>
+    <string name="payday_mode_window_title">1 तारीख से वेतन दिवस तक</string>
+    <string name="payday_mode_window_desc">हर महीने की 1 तारीख से वेतन दिवस तक दिखेगा, फिर अगले महीने की 1 तारीख तक अपने आप छिपा रहेगा।</string>
+    <string name="payday_mode_full_title">पूरे महीने दिखाएं</string>
+    <string name="payday_mode_full_desc">होम पर हमेशा दिखेगा; वेतन दिवस के बाद तुरंत अगले महीने की गिनती शुरू होगी।</string>
+    <string name="payday_current_schedule_auto_fmt">वर्तमान शेड्यूल: ऑटो (7वां कार्यदिवस • %1$s)</string>
+    <string name="payday_current_schedule_custom_fmt">वर्तमान शेड्यूल: हर माह की %1$s तारीख (%2$s)</string>
+    <string name="payday_change_btn">बदलें</string>
+    <string name="payday_hidden_until_next_month_fmt">इस माह के वेतन दिवस के बाद होम पर छिपा है। %1$s की 1 तारीख को अपने आप फिर दिखेगा।</string>
+    <string name="payday_settings_saved_toast">वेतन तिथि और डिस्प्ले मोड सहेजा गया</string>
 
     <string name="leave_balance_card_title_fmt">अवकाश बैलेंस (%1$s)</string>
     <string name="leave_casual_label">आकस्मिक अवकाश (CL)</string>
@@ -1161,8 +1172,8 @@
     <string name="payslip_budget_living">किराया, भोजन व अन्य</string>
     <string name="payslip_budget_remaining_cash">हाथ में शेष नकद</string>
 
-    <string name="search_item_payday_title">वेतन दिवस काउंटडाउन (धारा 123)</string>
-    <string name="search_item_payday_sub">7वां कार्यदिवस या फैक्ट्री की निर्धारित वेतन तिथि</string>
+    <string name="search_item_payday_title">वेतन काउंटडाउन और तिथि सेटिंग</string>
+    <string name="search_item_payday_sub">7वां कार्यदिवस या निश्चित वेतन तिथि और डिस्प्ले मोड चुनें</string>
     <string name="search_item_leave_balance_title">आकस्मिक व चिकित्सा अवकाश शेष</string>
     <string name="search_item_leave_balance_sub">वार्षिक 10 आकस्मिक, 14 चिकित्सा व अर्जित अवकाश ट्रैकर</string>
     <string name="search_item_holiday_cal_title">सरकारी व RMG अवकाश कैलेंडर</string>
