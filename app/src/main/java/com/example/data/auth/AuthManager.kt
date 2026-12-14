@@ -63,9 +63,15 @@ object AuthManager {
     private val _isLoading = MutableStateFlow(false)
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
 
+    @Volatile
+    var wasSignedInAtProcessLaunch: Boolean = false
+        private set
+
     init {
         try {
-            _currentUser.value = auth.currentUser
+            val initialUser = auth.currentUser
+            wasSignedInAtProcessLaunch = initialUser != null
+            _currentUser.value = initialUser
             auth.addAuthStateListener { firebaseAuth ->
                 _currentUser.value = firebaseAuth.currentUser
             }

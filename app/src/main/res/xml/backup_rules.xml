@@ -10,4 +10,6 @@
     -->
     <include domain="sharedpref" path="overtime_locale_prefs.xml" />
     <include domain="sharedpref" path="app_update_prefs.xml" />
+    <include domain="sharedpref" path="app_customize_prefs.xml" />
+    <include domain="sharedpref" path="festival_bonus_store.xml" />
 </full-backup-content>

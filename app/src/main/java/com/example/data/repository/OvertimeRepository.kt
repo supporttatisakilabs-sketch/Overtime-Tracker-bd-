@@ -290,6 +290,37 @@ class OvertimeRepository(private val database: AppDatabase, private val context:
     private fun setInitialRestoreCompleted(uid: String, done: Boolean) =
         setBoolSyncPref("initial_restore_done_$uid", done)
 
+    fun markRequiresFullReconcileForUid(uid: String) {
+        if (uid.isNotBlank()) {
+            setBoolSyncPref("requires_full_reconcile_$uid", true)
+        }
+    }
+
+    internal fun requiresFullReconcile(uid: String): Boolean =
+        getBoolSyncPref("requires_full_reconcile_$uid", false)
+
+    private fun clearRequiresFullReconcile(uid: String) {
+        if (uid.isNotBlank()) {
+            setBoolSyncPref("requires_full_reconcile_$uid", false)
+        }
+    }
+
+    private fun shouldSeedWatermarkSafely(docId: String, localLastCloudSyncTime: Long): Boolean {
+        val lastSyncedUid = resolveContext()?.let {
+            com.example.data.auth.AuthPreferenceStore.getLastSyncedUid(it)
+        }.orEmpty()
+        val isFreshAuth = !com.example.data.auth.AuthManager.wasSignedInAtProcessLaunch &&
+            !hasInitialRestoreKeyRecorded(docId)
+        return CloudSyncPolicy.shouldSeedLegacyUpgradeWatermark(
+            hasInitialRestoreKeyRecorded = hasInitialRestoreKeyRecorded(docId),
+            localLastCloudSyncTime = localLastCloudSyncTime,
+            currentUid = docId,
+            lastSyncedUid = lastSyncedUid,
+            requiresFullReconcile = requiresFullReconcile(docId),
+            isFreshAuthSessionFromD2dOrReinstall = isFreshAuth
+        )
+    }
+
     private fun getLastKnownCloudSyncTime(uid: String): Long =
         getLongSyncPref("last_known_cloud_sync_time_$uid", 0L)
 
@@ -1946,8 +1977,8 @@ class OvertimeRepository(private val database: AppDatabase, private val context:
                 }
             }
 
-            // Ensure initial cloud restore runs before advancing sync watermarks on a fresh install
-            if (!hasCompletedInitialRestore(docId) && !CloudSyncPolicy.shouldSeedLegacyUpgradeWatermark(hasInitialRestoreKeyRecorded(docId), currentProfile.lastCloudSyncTime)) {
+            // Ensure initial cloud restore runs before advancing sync watermarks on a fresh install or D2D transfer
+            if (!hasCompletedInitialRestore(docId) && !shouldSeedWatermarkSafely(docId, currentProfile.lastCloudSyncTime)) {
                 val res = fullAutoSyncAndRestoreLocked(forceFullSync = false)
                 return@withLock res.first
             }
@@ -2104,14 +2135,15 @@ class OvertimeRepository(private val database: AppDatabase, private val context:
             var consentLocallyUpdated = false
 
             // Legacy app-upgrade seeding: existing signed-in users keep their existing watermarks
-            // without triggering a redundant full re-download on first run after this update.
-            if (CloudSyncPolicy.shouldSeedLegacyUpgradeWatermark(
-                    hasInitialRestoreKeyRecorded = hasInitialRestoreKeyRecorded(docId),
-                    localLastCloudSyncTime = currentProfile.lastCloudSyncTime
-                )
-            ) {
+            // without triggering a redundant full re-download on first run after this update,
+            // while D2D transfers, reinstalls, or cross-account switches ALWAYS run full reconcile.
+            if (shouldSeedWatermarkSafely(docId, currentProfile.lastCloudSyncTime)) {
                 val seedTime = currentProfile.lastCloudSyncTime
                 setInitialRestoreCompleted(docId, true)
+                clearRequiresFullReconcile(docId)
+                resolveContext()?.let {
+                    com.example.data.auth.AuthPreferenceStore.setLastSyncedUid(it, docId)
+                }
                 setLastKnownCloudSyncTime(docId, seedTime)
                 setCollectionWatermark(docId, "ot", seedTime)
                 setCollectionWatermark(docId, "piece", seedTime)
@@ -2652,6 +2684,10 @@ class OvertimeRepository(private val database: AppDatabase, private val context:
                 }
 
                 setInitialRestoreCompleted(docId, true)
+                clearRequiresFullReconcile(docId)
+                resolveContext()?.let {
+                    com.example.data.auth.AuthPreferenceStore.setLastSyncedUid(it, docId)
+                }
                 scheduleTrashAutoDelete()
             }
 

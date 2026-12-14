@@ -72,18 +72,45 @@ class SilentAutoSignInStepTests {
 
         val backupRulesText = File(resXmlDir, "backup_rules.xml").readText()
         val dataExtractionText = File(resXmlDir, "data_extraction_rules.xml").readText()
+        val cloudBackupBlock = dataExtractionText.substringAfter("<cloud-backup>").substringBefore("</cloud-backup>")
+        val deviceTransferBlock = dataExtractionText.substringAfter("<device-transfer>").substringBefore("</device-transfer>")
 
+        // Cloud backup (Android <= 11 and >= 12) must NEVER include overtime_auth_prefs so uninstall clears it
         assertFalse(
             "overtime_auth_prefs must NOT be in backup_rules.xml allowlist",
             backupRulesText.contains("<include") && backupRulesText.contains(AuthPreferenceStore.PREF_NAME)
         )
         assertFalse(
-            "overtime_auth_prefs must NOT be in data_extraction_rules.xml allowlist",
-            dataExtractionText.contains("<include") && dataExtractionText.contains(AuthPreferenceStore.PREF_NAME)
+            "overtime_auth_prefs must NOT be in <cloud-backup> allowlist",
+            cloudBackupBlock.contains("<include") && cloudBackupBlock.contains(AuthPreferenceStore.PREF_NAME)
         )
+
+        // Device-to-Device transfer MUST include overtime_auth_prefs so signed-out state & last-synced UID survive phone change
+        assertTrue(
+            "overtime_auth_prefs must be in <device-transfer> allowlist",
+            deviceTransferBlock.contains("""<include domain="sharedpref" path="overtime_auth_prefs.xml" />""")
+        )
+
+        // Customization & festival bonus stores stay synced across both backup and D2D
+        assertTrue(backupRulesText.contains("""<include domain="sharedpref" path="app_customize_prefs.xml" />"""))
+        assertTrue(backupRulesText.contains("""<include domain="sharedpref" path="festival_bonus_store.xml" />"""))
+        assertTrue(cloudBackupBlock.contains("""<include domain="sharedpref" path="app_customize_prefs.xml" />"""))
+        assertTrue(cloudBackupBlock.contains("""<include domain="sharedpref" path="festival_bonus_store.xml" />"""))
+        assertTrue(deviceTransferBlock.contains("""<include domain="sharedpref" path="app_customize_prefs.xml" />"""))
+        assertTrue(deviceTransferBlock.contains("""<include domain="sharedpref" path="festival_bonus_store.xml" />"""))
+
+        // Sensitive lock/sync/tombstone prefs must remain excluded everywhere
+        val sensitiveIncludes = listOf("privacy_security_prefs.xml", "overtime_tombstones.xml", "overtime_sync_prefs.xml")
+        for (sensitive in sensitiveIncludes) {
+            assertFalse("$sensitive must stay excluded from backup_rules.xml", backupRulesText.contains("""path="$sensitive""""))
+            assertFalse("$sensitive must stay excluded from <cloud-backup>", cloudBackupBlock.contains("""path="$sensitive""""))
+            assertFalse("$sensitive must stay excluded from <device-transfer>", deviceTransferBlock.contains("""path="$sensitive""""))
+        }
+
         // Ensure existing Room database backup rule stays intact
         assertTrue(backupRulesText.contains("""<include domain="database" path="." />"""))
-        assertTrue(dataExtractionText.contains("""<include domain="database" path="." />"""))
+        assertTrue(cloudBackupBlock.contains("""<include domain="database" path="." />"""))
+        assertTrue(deviceTransferBlock.contains("""<include domain="database" path="." />"""))
     }
 
     @Test
@@ -386,5 +413,128 @@ class SilentAutoSignInStepTests {
         assertTrue(rulesText.contains("-keep class androidx.credentials.exceptions.**"))
         assertTrue(rulesText.contains("-keep class androidx.credentials.playservices.**"))
         assertTrue(rulesText.contains("-keep class com.google.android.libraries.identity.googleid.**"))
+    }
+
+    @Test
+    fun step2_d2dLastSyncedUid_andWatermarkPoisoningGuards() {
+        // Persist and clear lastSyncedUid in AuthPreferenceStore
+        assertEquals("", AuthPreferenceStore.getLastSyncedUid(context))
+        AuthPreferenceStore.setLastSyncedUid(context, "uid_old_phone", commitSync = true)
+        assertEquals("uid_old_phone", AuthPreferenceStore.getLastSyncedUid(context))
+
+        // Cross-account switch after D2D: never seed watermark from old account's lastCloudSyncTime
+        assertFalse(
+            com.example.util.CloudSyncPolicy.shouldSeedLegacyUpgradeWatermark(
+                hasInitialRestoreKeyRecorded = false,
+                localLastCloudSyncTime = 1_760_000_000_000L,
+                currentUid = "uid_new_account",
+                lastSyncedUid = AuthPreferenceStore.getLastSyncedUid(context),
+                requiresFullReconcile = false,
+                isFreshAuthSessionFromD2dOrReinstall = false
+            )
+        )
+
+        // Fresh D2D or reinstall session (even same UID): must run full reconcile instead of seeding
+        assertFalse(
+            com.example.util.CloudSyncPolicy.shouldSeedLegacyUpgradeWatermark(
+                hasInitialRestoreKeyRecorded = false,
+                localLastCloudSyncTime = 1_760_000_000_000L,
+                currentUid = "uid_old_phone",
+                lastSyncedUid = "uid_old_phone",
+                requiresFullReconcile = false,
+                isFreshAuthSessionFromD2dOrReinstall = true
+            )
+        )
+
+        // Pending requiresFullReconcile flag: blocks seeding across offline restarts until sync completes
+        assertFalse(
+            com.example.util.CloudSyncPolicy.shouldSeedLegacyUpgradeWatermark(
+                hasInitialRestoreKeyRecorded = false,
+                localLastCloudSyncTime = 1_760_000_000_000L,
+                currentUid = "uid_old_phone",
+                lastSyncedUid = "uid_old_phone",
+                requiresFullReconcile = true,
+                isFreshAuthSessionFromD2dOrReinstall = false
+            )
+        )
+
+        // Genuine same-device in-place upgrade keeps seeding optimization intact
+        assertTrue(
+            com.example.util.CloudSyncPolicy.shouldSeedLegacyUpgradeWatermark(
+                hasInitialRestoreKeyRecorded = false,
+                localLastCloudSyncTime = 1_760_000_000_000L,
+                currentUid = "uid_old_phone",
+                lastSyncedUid = "uid_old_phone",
+                requiresFullReconcile = false,
+                isFreshAuthSessionFromD2dOrReinstall = false
+            )
+        )
+
+        // Sign-out clears lastSyncedUid cleanly
+        AuthPreferenceStore.setLastSyncedUid(context, "", commitSync = true)
+        assertEquals("", AuthPreferenceStore.getLastSyncedUid(context))
+    }
+
+    @Test
+    fun step3_reconnectSilentSignIn_triggersOnConnectivityReturn_andDefersWhileDialogOpen() {
+        // Reconnect requests silent sign-in only for eligible guest who hasn't tried online this session
+        assertTrue(
+            com.example.ui.viewmodel.shouldRequestReconnectSilentSignIn(
+                isAlreadySignedIn = false,
+                isAutoSignInSuppressed = false,
+                isOnline = true,
+                isManualSignInActive = false,
+                isSilentAutoSignInActive = false,
+                hasAttemptedOnlineSilentAuthThisSession = false
+            )
+        )
+
+        // Signed-out D2D user (suppressed = true) or already tried online -> blocked
+        assertFalse(
+            com.example.ui.viewmodel.shouldRequestReconnectSilentSignIn(
+                isAlreadySignedIn = false,
+                isAutoSignInSuppressed = true,
+                isOnline = true,
+                isManualSignInActive = false,
+                isSilentAutoSignInActive = false,
+                hasAttemptedOnlineSilentAuthThisSession = false
+            )
+        )
+        assertFalse(
+            com.example.ui.viewmodel.shouldRequestReconnectSilentSignIn(
+                isAlreadySignedIn = false,
+                isAutoSignInSuppressed = false,
+                isOnline = true,
+                isManualSignInActive = false,
+                isSilentAutoSignInActive = false,
+                hasAttemptedOnlineSilentAuthThisSession = true
+            )
+        )
+
+        // While user is typing/editing in an open dialog/sheet -> defer silent sign-in
+        assertFalse(
+            com.example.ui.viewmodel.shouldAttemptReconnectSilentSignIn(
+                isAlreadySignedIn = false,
+                isAutoSignInSuppressed = false,
+                isOnline = true,
+                isStealthCoverActive = false,
+                isRecoveryVerifyInProgress = false,
+                isAnyDialogOrSheetOpen = true,
+                hasAttemptedOnlineSilentAuthThisSession = false
+            )
+        )
+
+        // Once dialog closes -> immediately eligible without losing entered data
+        assertTrue(
+            com.example.ui.viewmodel.shouldAttemptReconnectSilentSignIn(
+                isAlreadySignedIn = false,
+                isAutoSignInSuppressed = false,
+                isOnline = true,
+                isStealthCoverActive = false,
+                isRecoveryVerifyInProgress = false,
+                isAnyDialogOrSheetOpen = false,
+                hasAttemptedOnlineSilentAuthThisSession = false
+            )
+        )
     }
 }

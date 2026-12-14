@@ -245,6 +245,8 @@ fun OvertimeApp(
     val trashItems by viewModel.trashItems.collectAsStateWithLifecycle()
     val currentUser by viewModel.currentUser.collectAsStateWithLifecycle()
     val isAuthLoading by viewModel.isAuthLoading.collectAsStateWithLifecycle()
+    val isSilentAuthInFlight by viewModel.isSilentAuthInFlight.collectAsStateWithLifecycle()
+    val pendingReconnectSilentSignIn by viewModel.pendingReconnectSilentSignIn.collectAsStateWithLifecycle()
     val isSigningOut by viewModel.isSigningOut.collectAsStateWithLifecycle()
     val pendingConsentUser by viewModel.pendingConsentUser.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -489,6 +491,29 @@ fun OvertimeApp(
         isHomeSheetOpen ||
         isProfileSheetOpen
 
+    val isAnyEditOverlayOpenForSilentReconnect = isAnyStartupBlockerOrOverlayOpen ||
+        editingRecordId != null ||
+        editingRecordDate != null ||
+        pendingConsentUser != null ||
+        currentUpdate != null
+
+    LaunchedEffect(
+        activity,
+        pendingReconnectSilentSignIn,
+        isCoverActive,
+        isRecoveryGoogleVerifyInProgress,
+        isAnyEditOverlayOpenForSilentReconnect
+    ) {
+        if (!pendingReconnectSilentSignIn) return@LaunchedEffect
+        val act = activity ?: return@LaunchedEffect
+        viewModel.runReconnectSilentAutoSignInIfEligible(
+            activityContext = act,
+            isStealthCoverActive = isCoverActive,
+            isRecoveryVerifyInProgress = isRecoveryGoogleVerifyInProgress,
+            isAnyDialogOrSheetOpen = isAnyEditOverlayOpenForSilentReconnect
+        )
+    }
+
     var lastScopedUid by rememberSaveable { mutableStateOf<String?>(currentUser?.uid) }
     LaunchedEffect(currentUser?.uid) {
         val newUid = currentUser?.uid
@@ -509,7 +534,9 @@ fun OvertimeApp(
         }
     }
 
-    val isCloudRestoreReady = isSilentAuthCheckComplete && (isInitialSyncComplete || currentUser == null || isSalaryConfigured)
+    val isCloudRestoreReady = isSilentAuthCheckComplete &&
+        !isSilentAuthInFlight &&
+        (isInitialSyncComplete || currentUser == null || isSalaryConfigured)
 
     LaunchedEffect(
         isCoverActive,
@@ -518,6 +545,7 @@ fun OvertimeApp(
         isInitialUpdateCheckSettled,
         isCloudRestoreReady,
         isAuthLoading,
+        isSilentAuthInFlight,
         isSigningOut,
         currentUpdate,
         pendingConsentUser,
@@ -537,7 +565,7 @@ fun OvertimeApp(
                 isAppReady = isAppReady,
                 isProfileLoaded = isProfileLoaded,
                 isInitialUpdateCheckSettled = isInitialUpdateCheckSettled,
-                isAuthLoading = isAuthLoading,
+                isAuthLoading = isAuthLoading || isSilentAuthInFlight,
                 isSigningOut = isSigningOut,
                 hasUpdateDialog = currentUpdate != null,
                 hasConsentDialog = pendingConsentUser != null,

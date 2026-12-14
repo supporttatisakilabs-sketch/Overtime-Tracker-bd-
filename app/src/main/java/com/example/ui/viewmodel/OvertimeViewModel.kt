@@ -73,6 +73,12 @@ class OvertimeViewModel(application: Application) : AndroidViewModel(application
     )
     val isSilentAuthCheckComplete: StateFlow<Boolean> = _isSilentAuthCheckComplete.asStateFlow()
 
+    private val _isSilentAuthInFlight = MutableStateFlow(false)
+    val isSilentAuthInFlight: StateFlow<Boolean> = _isSilentAuthInFlight.asStateFlow()
+
+    private val _pendingReconnectSilentSignIn = MutableStateFlow(false)
+    val pendingReconnectSilentSignIn: StateFlow<Boolean> = _pendingReconnectSilentSignIn.asStateFlow()
+
     private val _isSigningOut = MutableStateFlow(false)
     val isSigningOut: StateFlow<Boolean> = _isSigningOut.asStateFlow()
 
@@ -89,7 +95,7 @@ class OvertimeViewModel(application: Application) : AndroidViewModel(application
     @Volatile
     private var isSilentAutoSignInActive = false
 
-    private val coldStartSilentAuthStarted = java.util.concurrent.atomic.AtomicBoolean(false)
+    private val hasAttemptedOnlineSilentAuthThisSession = java.util.concurrent.atomic.AtomicBoolean(false)
 
     @Volatile
     private var lastForegroundProbeAtMs = 0L
@@ -183,9 +189,31 @@ class OvertimeViewModel(application: Application) : AndroidViewModel(application
             com.example.util.NetworkMonitor.observeIsOnline(getApplication()).collect { isOnline ->
                 val transitionedToOnline = (wasOnline == false && isOnline)
                 wasOnline = isOnline
-                if (!transitionedToOnline || isManualSignInActive || isSilentAutoSignInActive) return@collect
+                if (!isOnline) {
+                    _pendingReconnectSilentSignIn.value = false
+                    return@collect
+                }
+                if (isManualSignInActive || isSilentAutoSignInActive) return@collect
 
-                val user = com.example.data.auth.AuthManager.currentUser.value ?: return@collect
+                val user = com.example.data.auth.AuthManager.currentUser.value
+                if (user == null) {
+                    val isSuppressed = com.example.data.auth.AuthPreferenceStore.isAutoSignInSuppressed(getApplication())
+                    if (shouldRequestReconnectSilentSignIn(
+                            isAlreadySignedIn = false,
+                            isAutoSignInSuppressed = isSuppressed,
+                            isOnline = true,
+                            isManualSignInActive = isManualSignInActive,
+                            isSilentAutoSignInActive = isSilentAutoSignInActive,
+                            hasAttemptedOnlineSilentAuthThisSession = hasAttemptedOnlineSilentAuthThisSession.get()
+                        ) && (transitionedToOnline || _isSilentAuthCheckComplete.value)
+                    ) {
+                        _pendingReconnectSilentSignIn.value = true
+                    }
+                    return@collect
+                }
+
+                if (!transitionedToOnline) return@collect
+
                 val localProfile = repository.getProfileOnce()
                 val reconnectDecision = com.example.util.CloudSyncPolicy.evaluateReconnectSyncDecision(
                     isSignedIn = true,
@@ -973,24 +1001,61 @@ class OvertimeViewModel(application: Application) : AndroidViewModel(application
             isOnline = isOnline,
             isStealthCoverActive = isStealthCoverActive,
             isRecoveryVerifyInProgress = isRecoveryVerifyInProgress,
-            hasAttemptedThisSession = coldStartSilentAuthStarted.get()
+            hasAttemptedThisSession = hasAttemptedOnlineSilentAuthThisSession.get()
         )
         if (!eligible) {
             _isSilentAuthCheckComplete.value = true
             return
         }
-        if (!coldStartSilentAuthStarted.compareAndSet(false, true)) {
+        if (!hasAttemptedOnlineSilentAuthThisSession.compareAndSet(false, true)) {
             return
         }
+        launchSilentAutoSignInInternal(activityContext)
+    }
 
+    fun runReconnectSilentAutoSignInIfEligible(
+        activityContext: android.content.Context,
+        isStealthCoverActive: Boolean,
+        isRecoveryVerifyInProgress: Boolean,
+        isAnyDialogOrSheetOpen: Boolean
+    ) {
+        val isOnline = com.example.util.NetworkMonitor.hasAnyInternetConnection(getApplication())
+        val isSuppressed = com.example.data.auth.AuthPreferenceStore.isAutoSignInSuppressed(getApplication())
+        val alreadySignedIn = com.example.data.auth.AuthManager.currentUser.value != null
+
+        val eligible = shouldAttemptReconnectSilentSignIn(
+            isAlreadySignedIn = alreadySignedIn,
+            isAutoSignInSuppressed = isSuppressed,
+            isOnline = isOnline,
+            isStealthCoverActive = isStealthCoverActive,
+            isRecoveryVerifyInProgress = isRecoveryVerifyInProgress,
+            isAnyDialogOrSheetOpen = isAnyDialogOrSheetOpen,
+            hasAttemptedOnlineSilentAuthThisSession = hasAttemptedOnlineSilentAuthThisSession.get()
+        )
+        if (!eligible) {
+            if (alreadySignedIn || isSuppressed || hasAttemptedOnlineSilentAuthThisSession.get()) {
+                _pendingReconnectSilentSignIn.value = false
+            }
+            return
+        }
+        if (!hasAttemptedOnlineSilentAuthThisSession.compareAndSet(false, true)) {
+            _pendingReconnectSilentSignIn.value = false
+            return
+        }
+        launchSilentAutoSignInInternal(activityContext)
+    }
+
+    private fun launchSilentAutoSignInInternal(activityContext: android.content.Context) {
         viewModelScope.launch {
+            _pendingReconnectSilentSignIn.value = false
             isSilentAutoSignInActive = true
+            _isSilentAuthInFlight.value = true
             try {
                 executeColdStartSilentAutoSignIn(
                     attemptSilentSignIn = {
                         com.example.data.auth.AuthManager.attemptSilentAutoSignIn(
                             context = activityContext,
-                            credentialFetchTimeoutMs = 1_800L
+                            credentialFetchTimeoutMs = 2_500L
                         )
                     },
                     checkCloudConsent = { user ->
@@ -1006,9 +1071,10 @@ class OvertimeViewModel(application: Application) : AndroidViewModel(application
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                Log.w("OvertimeViewModel", "Cold-start silent sign-in skipped cleanly: ${e.message}")
+                Log.w("OvertimeViewModel", "Silent auto sign-in skipped cleanly: ${e.message}")
             } finally {
                 isSilentAutoSignInActive = false
+                _isSilentAuthInFlight.value = false
                 _isSilentAuthCheckComplete.value = true
                 _isInitialSyncComplete.value = true
             }
@@ -1033,10 +1099,12 @@ class OvertimeViewModel(application: Application) : AndroidViewModel(application
 
     fun signInWithGoogle(activity: android.app.Activity, onError: (String) -> Unit) {
         isManualSignInActive = true
+        _pendingReconnectSilentSignIn.value = false
         com.example.data.auth.AuthManager.signInWithGoogle(
             activity = activity,
             scope = viewModelScope,
             onSuccess = { user ->
+                hasAttemptedOnlineSilentAuthThisSession.set(true)
                 viewModelScope.launch {
                     try {
                         val cloudConsent = repository.checkUserConsentDetailsInCloud(user.uid)
@@ -1079,6 +1147,8 @@ class OvertimeViewModel(application: Application) : AndroidViewModel(application
         user: FirebaseUser,
         cloudConsent: com.example.data.repository.CloudConsentStatus? = null
     ) {
+        // Ensure D2D-transferred Room watermarks never bypass full cloud reconciliation
+        repository.markRequiresFullReconcileForUid(user.uid)
         // Restore profile, overtime, piece-rate, deduction, monthly, and trash data without double-reading root doc
         lastForegroundProbeAtMs = System.currentTimeMillis()
         repository.fullAutoSyncAndRestore(
@@ -1158,9 +1228,16 @@ class OvertimeViewModel(application: Application) : AndroidViewModel(application
                     isOnline = { com.example.util.NetworkMonitor.isStrictlyOnline(getApplication()) },
                     prepareLocalTeardown = { repository.cancelActiveSyncsAndPrepareSignOut() },
                     performAuthSignOut = {
+                        hasAttemptedOnlineSilentAuthThisSession.set(true)
+                        _pendingReconnectSilentSignIn.value = false
                         com.example.data.auth.AuthPreferenceStore.setAutoSignInSuppressed(
                             getApplication(),
                             suppressed = true,
+                            commitSync = true
+                        )
+                        com.example.data.auth.AuthPreferenceStore.setLastSyncedUid(
+                            getApplication(),
+                            uid = "",
                             commitSync = true
                         )
                         com.example.data.auth.AuthManager.signOutSuspend(getApplication())
@@ -1186,9 +1263,16 @@ class OvertimeViewModel(application: Application) : AndroidViewModel(application
                     isStrictlyOnline = { com.example.util.NetworkMonitor.isStrictlyOnline(getApplication()) },
                     deleteAllUserData = { cloud -> repository.deleteAllUserData(cloud) },
                     performAuthSignOut = {
+                        hasAttemptedOnlineSilentAuthThisSession.set(true)
+                        _pendingReconnectSilentSignIn.value = false
                         com.example.data.auth.AuthPreferenceStore.setAutoSignInSuppressed(
                             getApplication(),
                             suppressed = true,
+                            commitSync = true
+                        )
+                        com.example.data.auth.AuthPreferenceStore.setLastSyncedUid(
+                            getApplication(),
+                            uid = "",
                             commitSync = true
                         )
                         com.example.data.auth.AuthManager.signOutSuspend(getApplication())
@@ -1830,6 +1914,40 @@ internal fun shouldAttemptColdStartSilentSignIn(
         !isStealthCoverActive &&
         !isRecoveryVerifyInProgress &&
         !hasAttemptedThisSession
+}
+
+internal fun shouldRequestReconnectSilentSignIn(
+    isAlreadySignedIn: Boolean,
+    isAutoSignInSuppressed: Boolean,
+    isOnline: Boolean,
+    isManualSignInActive: Boolean,
+    isSilentAutoSignInActive: Boolean,
+    hasAttemptedOnlineSilentAuthThisSession: Boolean
+): Boolean {
+    return !isAlreadySignedIn &&
+        !isAutoSignInSuppressed &&
+        isOnline &&
+        !isManualSignInActive &&
+        !isSilentAutoSignInActive &&
+        !hasAttemptedOnlineSilentAuthThisSession
+}
+
+internal fun shouldAttemptReconnectSilentSignIn(
+    isAlreadySignedIn: Boolean,
+    isAutoSignInSuppressed: Boolean,
+    isOnline: Boolean,
+    isStealthCoverActive: Boolean,
+    isRecoveryVerifyInProgress: Boolean,
+    isAnyDialogOrSheetOpen: Boolean,
+    hasAttemptedOnlineSilentAuthThisSession: Boolean
+): Boolean {
+    return !isAlreadySignedIn &&
+        !isAutoSignInSuppressed &&
+        isOnline &&
+        !isStealthCoverActive &&
+        !isRecoveryVerifyInProgress &&
+        !isAnyDialogOrSheetOpen &&
+        !hasAttemptedOnlineSilentAuthThisSession
 }
 
 internal suspend fun <T> handleSilentSignedInUser(

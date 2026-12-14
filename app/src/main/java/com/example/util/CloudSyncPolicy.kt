@@ -207,13 +207,23 @@ object CloudSyncPolicy {
 
     /**
      * Prevents an already-synced existing user who updates the app from incurring an unnecessary
-     * full collection re-download on their first launch after update.
+     * full collection re-download on their first launch after update, while strictly blocking
+     * watermark seeding on fresh D2D/reinstall sessions or cross-account switches.
      */
     fun shouldSeedLegacyUpgradeWatermark(
         hasInitialRestoreKeyRecorded: Boolean,
-        localLastCloudSyncTime: Long
+        localLastCloudSyncTime: Long,
+        currentUid: String = "",
+        lastSyncedUid: String = "",
+        requiresFullReconcile: Boolean = false,
+        isFreshAuthSessionFromD2dOrReinstall: Boolean = false
     ): Boolean {
-        return !hasInitialRestoreKeyRecorded && localLastCloudSyncTime > 0L
+        if (hasInitialRestoreKeyRecorded || localLastCloudSyncTime <= 0L) return false
+        if (requiresFullReconcile || isFreshAuthSessionFromD2dOrReinstall) return false
+        if (lastSyncedUid.isNotBlank() && currentUid.isNotBlank() && lastSyncedUid != currentUid) {
+            return false
+        }
+        return true
     }
 
     /**

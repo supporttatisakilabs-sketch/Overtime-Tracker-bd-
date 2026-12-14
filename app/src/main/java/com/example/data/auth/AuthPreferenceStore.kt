@@ -17,6 +17,7 @@ object AuthPreferenceStore {
 
     internal const val PREF_NAME = "overtime_auth_prefs"
     internal const val KEY_AUTO_SIGN_IN_SUPPRESSED = "auto_sign_in_suppressed"
+    internal const val KEY_LAST_SYNCED_UID = "last_synced_uid"
 
     private val lock = Any()
 
@@ -34,6 +35,30 @@ object AuthPreferenceStore {
     ) {
         synchronized(lock) {
             val editor = prefs(context).edit().putBoolean(KEY_AUTO_SIGN_IN_SUPPRESSED, suppressed)
+            if (commitSync) {
+                editor.commit()
+            } else {
+                editor.apply()
+            }
+        }
+    }
+
+    fun getLastSyncedUid(context: Context): String = synchronized(lock) {
+        prefs(context).getString(KEY_LAST_SYNCED_UID, "").orEmpty()
+    }
+
+    fun setLastSyncedUid(
+        context: Context,
+        uid: String,
+        commitSync: Boolean = false
+    ) {
+        synchronized(lock) {
+            val sanitized = uid.trim()
+            val editor = if (sanitized.isBlank()) {
+                prefs(context).edit().remove(KEY_LAST_SYNCED_UID)
+            } else {
+                prefs(context).edit().putString(KEY_LAST_SYNCED_UID, sanitized)
+            }
             if (commitSync) {
                 editor.commit()
             } else {
