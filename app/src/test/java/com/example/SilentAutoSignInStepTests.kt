@@ -1,0 +1,390 @@
+package com.example
+
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
+import androidx.credentials.CustomCredential
+import androidx.credentials.exceptions.GetCredentialCancellationException
+import androidx.credentials.exceptions.GetCredentialInterruptedException
+import androidx.credentials.exceptions.NoCredentialException
+import androidx.test.core.app.ApplicationProvider
+import com.example.data.auth.AuthManager
+import com.example.data.auth.AuthPreferenceStore
+import com.example.data.auth.SilentSignInOutcome
+import com.example.data.auth.findActivity
+import com.example.util.SalaryOnboardingPolicy
+import com.example.util.StartupPopupAction
+import com.example.util.StartupPopupGateState
+import com.google.android.libraries.identity.googleid.GetGoogleIdOption
+import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import java.io.File
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36])
+class SilentAutoSignInStepTests {
+
+    private lateinit var context: Context
+
+    @Before
+    fun setUp() {
+        context = ApplicationProvider.getApplicationContext()
+        AuthPreferenceStore.clearAll(context, commitSync = true)
+    }
+
+    @Test
+    fun step1_authPreferenceStore_defaultsToFalse_andPersistsSuppressionAcrossReads() {
+        assertFalse(AuthPreferenceStore.isAutoSignInSuppressed(context))
+
+        AuthPreferenceStore.setAutoSignInSuppressed(context, suppressed = true, commitSync = true)
+        assertTrue(AuthPreferenceStore.isAutoSignInSuppressed(context))
+
+        AuthPreferenceStore.setAutoSignInSuppressed(context, suppressed = false, commitSync = true)
+        assertFalse(AuthPreferenceStore.isAutoSignInSuppressed(context))
+
+        // Simulate uninstall wipe
+        AuthPreferenceStore.setAutoSignInSuppressed(context, suppressed = true, commitSync = true)
+        assertTrue(AuthPreferenceStore.isAutoSignInSuppressed(context))
+        AuthPreferenceStore.clearAll(context, commitSync = true)
+        assertFalse(AuthPreferenceStore.isAutoSignInSuppressed(context))
+    }
+
+    @Test
+    fun step1_backupXmlAllowlists_neverIncludeAuthSuppressionPrefs() {
+        val resXmlDir = listOf(
+            File("src/main/res/xml"),
+            File("app/src/main/res/xml")
+        ).firstOrNull { it.exists() }
+        requireNotNull(resXmlDir) { "Expected res/xml directory to exist in workspace" }
+
+        val backupRulesText = File(resXmlDir, "backup_rules.xml").readText()
+        val dataExtractionText = File(resXmlDir, "data_extraction_rules.xml").readText()
+
+        assertFalse(
+            "overtime_auth_prefs must NOT be in backup_rules.xml allowlist",
+            backupRulesText.contains("<include") && backupRulesText.contains(AuthPreferenceStore.PREF_NAME)
+        )
+        assertFalse(
+            "overtime_auth_prefs must NOT be in data_extraction_rules.xml allowlist",
+            dataExtractionText.contains("<include") && dataExtractionText.contains(AuthPreferenceStore.PREF_NAME)
+        )
+        // Ensure existing Room database backup rule stays intact
+        assertTrue(backupRulesText.contains("""<include domain="database" path="." />"""))
+        assertTrue(dataExtractionText.contains("""<include domain="database" path="." />"""))
+    }
+
+    @Test
+    fun step2_silentAndInteractiveCredentialRequests_areStrictlySeparated() {
+        val serverClientId = "259151216518-test.apps.googleusercontent.com"
+
+        val silentReq = AuthManager.buildSilentAutoSignInRequest(serverClientId)
+        assertEquals(1, silentReq.credentialOptions.size)
+        assertTrue(silentReq.preferImmediatelyAvailableCredentials)
+        val silentOpt = silentReq.credentialOptions.single() as GetGoogleIdOption
+        assertTrue(silentOpt.filterByAuthorizedAccounts)
+        assertTrue(silentOpt.autoSelectEnabled)
+        assertEquals(serverClientId, silentOpt.serverClientId)
+        assertFalse(silentReq.credentialOptions.any { it is GetSignInWithGoogleOption })
+
+        val interactiveReq = AuthManager.buildInteractiveSignInRequest(serverClientId)
+        assertEquals(1, interactiveReq.credentialOptions.size)
+        val interactiveOpt = interactiveReq.credentialOptions.single() as GetSignInWithGoogleOption
+        assertEquals(serverClientId, interactiveOpt.serverClientId)
+        assertFalse(interactiveReq.credentialOptions.any { it is GetGoogleIdOption })
+    }
+
+    @Test
+    fun step2_findActivity_unwrapsNestedContextWrappers_andReturnsNullForAppContext() {
+        assertNull(context.findActivity())
+
+        val activity = Robolectric.buildActivity(Activity::class.java).create().get()
+        val wrappedOnce = ContextWrapper(activity)
+        val wrappedTwice = ContextWrapper(wrappedOnce)
+
+        assertSame(activity, activity.findActivity())
+        assertSame(activity, wrappedOnce.findActivity())
+        assertSame(activity, wrappedTwice.findActivity())
+    }
+
+    @Test
+    fun step2_executeSilentSignInWithFetcher_mapsExceptionsSafely_andRethrowsCancellation() = runBlocking {
+        val noCred = AuthManager.executeSilentSignInWithFetcher(
+            fetchCredential = { throw NoCredentialException("none") },
+            exchangeIdTokenForUser = { null }
+        )
+        assertEquals(SilentSignInOutcome.NoCredential, noCred)
+
+        val cancelled = AuthManager.executeSilentSignInWithFetcher(
+            fetchCredential = { throw GetCredentialCancellationException("user dismissed") },
+            exchangeIdTokenForUser = { null }
+        )
+        assertEquals(SilentSignInOutcome.CancelledOrSkipped, cancelled)
+
+        val timedOut = AuthManager.executeSilentSignInWithFetcher(
+            credentialFetchTimeoutMs = 40L,
+            fetchCredential = {
+                delay(250L)
+                CustomCredential("unexpected", android.os.Bundle())
+            },
+            exchangeIdTokenForUser = { null }
+        )
+        assertEquals(SilentSignInOutcome.CancelledOrSkipped, timedOut)
+
+        val interrupted = AuthManager.executeSilentSignInWithFetcher(
+            fetchCredential = { throw GetCredentialInterruptedException("transient") },
+            exchangeIdTokenForUser = { null }
+        )
+        assertTrue(interrupted is SilentSignInOutcome.Failed)
+
+        var rethrewCancellation = false
+        try {
+            AuthManager.executeSilentSignInWithFetcher(
+                fetchCredential = { throw CancellationException("scope cancelled") },
+                exchangeIdTokenForUser = { null }
+            )
+        } catch (_: CancellationException) {
+            rethrewCancellation = true
+        }
+        assertTrue("Coroutine CancellationException must always propagate", rethrewCancellation)
+    }
+
+    @Test
+    fun step3_shouldAttemptColdStartSilentSignIn_enforcesAllGuards_andResetsOnReinstall() {
+        // Fresh/reinstall online guest: eligible
+        assertTrue(
+            com.example.ui.viewmodel.shouldAttemptColdStartSilentSignIn(
+                isAlreadySignedIn = false,
+                isAutoSignInSuppressed = AuthPreferenceStore.isAutoSignInSuppressed(context),
+                isOnline = true,
+                isStealthCoverActive = false,
+                isRecoveryVerifyInProgress = false,
+                hasAttemptedThisSession = false
+            )
+        )
+
+        // Offline on cold start: skip without suppressing future online launch
+        assertFalse(
+            com.example.ui.viewmodel.shouldAttemptColdStartSilentSignIn(
+                isAlreadySignedIn = false,
+                isAutoSignInSuppressed = false,
+                isOnline = false,
+                isStealthCoverActive = false,
+                isRecoveryVerifyInProgress = false,
+                hasAttemptedThisSession = false
+            )
+        )
+
+        // Already signed in, stealth locked, or already attempted in session: skip
+        assertFalse(
+            com.example.ui.viewmodel.shouldAttemptColdStartSilentSignIn(
+                isAlreadySignedIn = true,
+                isAutoSignInSuppressed = false,
+                isOnline = true,
+                isStealthCoverActive = false,
+                isRecoveryVerifyInProgress = false,
+                hasAttemptedThisSession = false
+            )
+        )
+        assertFalse(
+            com.example.ui.viewmodel.shouldAttemptColdStartSilentSignIn(
+                isAlreadySignedIn = false,
+                isAutoSignInSuppressed = false,
+                isOnline = true,
+                isStealthCoverActive = true,
+                isRecoveryVerifyInProgress = false,
+                hasAttemptedThisSession = false
+            )
+        )
+        assertFalse(
+            com.example.ui.viewmodel.shouldAttemptColdStartSilentSignIn(
+                isAlreadySignedIn = false,
+                isAutoSignInSuppressed = false,
+                isOnline = true,
+                isStealthCoverActive = false,
+                isRecoveryVerifyInProgress = false,
+                hasAttemptedThisSession = true
+            )
+        )
+    }
+
+    @Test
+    fun step3_signOutAndDeleteAll_suppressAutoSignIn_untilManualSignInOrReinstall() = runBlocking {
+        // Explicit sign-out sets suppression flag before clearing session
+        val (signedOut, _) = com.example.ui.viewmodel.executeGuardedSignOutLocalized(
+            offlineMsg = "offline",
+            connectionLostMsg = "lost",
+            successMsg = "done",
+            failedMsgBuilder = { it },
+            isOnline = { true },
+            performAuthSignOut = {
+                AuthPreferenceStore.setAutoSignInSuppressed(context, suppressed = true, commitSync = true)
+            },
+            clearLocalData = { true }
+        )
+        assertTrue(signedOut)
+        assertTrue(AuthPreferenceStore.isAutoSignInSuppressed(context))
+        assertFalse(
+            com.example.ui.viewmodel.shouldAttemptColdStartSilentSignIn(
+                isAlreadySignedIn = false,
+                isAutoSignInSuppressed = AuthPreferenceStore.isAutoSignInSuppressed(context),
+                isOnline = true,
+                isStealthCoverActive = false,
+                isRecoveryVerifyInProgress = false,
+                hasAttemptedThisSession = false
+            )
+        )
+
+        // Manual sign-in clears suppression
+        AuthPreferenceStore.setAutoSignInSuppressed(context, suppressed = false, commitSync = true)
+        assertFalse(AuthPreferenceStore.isAutoSignInSuppressed(context))
+
+        // Delete All Data in cloud mode also sets suppression
+        val deleted = com.example.ui.viewmodel.executeGuardedDeleteAllData(
+            isCloudSignedIn = true,
+            isStrictlyOnline = { true },
+            deleteAllUserData = { true },
+            performAuthSignOut = {
+                AuthPreferenceStore.setAutoSignInSuppressed(context, suppressed = true, commitSync = true)
+            }
+        )
+        assertTrue(deleted)
+        assertTrue(AuthPreferenceStore.isAutoSignInSuppressed(context))
+
+        // Reinstall wipes non-backed-up prefs -> Silent Auto Sign-In is eligible again
+        AuthPreferenceStore.clearAll(context, commitSync = true)
+        assertTrue(
+            com.example.ui.viewmodel.shouldAttemptColdStartSilentSignIn(
+                isAlreadySignedIn = false,
+                isAutoSignInSuppressed = AuthPreferenceStore.isAutoSignInSuppressed(context),
+                isOnline = true,
+                isStealthCoverActive = false,
+                isRecoveryVerifyInProgress = false,
+                hasAttemptedThisSession = false
+            )
+        )
+    }
+
+    @Test
+    fun step3_coldStartSilentSignIn_handlesGuestStayAndConsentRollbackSafely() = runBlocking {
+        var consentChecked = false
+        var rolledBack = false
+
+        val guestResult = com.example.ui.viewmodel.executeColdStartSilentAutoSignIn(
+            attemptSilentSignIn = { SilentSignInOutcome.NoCredential },
+            checkCloudConsent = {
+                consentChecked = true
+                com.example.data.repository.CloudConsentStatus(hasConsent = false)
+            },
+            onConsentVerifiedAndSync = { _, _ -> },
+            onSilentRollbackSignOut = { rolledBack = true }
+        )
+        assertEquals(com.example.ui.viewmodel.ColdStartSilentAuthResult.STAY_GUEST, guestResult)
+        assertFalse(consentChecked)
+        assertFalse(rolledBack)
+
+        var syncedUser: String? = null
+        val consentedResult = com.example.ui.viewmodel.handleSilentSignedInUser(
+            user = "uid-returning-user",
+            checkCloudConsent = {
+                com.example.data.repository.CloudConsentStatus(hasConsent = true, consentTimestamp = 123456L)
+            },
+            onConsentVerifiedAndSync = { u, _ -> syncedUser = u },
+            onSilentRollbackSignOut = { rolledBack = true }
+        )
+        assertEquals(com.example.ui.viewmodel.ColdStartSilentAuthResult.SIGNED_IN_AND_SYNCED, consentedResult)
+        assertEquals("uid-returning-user", syncedUser)
+        assertFalse(rolledBack)
+
+        syncedUser = null
+        val noConsentResult = com.example.ui.viewmodel.handleSilentSignedInUser(
+            user = "uid-unconsented-user",
+            checkCloudConsent = {
+                com.example.data.repository.CloudConsentStatus(hasConsent = false)
+            },
+            onConsentVerifiedAndSync = { u, _ -> syncedUser = u },
+            onSilentRollbackSignOut = { rolledBack = true }
+        )
+        assertEquals(com.example.ui.viewmodel.ColdStartSilentAuthResult.ROLLED_BACK_NO_CONSENT, noConsentResult)
+        assertNull(syncedUser)
+        assertTrue(rolledBack)
+    }
+
+    @Test
+    fun step4_startupPopupPolicy_waitsUntilSilentAuthAndCloudRestoreReady() {
+        val baseState = StartupPopupGateState(
+            isAppReady = true,
+            isProfileLoaded = true,
+            isInitialUpdateCheckSettled = true,
+            isAuthLoading = false,
+            isSigningOut = false,
+            hasUpdateDialog = false,
+            hasConsentDialog = false,
+            hasQuickOtTrigger = false,
+            isAnySheetOrDialogOpen = false,
+            currentTab = 0,
+            isSalaryConfigured = false,
+            hasCheckedMissingSalaryThisSession = false,
+            hasCheckedMissingOtThisSession = false,
+            isCloudRestoreReady = true
+        )
+
+        // While silent sign-in or cloud restore is pending (isCloudRestoreReady == false), never flash Salary Guide
+        assertEquals(
+            StartupPopupAction.NONE,
+            SalaryOnboardingPolicy.evaluateStartupPopupAction(
+                baseState.copy(isCloudRestoreReady = false)
+            )
+        )
+
+        // While cold-start app gate is still waiting (isAppReady == false), never show startup popups
+        assertEquals(
+            StartupPopupAction.NONE,
+            SalaryOnboardingPolicy.evaluateStartupPopupAction(
+                baseState.copy(isAppReady = false)
+            )
+        )
+
+        // Fresh guest user after silent check completes with no salary configured -> show salary guide once
+        assertEquals(
+            StartupPopupAction.SHOW_SALARY_GUIDE,
+            SalaryOnboardingPolicy.evaluateStartupPopupAction(baseState)
+        )
+
+        // Returning reinstalled user after silent sign-in & cloud restore with salary configured -> check missing OT
+        assertEquals(
+            StartupPopupAction.CHECK_MISSING_OT,
+            SalaryOnboardingPolicy.evaluateStartupPopupAction(
+                baseState.copy(isSalaryConfigured = true)
+            )
+        )
+    }
+
+    @Test
+    fun step4_proguardRules_retainCredentialManagerAndGoogleIdKeepRules() {
+        val proguardFile = listOf(
+            File("proguard-rules.pro"),
+            File("app/proguard-rules.pro")
+        ).firstOrNull { it.exists() }
+        requireNotNull(proguardFile) { "Expected app/proguard-rules.pro to exist in workspace" }
+
+        val rulesText = proguardFile.readText()
+        assertTrue(rulesText.contains("-keep class androidx.credentials.CredentialManager"))
+        assertTrue(rulesText.contains("-keep class androidx.credentials.GetCredentialRequest"))
+        assertTrue(rulesText.contains("-keep class androidx.credentials.exceptions.**"))
+        assertTrue(rulesText.contains("-keep class androidx.credentials.playservices.**"))
+        assertTrue(rulesText.contains("-keep class com.google.android.libraries.identity.googleid.**"))
+    }
+}

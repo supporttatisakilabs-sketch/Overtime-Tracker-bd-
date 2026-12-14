@@ -101,6 +101,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.data.auth.AuthManager
+import com.example.data.auth.findActivity
 import com.example.data.model.OvertimeRecord
 import com.example.receiver.MyFirebaseMessagingService
 import com.example.receiver.ReminderScheduler
@@ -195,11 +196,12 @@ fun OvertimeApp(
 ) {
     var isAppReady by rememberSaveable { mutableStateOf(false) }
     val isInitialSyncComplete by viewModel.isInitialSyncComplete.collectAsStateWithLifecycle()
+    val isSilentAuthCheckComplete by viewModel.isSilentAuthCheckComplete.collectAsStateWithLifecycle()
     val isProfileLoaded by viewModel.isProfileLoaded.collectAsStateWithLifecycle()
     var isInitialUpdateCheckSettled by rememberSaveable { mutableStateOf(false) }
 
-    LaunchedEffect(isInitialSyncComplete) {
-        if (isInitialSyncComplete) {
+    LaunchedEffect(isInitialSyncComplete, isSilentAuthCheckComplete) {
+        if (isInitialSyncComplete && isSilentAuthCheckComplete) {
             isAppReady = true
         }
     }
@@ -246,7 +248,7 @@ fun OvertimeApp(
     val isSigningOut by viewModel.isSigningOut.collectAsStateWithLifecycle()
     val pendingConsentUser by viewModel.pendingConsentUser.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    val activity = context as? Activity
+    val activity = context.findActivity()
     val configuration = LocalConfiguration.current
 
     val initialPrivacyConfig = remember { PrivacySecurityManager.getConfig(context) }
@@ -258,6 +260,15 @@ fun OvertimeApp(
     val latestPrivacyEnabled by rememberUpdatedState(privacyConfig.isEnabled)
     val latestAutoSwitchRecents by rememberUpdatedState(privacyConfig.autoSwitchCoverInRecents)
     val latestIsExternalAuthFlow by rememberUpdatedState(isExternalAuthFlowInProgress)
+
+    LaunchedEffect(activity, isCoverActive, isRecoveryGoogleVerifyInProgress) {
+        val act = activity ?: return@LaunchedEffect
+        viewModel.runColdStartSilentAutoSignInIfEligible(
+            activityContext = act,
+            isStealthCoverActive = isCoverActive,
+            isRecoveryVerifyInProgress = isRecoveryGoogleVerifyInProgress
+        )
+    }
 
     LaunchedEffect(privacyConfig.isEnabled) {
         if (!privacyConfig.isEnabled) {
@@ -478,7 +489,27 @@ fun OvertimeApp(
         isHomeSheetOpen ||
         isProfileSheetOpen
 
-    val isCloudRestoreReady = isInitialSyncComplete || currentUser == null || isSalaryConfigured
+    var lastScopedUid by rememberSaveable { mutableStateOf<String?>(currentUser?.uid) }
+    LaunchedEffect(currentUser?.uid) {
+        val newUid = currentUser?.uid
+        if (lastScopedUid != newUid) {
+            lastScopedUid = newUid
+            showQuickOtDialog = false
+            editingRecordId = null
+            editingRecordDate = null
+            showPieceDialog = false
+            showTargetDialog = false
+            showGlobalSearch = false
+            showShareCardSheet = false
+            showMissingOtDialog = false
+            showMissingSalaryDialog = false
+            pendingProfileHighlightField = null
+            hasCheckedMissingSalaryThisSession = false
+            hasCheckedMissingOtThisSession = false
+        }
+    }
+
+    val isCloudRestoreReady = isSilentAuthCheckComplete && (isInitialSyncComplete || currentUser == null || isSalaryConfigured)
 
     LaunchedEffect(
         isCoverActive,
@@ -932,8 +963,9 @@ fun OvertimeApp(
                         )
                     }
                 } else {
-                    Box(modifier = Modifier.fillMaxSize()) {
-                        when (currentTab) {
+                    androidx.compose.runtime.key(currentUser?.uid ?: "guest") {
+                        Box(modifier = Modifier.fillMaxSize()) {
+                            when (currentTab) {
                             0 -> HomeScreen(
                                 selectedMonth = selectedMonth,
                                 summary = summary,
@@ -1387,6 +1419,7 @@ fun OvertimeApp(
                                 }
                             )
                         }
+                    }
                     }
                 }
             }
