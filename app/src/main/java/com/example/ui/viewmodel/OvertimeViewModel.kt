@@ -235,7 +235,7 @@ class OvertimeViewModel(application: Application) : AndroidViewModel(application
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    Log.w("OvertimeViewModel", "Reconnect sync error (${user.uid}): ${e.message}")
+                    Log.w("OvertimeViewModel", "Reconnect sync error: ${e.message}")
                 }
             }
         }

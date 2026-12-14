@@ -119,15 +119,31 @@
 
 # Jetpack Credential Manager & Google Identity Services (R8 Full Mode Safe)
 -keep class androidx.credentials.CredentialManager { public *; }
+-keep class androidx.credentials.CredentialProvider { public *; }
+-keep class androidx.credentials.CredentialProviderFactory { *; }
+-keep class androidx.credentials.CredentialOption { *; }
+-keep class androidx.credentials.GetCustomCredentialOption { *; }
 -keep class androidx.credentials.GetCredentialRequest { public *; }
 -keep class androidx.credentials.GetCredentialRequest$Builder { public *; }
 -keep class androidx.credentials.GetCredentialResponse { public *; }
+-keep class androidx.credentials.GetCredentialResponse$* { *; }
 -keep class androidx.credentials.ClearCredentialStateRequest { public *; }
--keep class androidx.credentials.Credential { public *; }
--keep class androidx.credentials.CustomCredential { public *; }
--keep class androidx.credentials.exceptions.** { public *; }
--keep class androidx.credentials.playservices.** { public *; }
+-keep class androidx.credentials.Credential { *; }
+-keep class androidx.credentials.CustomCredential { *; }
+-keep class androidx.credentials.internal.** { *; }
+-keep class androidx.credentials.exceptions.** { *; }
+-keep class androidx.credentials.playservices.** { *; }
 -keep class com.google.android.libraries.identity.googleid.** { *; }
+-keep class com.google.android.gms.auth.api.identity.** { *; }
+
+# R8 Full Mode ViewModel, Auth State & Startup Entry Points
+-keepclassmembers,allowobfuscation class * extends androidx.lifecycle.AndroidViewModel {
+    <init>(android.app.Application);
+}
+-keep class com.example.data.auth.SilentSignInOutcome { *; }
+-keep class com.example.data.auth.SilentSignInOutcome$* { *; }
+-keep class com.example.OvertimeApp { <init>(); public *; }
+-keep class com.example.AppCheckInstaller { *; }
 
 # Firebase Cloud Messaging & Background Alarm/Boot Entry Points
 -keep class com.google.firebase.messaging.FirebaseMessaging { public *; }

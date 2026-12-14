@@ -537,4 +537,79 @@ class SilentAutoSignInStepTests {
             )
         )
     }
+
+    @Test
+    fun releaseStep1_proguardRules_coverFullModeCredentialManagerIdentityAndViewModel() {
+        val proguardFile = listOf(
+            File("proguard-rules.pro"),
+            File("app/proguard-rules.pro")
+        ).firstOrNull { it.exists() }
+        requireNotNull(proguardFile) { "Expected app/proguard-rules.pro to exist in workspace" }
+
+        val rulesText = proguardFile.readText()
+        val requiredFragments = listOf(
+            "-keep class androidx.credentials.CredentialProvider { public *; }",
+            "-keep class androidx.credentials.CredentialProviderFactory { *; }",
+            "-keep class androidx.credentials.CredentialOption { *; }",
+            "-keep class androidx.credentials.GetCustomCredentialOption { *; }",
+            "-keep class androidx.credentials.GetCredentialResponse\$* { *; }",
+            "-keep class androidx.credentials.internal.** { *; }",
+            "-keep class androidx.credentials.exceptions.** { *; }",
+            "-keep class androidx.credentials.playservices.** { *; }",
+            "-keep class com.google.android.gms.auth.api.identity.** { *; }",
+            "-keepclassmembers,allowobfuscation class * extends androidx.lifecycle.AndroidViewModel",
+            "-keep class com.example.data.auth.SilentSignInOutcome { *; }",
+            "-keep class com.example.data.auth.SilentSignInOutcome\$* { *; }",
+            "-keep class com.example.OvertimeApp { <init>(); public *; }",
+            "-keep class com.example.AppCheckInstaller { *; }"
+        )
+        for (fragment in requiredFragments) {
+            assertTrue("Missing ProGuard rule fragment: $fragment", rulesText.contains(fragment))
+        }
+    }
+
+    @Test
+    fun releaseStep2_keepXmlSafeMode_andNoUidInReconnectWarningLog() {
+        val keepFile = listOf(
+            File("src/main/res/raw/keep.xml"),
+            File("app/src/main/res/raw/keep.xml")
+        ).firstOrNull { it.exists() }
+        requireNotNull(keepFile) { "Expected res/raw/keep.xml to exist in workspace" }
+
+        val keepText = keepFile.readText()
+        assertTrue(keepText.contains("""tools:shrinkMode="safe""""))
+        val expectedTokens = listOf(
+            "@drawable/ic_notification",
+            "@mipmap/ic_launcher",
+            "@mipmap/ic_launcher_round",
+            "@xml/backup_rules",
+            "@xml/data_extraction_rules",
+            "@xml/file_paths",
+            "@string/default_web_client_id",
+            "@string/gcm_defaultSenderId",
+            "@string/google_api_key",
+            "@string/google_app_id",
+            "@string/google_crash_reporting_api_key",
+            "@string/google_storage_bucket",
+            "@string/project_id"
+        )
+        for (token in expectedTokens) {
+            assertTrue("Missing keep.xml resource token: $token", keepText.contains(token))
+        }
+
+        val vmFile = listOf(
+            File("src/main/java/com/example/ui/viewmodel/OvertimeViewModel.kt"),
+            File("app/src/main/java/com/example/ui/viewmodel/OvertimeViewModel.kt")
+        ).firstOrNull { it.exists() }
+        requireNotNull(vmFile) { "Expected OvertimeViewModel.kt to exist in workspace" }
+        val vmText = vmFile.readText()
+        assertFalse(
+            "Reconnect sync Log.w must not log user.uid",
+            vmText.contains("Reconnect sync error (\${user.uid})")
+        )
+        assertTrue(
+            "Reconnect sync Log.w should log sanitized error",
+            vmText.contains("Log.w(\"OvertimeViewModel\", \"Reconnect sync error: \${e.message}\")")
+        )
+    }
 }
