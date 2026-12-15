@@ -247,6 +247,8 @@
     <string name="google_account_title">Google Account</string>
     <string name="signed_out_label">Signed out</string>
     <string name="signing_in_label">Signing in…</string>
+    <string name="verifying_account_label">Verifying your account…</string>
+    <string name="restoring_cloud_data_label">Loading your data…</string>
     <string name="sign_in_with_google">Sign in with Google</string>
     <string name="google_sign_in_short">Google Sign In</string>
     <string name="google_user_fallback">Google User</string>

@@ -247,6 +247,8 @@
     <string name="google_account_title">Google खाता</string>
     <string name="signed_out_label">साइन आउट</string>
     <string name="signing_in_label">साइन इन हो रहा है…</string>
+    <string name="verifying_account_label">खाता सत्यापित हो रहा है…</string>
+    <string name="restoring_cloud_data_label">आपका डेटा लोड हो रहा है…</string>
     <string name="sign_in_with_google">Sign in with Google</string>
     <string name="google_sign_in_short">Google Sign In</string>
     <string name="google_user_fallback">Google उपयोगकर्ता</string>

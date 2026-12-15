@@ -247,6 +247,8 @@
     <string name="google_account_title">Google கணக்கு</string>
     <string name="signed_out_label">வெளியேறியுள்ளது</string>
     <string name="signing_in_label">உள்நுழைகிறது…</string>
+    <string name="verifying_account_label">உங்கள் கணக்கு சரிபார்க்கப்படுகிறது…</string>
+    <string name="restoring_cloud_data_label">உங்கள் தரவு ஏற்றப்படுகிறது…</string>
     <string name="sign_in_with_google">Sign in with Google</string>
     <string name="google_sign_in_short">Google Sign In</string>
     <string name="google_user_fallback">Google பயனர்</string>

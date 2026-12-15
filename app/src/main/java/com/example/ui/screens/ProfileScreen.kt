@@ -75,7 +75,8 @@ fun ProfileScreen(
     navigationTriggerId: Int = 0,
     onConsumeNavigationAction: () -> Unit = {},
     paydayCountdown: PaydayCountdownResult? = null,
-    onStealthTestCover: () -> Unit = {}
+    onStealthTestCover: () -> Unit = {},
+    signInRestoreCompletedTick: Int = 0
 ) {
     val context = LocalContext.current
     val localizedCtx = remember(context, effectiveLang) {
@@ -88,6 +89,13 @@ fun ProfileScreen(
     var showEditIdentitySheet by remember { mutableStateOf(false) }
     var showSalarySheet by remember { mutableStateOf(false) }
     var showSettingsDialog by remember { mutableStateOf(false) }
+    var lastHandledSignInRestoreTick by rememberSaveable { mutableIntStateOf(signInRestoreCompletedTick) }
+    LaunchedEffect(signInRestoreCompletedTick) {
+        if (signInRestoreCompletedTick > lastHandledSignInRestoreTick) {
+            lastHandledSignInRestoreTick = signInRestoreCompletedTick
+            showSettingsDialog = false
+        }
+    }
     var isSettingsWindowDialogOpen by remember { mutableStateOf(false) }
     var showTrashDialog by remember { mutableStateOf(false) }
     var showDeleteAllConfirmDialog by remember { mutableStateOf(false) }

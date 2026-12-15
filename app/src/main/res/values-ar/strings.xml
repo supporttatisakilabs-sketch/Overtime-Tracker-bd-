@@ -247,6 +247,8 @@
     <string name="google_account_title">حساب Google</string>
     <string name="signed_out_label">تم تسجيل الخروج</string>
     <string name="signing_in_label">جارٍ تسجيل الدخول…</string>
+    <string name="verifying_account_label">جارٍ التحقق من حسابك…</string>
+    <string name="restoring_cloud_data_label">جارٍ تحميل بياناتك…</string>
     <string name="sign_in_with_google">Sign in with Google</string>
     <string name="google_sign_in_short">Google Sign In</string>
     <string name="google_user_fallback">مستخدم Google</string>

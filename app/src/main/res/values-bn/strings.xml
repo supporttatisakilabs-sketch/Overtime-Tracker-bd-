@@ -247,6 +247,8 @@
     <string name="google_account_title">গুগল অ্যাকাউন্ট</string>
     <string name="signed_out_label">লগইন করা নেই</string>
     <string name="signing_in_label">সাইন-ইন হচ্ছে…</string>
+    <string name="verifying_account_label">অ্যাকাউন্ট যাচাই হচ্ছে…</string>
+    <string name="restoring_cloud_data_label">আপনার ডাটা লোড হচ্ছে…</string>
     <string name="sign_in_with_google">Sign in with Google</string>
     <string name="google_sign_in_short">Google Sign In</string>
     <string name="google_user_fallback">গুগল ইউজার</string>

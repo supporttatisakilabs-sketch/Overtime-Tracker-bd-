@@ -26,6 +26,8 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -146,6 +148,7 @@ import com.example.util.SalaryOnboardingPolicy
 import com.example.util.ScreenDensityTier
 import com.example.ui.components.ShareSummaryCardBottomSheet
 import com.example.util.ShareCardPeriod
+import com.example.util.SignInRestoreGateStage
 import com.example.util.StartupPopupAction
 import com.example.util.StartupPopupGateState
 import kotlinx.coroutines.delay
@@ -256,6 +259,14 @@ fun OvertimeApp(
     val pendingReconnectSilentSignIn by viewModel.pendingReconnectSilentSignIn.collectAsStateWithLifecycle()
     val isSigningOut by viewModel.isSigningOut.collectAsStateWithLifecycle()
     val pendingConsentUser by viewModel.pendingConsentUser.collectAsStateWithLifecycle()
+    val signInRestoreGateStage by viewModel.signInRestoreGateStage.collectAsStateWithLifecycle()
+    val isPostSignInRestoring by viewModel.isPostSignInRestoring.collectAsStateWithLifecycle()
+    var signInRestoreCompletedTick by rememberSaveable { mutableIntStateOf(0) }
+    LaunchedEffect(Unit) {
+        viewModel.signInRestoreCompletedEvent.collect {
+            signInRestoreCompletedTick += 1
+        }
+    }
 
     LaunchedEffect(
         isInitialSyncComplete,
@@ -304,7 +315,12 @@ fun OvertimeApp(
     var isStealthSessionUnlocked by rememberSaveable { mutableStateOf(false) }
     var isRecoveryGoogleVerifyInProgress by remember { mutableStateOf(false) }
     val isCoverActive = privacyConfig.isEnabled && !isStealthSessionUnlocked
-    val isExternalAuthFlowInProgress = isAuthLoading || isRecoveryGoogleVerifyInProgress || isSilentAuthInFlight
+    val isExternalAuthFlowInProgress = SalaryOnboardingPolicy.isExternalAuthOrRestoreInProgress(
+        isAuthLoading = isAuthLoading,
+        isRecoveryVerifyInProgress = isRecoveryGoogleVerifyInProgress,
+        isSilentAuthInFlight = isSilentAuthInFlight,
+        isPostSignInRestoring = isPostSignInRestoring
+    )
     val latestPrivacyEnabled by rememberUpdatedState(privacyConfig.isEnabled)
     val latestAutoSwitchRecents by rememberUpdatedState(privacyConfig.autoSwitchCoverInRecents)
     val latestIsExternalAuthFlow by rememberUpdatedState(isExternalAuthFlowInProgress)
@@ -512,12 +528,21 @@ fun OvertimeApp(
     var isHomeSheetOpen by remember { mutableStateOf(false) }
     var isProfileSheetOpen by remember { mutableStateOf(false) }
 
+    val currentUpdate = appUpdateInfo
+    val shouldShowPostSignInGate = SalaryOnboardingPolicy.shouldShowPostSignInLoadingGate(
+        stage = signInRestoreGateStage,
+        hasPendingConsentUser = pendingConsentUser != null,
+        isCoverActive = isCoverActive,
+        hasForceUpdate = currentUpdate != null && currentUpdate.isForceUpdate
+    )
+
+    // Consume back press while post-sign-in cloud restore loading gate is visible
+    BackHandler(enabled = shouldShowPostSignInGate) {}
+
     // Back handling: Return to Home if on secondary tab when no in-screen sheet/panel is open
-    BackHandler(enabled = !isCoverActive && isAppReady && currentTab != 0 && !showGlobalSearch && !showQuickOtDialog && !showMissingOtDialog && !showMissingSalaryDialog && !showPieceDialog && !showTargetDialog && !showSearchPaydayDialog && !showLanguagePicker && !showShareCardSheet) {
+    BackHandler(enabled = !isCoverActive && !shouldShowPostSignInGate && isAppReady && currentTab != 0 && !showGlobalSearch && !showQuickOtDialog && !showMissingOtDialog && !showMissingSalaryDialog && !showPieceDialog && !showTargetDialog && !showSearchPaydayDialog && !showLanguagePicker && !showShareCardSheet) {
         currentTab = 0
     }
-
-    val currentUpdate = appUpdateInfo
     val isAnyStartupBlockerOrOverlayOpen = showGlobalSearch ||
         showQuickOtDialog ||
         showMissingOtDialog ||
@@ -534,6 +559,7 @@ fun OvertimeApp(
         editingRecordId != null ||
         editingRecordDate != null ||
         pendingConsentUser != null ||
+        isPostSignInRestoring ||
         currentUpdate != null
 
     LaunchedEffect(
@@ -573,9 +599,14 @@ fun OvertimeApp(
         }
     }
 
-    val isCloudRestoreReady = isSilentAuthCheckComplete &&
-        !isSilentAuthInFlight &&
-        (isInitialSyncComplete || currentUser == null || isSalaryConfigured)
+    val isCloudRestoreReady = SalaryOnboardingPolicy.isCloudRestoreReadyForPopups(
+        isSilentAuthCheckComplete = isSilentAuthCheckComplete,
+        isSilentAuthInFlight = isSilentAuthInFlight,
+        isPostSignInRestoring = isPostSignInRestoring,
+        isInitialSyncComplete = isInitialSyncComplete,
+        hasSignedInUser = currentUser != null,
+        isSalaryConfigured = isSalaryConfigured
+    )
 
     LaunchedEffect(
         isAppReady,
@@ -584,6 +615,7 @@ fun OvertimeApp(
         isCoverActive,
         isAuthLoading,
         isSilentAuthInFlight,
+        isPostSignInRestoring,
         isSigningOut,
         currentUpdate,
         pendingConsentUser,
@@ -596,7 +628,7 @@ fun OvertimeApp(
             isInitialUpdateCheckSettled = isInitialUpdateCheckSettled,
             isCloudRestoreReady = isCloudRestoreReady,
             isCoverActive = isCoverActive,
-            isAuthBusy = isAuthLoading || isSilentAuthInFlight || isSigningOut,
+            isAuthBusy = isAuthLoading || isSilentAuthInFlight || isSigningOut || isPostSignInRestoring,
             hasBlockingDialogOrSheet = currentUpdate != null ||
                 pendingConsentUser != null ||
                 isAnyStartupBlockerOrOverlayOpen,
@@ -624,6 +656,7 @@ fun OvertimeApp(
         isCloudRestoreReady,
         isAuthLoading,
         isSilentAuthInFlight,
+        isPostSignInRestoring,
         isSigningOut,
         currentUpdate,
         pendingConsentUser,
@@ -653,7 +686,8 @@ fun OvertimeApp(
                 isSalaryConfigured = isSalaryConfigured,
                 hasCheckedMissingSalaryThisSession = hasCheckedMissingSalaryThisSession,
                 hasCheckedMissingOtThisSession = hasCheckedMissingOtThisSession,
-                isCloudRestoreReady = isCloudRestoreReady
+                isCloudRestoreReady = isCloudRestoreReady,
+                isPostSignInRestoring = isPostSignInRestoring
             )
         )
 
@@ -693,6 +727,7 @@ fun OvertimeApp(
         isHomeSheetOpen ||
         isProfileSheetOpen ||
         pendingConsentUser != null ||
+        shouldShowPostSignInGate ||
         currentUpdate != null
 
     if (isCoverActive) {
@@ -756,10 +791,12 @@ fun OvertimeApp(
         }
     } else if (!isAppReady) {
         StartupLoadingGateScreen(
-            isSilentAuthInFlight = isSilentAuthInFlight
+            isSilentAuthInFlight = isSilentAuthInFlight,
+            postSignInStage = signInRestoreGateStage
         )
     } else {
-        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
             val density = LocalDensity.current
             val imeBottomPx = WindowInsets.ime.getBottom(density)
             val navBarBottomPx = WindowInsets.navigationBars.getBottom(density)
@@ -1273,7 +1310,8 @@ fun OvertimeApp(
                                 navigationTriggerId = profileNavTriggerId,
                                 onConsumeNavigationAction = { profileNavAction = null },
                                 paydayCountdown = paydayCountdown,
-                                onStealthTestCover = { isStealthSessionUnlocked = false }
+                                onStealthTestCover = { isStealthSessionUnlocked = false },
+                                signInRestoreCompletedTick = signInRestoreCompletedTick
                             )
                         }
 
@@ -1604,12 +1642,26 @@ fun OvertimeApp(
                 }
             )
         }
+
+        // Full-screen Post-Sign-In / Consent Restore Loading Gate overlay preserves tab & scroll position
+        AnimatedVisibility(
+            visible = shouldShowPostSignInGate,
+            enter = fadeIn(tween(150)),
+            exit = fadeOut(tween(240))
+        ) {
+            StartupLoadingGateScreen(
+                isSilentAuthInFlight = false,
+                postSignInStage = signInRestoreGateStage
+            )
+        }
+        }
     }
 }
 
 @Composable
 internal fun StartupLoadingGateScreen(
-    isSilentAuthInFlight: Boolean = false
+    isSilentAuthInFlight: Boolean = false,
+    postSignInStage: SignInRestoreGateStage = SignInRestoreGateStage.IDLE
 ) {
     Surface(
         modifier = Modifier
@@ -1617,14 +1669,24 @@ internal fun StartupLoadingGateScreen(
             .testTag("app_initial_loading_screen"),
         color = MaterialTheme.colorScheme.background
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .windowInsetsPadding(WindowInsets.safeDrawing)
-                .padding(horizontal = 32.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
-        ) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = {}
+                    )
+            )
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .windowInsetsPadding(WindowInsets.safeDrawing)
+                    .padding(horizontal = 32.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
             Surface(
                 shape = androidx.compose.foundation.shape.CircleShape,
                 color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
@@ -1647,15 +1709,26 @@ internal fun StartupLoadingGateScreen(
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onBackground
             )
-            if (isSilentAuthInFlight) {
+            val statusHintResId = when (postSignInStage) {
+                SignInRestoreGateStage.VERIFYING_ACCOUNT -> R.string.verifying_account_label
+                SignInRestoreGateStage.RESTORING_CLOUD_DATA -> R.string.restoring_cloud_data_label
+                SignInRestoreGateStage.IDLE -> if (isSilentAuthInFlight) R.string.signing_in_label else null
+            }
+            if (statusHintResId != null) {
                 Spacer(modifier = Modifier.height(6.dp))
+                val hintTag = if (postSignInStage == SignInRestoreGateStage.RESTORING_CLOUD_DATA) {
+                    "app_post_signin_restoring_hint"
+                } else {
+                    "app_initial_loading_auth_hint"
+                }
                 Text(
-                    text = stringResource(R.string.signing_in_label),
+                    text = stringResource(statusHintResId),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.testTag("app_initial_loading_auth_hint")
+                    modifier = Modifier.testTag(hintTag)
                 )
             }
+        }
         }
     }
 }

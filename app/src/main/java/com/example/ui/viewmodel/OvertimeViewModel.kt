@@ -82,6 +82,20 @@ class OvertimeViewModel(application: Application) : AndroidViewModel(application
     private val _isSigningOut = MutableStateFlow(false)
     val isSigningOut: StateFlow<Boolean> = _isSigningOut.asStateFlow()
 
+    private val _signInRestoreGateStage = MutableStateFlow(com.example.util.SignInRestoreGateStage.IDLE)
+    val signInRestoreGateStage: StateFlow<com.example.util.SignInRestoreGateStage> = _signInRestoreGateStage.asStateFlow()
+
+    val isPostSignInRestoring: StateFlow<Boolean> = _signInRestoreGateStage
+        .map { it != com.example.util.SignInRestoreGateStage.IDLE }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.Eagerly,
+            initialValue = false
+        )
+
+    private val _signInRestoreCompletedEvent = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    val signInRestoreCompletedEvent: SharedFlow<Unit> = _signInRestoreCompletedEvent.asSharedFlow()
+
     private val _uiMessage = MutableSharedFlow<UiToastEvent>(extraBufferCapacity = 1)
     val uiMessage: SharedFlow<UiToastEvent> = _uiMessage.asSharedFlow()
 
@@ -1086,18 +1100,27 @@ class OvertimeViewModel(application: Application) : AndroidViewModel(application
                     checkCloudConsent = { user ->
                         repository.checkUserConsentDetailsInCloud(user.uid)
                     },
+                    onSignedInBeforeConsentCheck = {
+                        // Prevent guest->uid recomposition flash on online reconnect while checking consent
+                        if (_isSilentAuthCheckComplete.value) {
+                            _signInRestoreGateStage.value = com.example.util.SignInRestoreGateStage.VERIFYING_ACCOUNT
+                        }
+                    },
                     onConsentVerifiedAndSync = { user, cloudConsent ->
+                        _signInRestoreGateStage.value = com.example.util.SignInRestoreGateStage.RESTORING_CLOUD_DATA
                         com.example.data.auth.AuthPreferenceStore.setAutoSignInSuppressed(
                             getApplication(),
                             suppressed = false,
                             commitSync = true
                         )
                         applyConsentAndCompletePostSignIn(user, cloudConsent)
+                        _signInRestoreCompletedEvent.tryEmit(Unit)
                     },
                     onSilentRollbackSignOut = {
                         com.example.data.auth.AuthManager.signOutSuspend(getApplication())
                     },
                     onNeedsPrivacyConsent = { user ->
+                        _signInRestoreGateStage.value = com.example.util.SignInRestoreGateStage.IDLE
                         _pendingConsentUser.value = user
                     },
                     onUserCancelledPicker = {
@@ -1113,6 +1136,7 @@ class OvertimeViewModel(application: Application) : AndroidViewModel(application
             } catch (e: Exception) {
                 Log.w("OvertimeViewModel", "Silent auto sign-in skipped cleanly: ${e.message}")
             } finally {
+                _signInRestoreGateStage.value = com.example.util.SignInRestoreGateStage.IDLE
                 isSilentAutoSignInActive = false
                 _isSilentAuthInFlight.value = false
                 _isSilentAuthCheckComplete.value = true
@@ -1145,39 +1169,50 @@ class OvertimeViewModel(application: Application) : AndroidViewModel(application
             scope = viewModelScope,
             onSuccess = { user ->
                 hasAttemptedOnlineSilentAuthThisSession.set(true)
+                // Activate full-screen gate synchronously in the same frame currentUser becomes non-null
+                _signInRestoreGateStage.value = com.example.util.SignInRestoreGateStage.VERIFYING_ACCOUNT
                 viewModelScope.launch {
+                    var awaitingConsentDecision = false
                     try {
-                        val cloudConsent = repository.checkUserConsentDetailsInCloud(user.uid)
-                        if (cloudConsent.hasConsent) {
-                            com.example.data.auth.AuthPreferenceStore.setAutoSignInSuppressed(
-                                getApplication(),
-                                suppressed = false,
-                                commitSync = true
-                            )
-                            applyConsentAndCompletePostSignIn(user, cloudConsent)
+                        executePostAuthRestorePipeline(
+                            user = user,
+                            onStageChange = { stage -> _signInRestoreGateStage.value = stage },
+                            checkCloudConsent = { u -> repository.checkUserConsentDetailsInCloud(u.uid) },
+                            onClearAutoSignInSuppression = {
+                                com.example.data.auth.AuthPreferenceStore.setAutoSignInSuppressed(
+                                    getApplication(),
+                                    suppressed = false,
+                                    commitSync = true
+                                )
+                            },
+                            onRestoreAndSettle = { u, consent ->
+                                applyConsentAndCompletePostSignIn(u, consent)
+                            },
+                            onRestoreSucceeded = {
+                                _signInRestoreCompletedEvent.tryEmit(Unit)
+                            },
+                            onNeedsPrivacyConsent = { u ->
+                                awaitingConsentDecision = true
+                                _pendingConsentUser.value = u
+                            },
+                            onError = onError,
+                            fallbackErrorMessage = localizedStr(R.string.sync_connection_error_fmt, "Cloud error")
+                        )
+                    } finally {
+                        if (!awaitingConsentDecision) {
                             isManualSignInActive = false
-                        } else if (cloudConsent.errorCategory != SyncFailureCategory.NONE) {
-                            isManualSignInActive = false
-                            onError(
-                                cloudConsent.errorMessage.ifBlank {
-                                    localizedStr(R.string.sync_connection_error_fmt, "Cloud error")
-                                }
-                            )
-                        } else {
-                            _pendingConsentUser.value = user
+                            _signInRestoreGateStage.value = com.example.util.SignInRestoreGateStage.IDLE
                         }
-                    } catch (e: Exception) {
-                        if (e is CancellationException) throw e
-                        isManualSignInActive = false
-                        onError(e.localizedMessage ?: "Sign-in failed")
                     }
                 }
             },
             onError = { err ->
+                _signInRestoreGateStage.value = com.example.util.SignInRestoreGateStage.IDLE
                 isManualSignInActive = false
                 onError(err)
             },
             onCancel = {
+                _signInRestoreGateStage.value = com.example.util.SignInRestoreGateStage.IDLE
                 isManualSignInActive = false
             }
         )
@@ -1197,11 +1232,16 @@ class OvertimeViewModel(application: Application) : AndroidViewModel(application
             prefetchedRootData = cloudConsent?.rootData
         )
 
-        // Only update the user name with Google display name if the restored profile's name is still empty
+        // Update display name BEFORE language sync & final UI settle so Room profile emits a complete object
         val profileAfterSync = repository.getProfileOnce()
         if (com.example.util.SalaryOnboardingPolicy.isSalaryConfigured(profileAfterSync)) {
             repository.setSalaryOnboardingCompletedPref(true)
             markModeGuideDismissed()
+        }
+        val newName = user.displayName
+        if (!newName.isNullOrBlank() && (profileAfterSync.userName.isBlank() || profileAfterSync.userName == "মোঃ শ্রমিক ভাই")) {
+            val updated = profileAfterSync.copy(userName = newName)
+            repository.saveProfile(updated)
         }
         val restoredLang = LanguageManager.normalizeProfileLanguage(profileAfterSync.language)
         if (restoredLang != LanguageManager.getSelectedSettingTag(getApplication())) {
@@ -1209,32 +1249,41 @@ class OvertimeViewModel(application: Application) : AndroidViewModel(application
                 LanguageManager.applyAppLanguage(restoredLang)
             }
         }
-        val newName = user.displayName
-        if (!newName.isNullOrBlank() && (profileAfterSync.userName.isBlank() || profileAfterSync.userName == "মোঃ শ্রমিক ভাই")) {
-            val updated = profileAfterSync.copy(userName = newName)
-            repository.saveProfile(updated)
-        }
+        // Allow Room InvalidationTracker flows & any locale configuration update to settle behind the gate
+        delay(120L)
     }
 
     fun confirmPrivacyConsent(user: FirebaseUser) {
+        // Synchronously activate restoring gate before closing Consent Dialog so zero bare frames render
+        _signInRestoreGateStage.value = com.example.util.SignInRestoreGateStage.RESTORING_CLOUD_DATA
         viewModelScope.launch {
             try {
-                val (saved, errorMsg) = repository.saveConsentToCloud(user.uid)
-                if (saved) {
-                    com.example.data.auth.AuthPreferenceStore.setAutoSignInSuppressed(
-                        getApplication(),
-                        suppressed = false,
-                        commitSync = true
-                    )
-                    _pendingConsentUser.value = null
-                    completePostSignIn(user)
-                } else {
-                    _pendingConsentUser.value = null
-                    com.example.data.auth.AuthManager.signOutSuspend(getApplication())
-                    val fallback = localizedStr(R.string.sync_connection_error_fmt, "Cloud error")
-                    _uiMessage.tryEmit(UiToastEvent(errorMsg.ifBlank { fallback }, AppToastType.ERROR))
-                }
+                executePrivacyConsentConfirmPipeline(
+                    user = user,
+                    onStageChange = { stage -> _signInRestoreGateStage.value = stage },
+                    onDismissConsentDialog = { _pendingConsentUser.value = null },
+                    saveConsentToCloud = { u -> repository.saveConsentToCloud(u.uid) },
+                    onClearAutoSignInSuppression = {
+                        com.example.data.auth.AuthPreferenceStore.setAutoSignInSuppressed(
+                            getApplication(),
+                            suppressed = false,
+                            commitSync = true
+                        )
+                    },
+                    onRestoreAndSettle = { u -> completePostSignIn(u) },
+                    onRestoreSucceeded = {
+                        _signInRestoreCompletedEvent.tryEmit(Unit)
+                    },
+                    onRollbackSignOut = {
+                        com.example.data.auth.AuthManager.signOutSuspend(getApplication())
+                    },
+                    onError = { err ->
+                        _uiMessage.tryEmit(UiToastEvent(err, AppToastType.ERROR))
+                    },
+                    fallbackErrorMessage = localizedStr(R.string.sync_connection_error_fmt, "Cloud error")
+                )
             } finally {
+                _signInRestoreGateStage.value = com.example.util.SignInRestoreGateStage.IDLE
                 isManualSignInActive = false
             }
         }
@@ -1243,9 +1292,11 @@ class OvertimeViewModel(application: Application) : AndroidViewModel(application
     fun declinePrivacyConsent() {
         viewModelScope.launch {
             try {
+                _signInRestoreGateStage.value = com.example.util.SignInRestoreGateStage.IDLE
                 _pendingConsentUser.value = null
                 com.example.data.auth.AuthManager.signOutSuspend(getApplication())
             } finally {
+                _signInRestoreGateStage.value = com.example.util.SignInRestoreGateStage.IDLE
                 isManualSignInActive = false
             }
         }
@@ -1997,8 +2048,10 @@ internal suspend fun <T> handleSilentSignedInUser(
     checkCloudConsent: suspend (T) -> com.example.data.repository.CloudConsentStatus,
     onConsentVerifiedAndSync: suspend (T, com.example.data.repository.CloudConsentStatus) -> Unit,
     onSilentRollbackSignOut: suspend () -> Unit,
-    onNeedsPrivacyConsent: (suspend (T) -> Unit)? = null
+    onNeedsPrivacyConsent: (suspend (T) -> Unit)? = null,
+    onSignedInBeforeConsentCheck: (suspend () -> Unit)? = null
 ): ColdStartSilentAuthResult {
+    onSignedInBeforeConsentCheck?.invoke()
     val cloudConsent = checkCloudConsent(user)
     return when {
         cloudConsent.hasConsent -> {
@@ -2027,7 +2080,8 @@ internal suspend fun executeColdStartSilentAutoSignIn(
     onConsentVerifiedAndSync: suspend (FirebaseUser, com.example.data.repository.CloudConsentStatus) -> Unit,
     onSilentRollbackSignOut: suspend () -> Unit,
     onNeedsPrivacyConsent: (suspend (FirebaseUser) -> Unit)? = null,
-    onUserCancelledPicker: suspend () -> Unit = {}
+    onUserCancelledPicker: suspend () -> Unit = {},
+    onSignedInBeforeConsentCheck: (suspend () -> Unit)? = null
 ): ColdStartSilentAuthResult {
     return when (val outcome = attemptSilentSignIn()) {
         is com.example.data.auth.SilentSignInOutcome.SignedIn -> {
@@ -2036,7 +2090,8 @@ internal suspend fun executeColdStartSilentAutoSignIn(
                 checkCloudConsent = checkCloudConsent,
                 onConsentVerifiedAndSync = onConsentVerifiedAndSync,
                 onSilentRollbackSignOut = onSilentRollbackSignOut,
-                onNeedsPrivacyConsent = onNeedsPrivacyConsent
+                onNeedsPrivacyConsent = onNeedsPrivacyConsent,
+                onSignedInBeforeConsentCheck = onSignedInBeforeConsentCheck
             )
         }
         is com.example.data.auth.SilentSignInOutcome.CancelledOrSkipped -> {
@@ -2047,6 +2102,85 @@ internal suspend fun executeColdStartSilentAutoSignIn(
         is com.example.data.auth.SilentSignInOutcome.Failed -> {
             ColdStartSilentAuthResult.STAY_GUEST
         }
+    }
+}
+
+internal suspend fun <T> executePostAuthRestorePipeline(
+    user: T,
+    onStageChange: (com.example.util.SignInRestoreGateStage) -> Unit,
+    checkCloudConsent: suspend (T) -> com.example.data.repository.CloudConsentStatus,
+    onClearAutoSignInSuppression: suspend () -> Unit,
+    onRestoreAndSettle: suspend (T, com.example.data.repository.CloudConsentStatus) -> Unit,
+    onRestoreSucceeded: () -> Unit,
+    onNeedsPrivacyConsent: (T) -> Unit,
+    onError: (String) -> Unit,
+    fallbackErrorMessage: String
+): Boolean {
+    onStageChange(com.example.util.SignInRestoreGateStage.VERIFYING_ACCOUNT)
+    return try {
+        val cloudConsent = checkCloudConsent(user)
+        when {
+            cloudConsent.hasConsent -> {
+                onStageChange(com.example.util.SignInRestoreGateStage.RESTORING_CLOUD_DATA)
+                onClearAutoSignInSuppression()
+                onRestoreAndSettle(user, cloudConsent)
+                onRestoreSucceeded()
+                true
+            }
+            cloudConsent.errorCategory != SyncFailureCategory.NONE -> {
+                onError(cloudConsent.errorMessage.ifBlank { fallbackErrorMessage })
+                false
+            }
+            else -> {
+                onStageChange(com.example.util.SignInRestoreGateStage.IDLE)
+                onNeedsPrivacyConsent(user)
+                false
+            }
+        }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        onError(e.localizedMessage ?: fallbackErrorMessage)
+        false
+    } finally {
+        onStageChange(com.example.util.SignInRestoreGateStage.IDLE)
+    }
+}
+
+internal suspend fun <T> executePrivacyConsentConfirmPipeline(
+    user: T,
+    onStageChange: (com.example.util.SignInRestoreGateStage) -> Unit,
+    onDismissConsentDialog: () -> Unit,
+    saveConsentToCloud: suspend (T) -> Pair<Boolean, String>,
+    onClearAutoSignInSuppression: suspend () -> Unit,
+    onRestoreAndSettle: suspend (T) -> Unit,
+    onRestoreSucceeded: () -> Unit,
+    onRollbackSignOut: suspend () -> Unit,
+    onError: (String) -> Unit,
+    fallbackErrorMessage: String
+): Boolean {
+    onStageChange(com.example.util.SignInRestoreGateStage.RESTORING_CLOUD_DATA)
+    onDismissConsentDialog()
+    return try {
+        val (saved, errorMsg) = saveConsentToCloud(user)
+        if (saved) {
+            onClearAutoSignInSuppression()
+            onRestoreAndSettle(user)
+            onRestoreSucceeded()
+            true
+        } else {
+            onRollbackSignOut()
+            onError(errorMsg.ifBlank { fallbackErrorMessage })
+            false
+        }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        onRollbackSignOut()
+        onError(e.localizedMessage ?: fallbackErrorMessage)
+        false
+    } finally {
+        onStageChange(com.example.util.SignInRestoreGateStage.IDLE)
     }
 }
 

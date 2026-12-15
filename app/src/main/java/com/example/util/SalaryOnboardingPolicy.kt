@@ -9,6 +9,12 @@ enum class StartupPopupAction {
     CHECK_MISSING_OT
 }
 
+enum class SignInRestoreGateStage {
+    IDLE,
+    VERIFYING_ACCOUNT,
+    RESTORING_CLOUD_DATA
+}
+
 data class StartupPopupGateState(
     val isAppReady: Boolean,
     val isProfileLoaded: Boolean,
@@ -23,7 +29,8 @@ data class StartupPopupGateState(
     val isSalaryConfigured: Boolean,
     val hasCheckedMissingSalaryThisSession: Boolean,
     val hasCheckedMissingOtThisSession: Boolean,
-    val isCloudRestoreReady: Boolean = true
+    val isCloudRestoreReady: Boolean = true,
+    val isPostSignInRestoring: Boolean = false
 )
 
 object SalaryOnboardingPolicy {
@@ -95,7 +102,12 @@ object SalaryOnboardingPolicy {
      * Tier 3: Missing OT Reminder (only eligible when isSalaryConfigured == true).
      */
     fun evaluateStartupPopupAction(state: StartupPopupGateState): StartupPopupAction {
-        if (!state.isAppReady || !state.isProfileLoaded || !state.isInitialUpdateCheckSettled || !state.isCloudRestoreReady) {
+        if (!state.isAppReady ||
+            !state.isProfileLoaded ||
+            !state.isInitialUpdateCheckSettled ||
+            !state.isCloudRestoreReady ||
+            state.isPostSignInRestoring
+        ) {
             return StartupPopupAction.NONE
         }
         if (state.isAuthLoading || state.isSigningOut) {
@@ -156,8 +168,58 @@ object SalaryOnboardingPolicy {
     }
 
     /**
+     * Controls when the full-screen Post-Sign-In Restore Loading Gate covers the main UI.
+     * Steps aside immediately when Stealth Cover, Force Update, or Privacy Consent Dialog needs priority.
+     */
+    fun shouldShowPostSignInLoadingGate(
+        stage: SignInRestoreGateStage,
+        hasPendingConsentUser: Boolean,
+        isCoverActive: Boolean,
+        hasForceUpdate: Boolean
+    ): Boolean {
+        return !isCoverActive &&
+            !hasForceUpdate &&
+            !hasPendingConsentUser &&
+            stage != SignInRestoreGateStage.IDLE
+    }
+
+    /**
+     * Evaluates whether cloud data restore has settled enough to allow onboarding/notification prompts.
+     */
+    fun isCloudRestoreReadyForPopups(
+        isSilentAuthCheckComplete: Boolean,
+        isSilentAuthInFlight: Boolean,
+        isPostSignInRestoring: Boolean,
+        isInitialSyncComplete: Boolean,
+        hasSignedInUser: Boolean,
+        isSalaryConfigured: Boolean
+    ): Boolean {
+        return isSilentAuthCheckComplete &&
+            !isSilentAuthInFlight &&
+            !isPostSignInRestoring &&
+            (isInitialSyncComplete || !hasSignedInUser || isSalaryConfigured)
+    }
+
+    /**
+     * Keeps the external auth flow guard active across sign-in, silent auth, recovery verify,
+     * and post-sign-in cloud restoration (including locale Activity recreation).
+     */
+    fun isExternalAuthOrRestoreInProgress(
+        isAuthLoading: Boolean,
+        isRecoveryVerifyInProgress: Boolean,
+        isSilentAuthInFlight: Boolean,
+        isPostSignInRestoring: Boolean
+    ): Boolean {
+        return isAuthLoading ||
+            isRecoveryVerifyInProgress ||
+            isSilentAuthInFlight ||
+            isPostSignInRestoring
+    }
+
+    /**
      * Ensures Android 13+ notification permission prompt never collides with Google account chooser,
-     * Stealth Privacy Cover, Privacy Consent dialog, Update dialog, or Salary Setup Guide.
+     * post-sign-in restore gate, Stealth Privacy Cover, Privacy Consent dialog, Update dialog,
+     * or Salary Setup Guide.
      */
     fun shouldRequestNotificationPermission(
         isAppReady: Boolean,
