@@ -119,4 +119,61 @@ object SalaryOnboardingPolicy {
             StartupPopupAction.NONE
         }
     }
+
+    /**
+     * Unlocks the full-screen Startup Gate only once silent credential check and initial sync
+     * are complete and no sign-in picker/exchange is currently in flight.
+     */
+    fun shouldUnlockStartupAppGate(
+        isInitialSyncComplete: Boolean,
+        isSilentAuthCheckComplete: Boolean,
+        isSilentAuthInFlight: Boolean,
+        isAuthLoading: Boolean
+    ): Boolean {
+        return isInitialSyncComplete &&
+            isSilentAuthCheckComplete &&
+            !isSilentAuthInFlight &&
+            !isAuthLoading
+    }
+
+    /**
+     * Prevents any cold-start safety timer from forcibly opening the main app behind an active
+     * Google Credential Manager account chooser or ongoing initial cloud sync.
+     */
+    fun shouldAllowFallbackStartupUnlock(
+        isAppReady: Boolean,
+        isSilentAuthInFlight: Boolean,
+        isAuthLoading: Boolean,
+        hasPendingConsentUser: Boolean,
+        hasSignedInUser: Boolean,
+        isInitialSyncComplete: Boolean
+    ): Boolean {
+        return !isAppReady &&
+            !isSilentAuthInFlight &&
+            !isAuthLoading &&
+            !hasPendingConsentUser &&
+            (!hasSignedInUser || isInitialSyncComplete)
+    }
+
+    /**
+     * Ensures Android 13+ notification permission prompt never collides with Google account chooser,
+     * Stealth Privacy Cover, Privacy Consent dialog, Update dialog, or Salary Setup Guide.
+     */
+    fun shouldRequestNotificationPermission(
+        isAppReady: Boolean,
+        isInitialUpdateCheckSettled: Boolean,
+        isCloudRestoreReady: Boolean,
+        isCoverActive: Boolean,
+        isAuthBusy: Boolean,
+        hasBlockingDialogOrSheet: Boolean,
+        hasRequestedThisSession: Boolean
+    ): Boolean {
+        return isAppReady &&
+            isInitialUpdateCheckSettled &&
+            isCloudRestoreReady &&
+            !isCoverActive &&
+            !isAuthBusy &&
+            !hasBlockingDialogOrSheet &&
+            !hasRequestedThisSession
+    }
 }

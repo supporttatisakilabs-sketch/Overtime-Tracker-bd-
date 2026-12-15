@@ -227,6 +227,20 @@ object CloudSyncPolicy {
     }
 
     /**
+     * Returns true when local Room data belongs to a different previously-synced UID (e.g. D2D transfer
+     * carrying UID-A data while the user chose UID-B on the new phone). In that scenario, UID-A's local
+     * records must NEVER be reconciled or uploaded into UID-B's Firestore account.
+     */
+    fun isCrossAccountLocalDataIsolationRequired(
+        lastSyncedUid: String,
+        currentUid: String
+    ): Boolean {
+        val previous = lastSyncedUid.trim()
+        val current = currentUid.trim()
+        return previous.isNotBlank() && current.isNotBlank() && previous != current
+    }
+
+    /**
      * Legacy sequential Room IDs (< 1_000_000_000L) from pre-unique-ID installs or offline sessions
      * can collide with another device's sequential IDs when merging into the same Firestore account.
      */

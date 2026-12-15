@@ -432,13 +432,34 @@ fun SettingsSheet(
                                         modifier = Modifier.weight(1f),
                                         verticalArrangement = Arrangement.spacedBy(2.dp)
                                     ) {
-                                        AutoFitSingleLineText(
-                                            text = stringResource(R.string.google_account_title),
-                                            fontWeight = FontWeight.SemiBold,
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            maxFontSize = 13.sp,
-                                            minFontSize = 10.sp
-                                        )
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            AutoFitSingleLineText(
+                                                text = stringResource(R.string.google_account_title),
+                                                modifier = Modifier.weight(1f, fill = false),
+                                                fontWeight = FontWeight.SemiBold,
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                maxFontSize = 13.sp,
+                                                minFontSize = 10.sp
+                                            )
+                                            Surface(
+                                                shape = RoundedCornerShape(6.dp),
+                                                color = MaterialTheme.colorScheme.surfaceVariant,
+                                                modifier = Modifier.testTag("settings_guest_local_badge")
+                                            ) {
+                                                Text(
+                                                    text = stringResource(R.string.sync_status_local_unauthenticated),
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    fontSize = 9.5.sp,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    maxLines = 1,
+                                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                                )
+                                            }
+                                        }
                                         Text(
                                             text = stringResource(R.string.sign_in_sync_subtitle),
                                             fontSize = 11.sp,

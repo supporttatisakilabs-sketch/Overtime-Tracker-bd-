@@ -1189,7 +1189,9 @@ class OvertimeRepository(private val database: AppDatabase, private val context:
             )
         }
         try {
-            val snap = firestore.collection("users").document(uid).get().awaitResult()
+            val snap = withTimeout(15_000L) {
+                firestore.collection("users").document(uid).get().awaitResult()
+            }
             if (snap.exists()) {
                 val data = snap.data
                 val hasConsent = data?.get("hasAcceptedPrivacyPolicy") as? Boolean ?: false
@@ -2061,6 +2063,21 @@ class OvertimeRepository(private val database: AppDatabase, private val context:
         }
     }
 
+    private suspend fun isolatePreviousUidLocalDataIfSwitched() {
+        val docId = getDocId(getProfileOnce()) ?: return
+        val recordedLastSyncedUid = resolveContext()?.let {
+            com.example.data.auth.AuthPreferenceStore.getLastSyncedUid(it)
+        }.orEmpty()
+        if (CloudSyncPolicy.isCrossAccountLocalDataIsolationRequired(recordedLastSyncedUid, docId)) {
+            Log.i("OvertimeRepository", "Cross-account switch detected during sync init; isolating previous UID local data.")
+            clearAllLocalData(resetPrivacyLock = false)
+            resolveContext()?.let {
+                com.example.data.auth.AuthPreferenceStore.setLastSyncedUid(it, docId, commitSync = true)
+            }
+            markRequiresFullReconcileForUid(docId)
+        }
+    }
+
     // Full 2-Way Sync & Delta Restore Engine:
     // Checks ONLY 1 root doc (`users/{uid}`) on launch -> 0 collection reads & 0 writes when up-to-date.
     suspend fun fullAutoSyncAndRestore(
@@ -2068,6 +2085,7 @@ class OvertimeRepository(private val database: AppDatabase, private val context:
         prefetchedRootExists: Boolean? = null,
         prefetchedRootData: Map<String, Any?>? = null
     ): Pair<Boolean, String> = syncMutex.withLock {
+        isolatePreviousUidLocalDataIfSwitched()
         fullAutoSyncAndRestoreLocked(
             forceFullSync = forceFullSync,
             prefetchedRootExists = prefetchedRootExists,

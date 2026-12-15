@@ -217,18 +217,8 @@ fun OvertimeApp(
     val isProfileLoaded by viewModel.isProfileLoaded.collectAsStateWithLifecycle()
     var isInitialUpdateCheckSettled by rememberSaveable { mutableStateOf(false) }
 
-    LaunchedEffect(isInitialSyncComplete, isSilentAuthCheckComplete) {
-        if (isInitialSyncComplete && isSilentAuthCheckComplete) {
-            isAppReady = true
-        }
-    }
-
     LaunchedEffect(Unit) {
-        if (!isAppReady) {
-            delay(2000L)
-            isAppReady = true
-        }
-        delay(600L)
+        delay(2600L)
         if (!isInitialUpdateCheckSettled) {
             isInitialUpdateCheckSettled = true
         }
@@ -266,6 +256,45 @@ fun OvertimeApp(
     val pendingReconnectSilentSignIn by viewModel.pendingReconnectSilentSignIn.collectAsStateWithLifecycle()
     val isSigningOut by viewModel.isSigningOut.collectAsStateWithLifecycle()
     val pendingConsentUser by viewModel.pendingConsentUser.collectAsStateWithLifecycle()
+
+    LaunchedEffect(
+        isInitialSyncComplete,
+        isSilentAuthCheckComplete,
+        isSilentAuthInFlight,
+        isAuthLoading
+    ) {
+        if (SalaryOnboardingPolicy.shouldUnlockStartupAppGate(
+                isInitialSyncComplete = isInitialSyncComplete,
+                isSilentAuthCheckComplete = isSilentAuthCheckComplete,
+                isSilentAuthInFlight = isSilentAuthInFlight,
+                isAuthLoading = isAuthLoading
+            )
+        ) {
+            isAppReady = true
+        }
+    }
+
+    LaunchedEffect(
+        isAppReady,
+        isSilentAuthInFlight,
+        isAuthLoading,
+        pendingConsentUser,
+        currentUser,
+        isInitialSyncComplete
+    ) {
+        if (SalaryOnboardingPolicy.shouldAllowFallbackStartupUnlock(
+                isAppReady = isAppReady,
+                isSilentAuthInFlight = isSilentAuthInFlight,
+                isAuthLoading = isAuthLoading,
+                hasPendingConsentUser = pendingConsentUser != null,
+                hasSignedInUser = currentUser != null,
+                isInitialSyncComplete = isInitialSyncComplete
+            )
+        ) {
+            delay(2000L)
+            isAppReady = true
+        }
+    }
     val context = LocalContext.current
     val activity = context.findActivity()
     val configuration = LocalConfiguration.current
@@ -275,7 +304,7 @@ fun OvertimeApp(
     var isStealthSessionUnlocked by rememberSaveable { mutableStateOf(false) }
     var isRecoveryGoogleVerifyInProgress by remember { mutableStateOf(false) }
     val isCoverActive = privacyConfig.isEnabled && !isStealthSessionUnlocked
-    val isExternalAuthFlowInProgress = isAuthLoading || isRecoveryGoogleVerifyInProgress
+    val isExternalAuthFlowInProgress = isAuthLoading || isRecoveryGoogleVerifyInProgress || isSilentAuthInFlight
     val latestPrivacyEnabled by rememberUpdatedState(privacyConfig.isEnabled)
     val latestAutoSwitchRecents by rememberUpdatedState(privacyConfig.autoSwitchCoverInRecents)
     val latestIsExternalAuthFlow by rememberUpdatedState(isExternalAuthFlowInProgress)
@@ -356,16 +385,9 @@ fun OvertimeApp(
         }
     }
 
+    var hasRequestedNotificationPermissionThisSession by rememberSaveable { mutableStateOf(false) }
+
     LaunchedEffect(Unit) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            val hasPermission = ContextCompat.checkSelfPermission(
-                context,
-                Manifest.permission.POST_NOTIFICATIONS
-            ) == PackageManager.PERMISSION_GRANTED
-            if (!hasPermission) {
-                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-            }
-        }
         viewModel.uiMessage.collect { event ->
             AppToastManager.show(message = event.message, type = event.type, isLong = false)
         }
@@ -556,6 +578,45 @@ fun OvertimeApp(
         (isInitialSyncComplete || currentUser == null || isSalaryConfigured)
 
     LaunchedEffect(
+        isAppReady,
+        isInitialUpdateCheckSettled,
+        isCloudRestoreReady,
+        isCoverActive,
+        isAuthLoading,
+        isSilentAuthInFlight,
+        isSigningOut,
+        currentUpdate,
+        pendingConsentUser,
+        isAnyStartupBlockerOrOverlayOpen,
+        hasRequestedNotificationPermissionThisSession
+    ) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return@LaunchedEffect
+        val canRequest = SalaryOnboardingPolicy.shouldRequestNotificationPermission(
+            isAppReady = isAppReady,
+            isInitialUpdateCheckSettled = isInitialUpdateCheckSettled,
+            isCloudRestoreReady = isCloudRestoreReady,
+            isCoverActive = isCoverActive,
+            isAuthBusy = isAuthLoading || isSilentAuthInFlight || isSigningOut,
+            hasBlockingDialogOrSheet = currentUpdate != null ||
+                pendingConsentUser != null ||
+                isAnyStartupBlockerOrOverlayOpen,
+            hasRequestedThisSession = hasRequestedNotificationPermissionThisSession
+        )
+        if (!canRequest) return@LaunchedEffect
+
+        // Yield slightly after SalaryOnboardingPolicy's 250ms check so Salary Setup Guide wins priority cleanly
+        delay(450L)
+        val hasPermission = ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.POST_NOTIFICATIONS
+        ) == PackageManager.PERMISSION_GRANTED
+        hasRequestedNotificationPermissionThisSession = true
+        if (!hasPermission) {
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+
+    LaunchedEffect(
         isCoverActive,
         isAppReady,
         isProfileLoaded,
@@ -693,6 +754,10 @@ fun OvertimeApp(
                 lang = effectiveLangTag
             )
         }
+    } else if (!isAppReady) {
+        StartupLoadingGateScreen(
+            isSilentAuthInFlight = isSilentAuthInFlight
+        )
     } else {
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
             val density = LocalDensity.current
@@ -995,24 +1060,7 @@ fun OvertimeApp(
                     .consumeWindowInsets(innerPadding),
                 color = MaterialTheme.colorScheme.background
             ) {
-                if (!isAppReady) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(MaterialTheme.colorScheme.background)
-                            .testTag("app_initial_loading_screen"),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        CircularProgressIndicator(
-                            color = MaterialTheme.colorScheme.primary,
-                            strokeWidth = 3.5.dp,
-                            modifier = Modifier
-                                .size(48.dp)
-                                .testTag("app_initial_loading_indicator")
-                        )
-                    }
-                } else {
-                    androidx.compose.runtime.key(currentUser?.uid ?: "guest") {
+                androidx.compose.runtime.key(currentUser?.uid ?: "guest") {
                         Box(modifier = Modifier.fillMaxSize()) {
                             when (currentTab) {
                             0 -> HomeScreen(
@@ -1469,7 +1517,6 @@ fun OvertimeApp(
                             )
                         }
                     }
-                    }
                 }
             }
         }
@@ -1556,6 +1603,59 @@ fun OvertimeApp(
                     appUpdateInfo = null
                 }
             )
+        }
+    }
+}
+
+@Composable
+internal fun StartupLoadingGateScreen(
+    isSilentAuthInFlight: Boolean = false
+) {
+    Surface(
+        modifier = Modifier
+            .fillMaxSize()
+            .testTag("app_initial_loading_screen"),
+        color = MaterialTheme.colorScheme.background
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .windowInsetsPadding(WindowInsets.safeDrawing)
+                .padding(horizontal = 32.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Surface(
+                shape = androidx.compose.foundation.shape.CircleShape,
+                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+                modifier = Modifier.size(72.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(
+                        color = MaterialTheme.colorScheme.primary,
+                        strokeWidth = 3.5.dp,
+                        modifier = Modifier
+                            .size(44.dp)
+                            .testTag("app_initial_loading_indicator")
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.height(20.dp))
+            Text(
+                text = stringResource(R.string.app_name),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onBackground
+            )
+            if (isSilentAuthInFlight) {
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = stringResource(R.string.signing_in_label),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.testTag("app_initial_loading_auth_hint")
+                )
+            }
         }
     }
 }

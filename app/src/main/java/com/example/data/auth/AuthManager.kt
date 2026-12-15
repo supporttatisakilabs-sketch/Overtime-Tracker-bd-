@@ -128,10 +128,10 @@ object AuthManager {
      */
     suspend fun attemptSilentAutoSignIn(
         context: Context,
-        credentialFetchTimeoutMs: Long = 2_000L
+        credentialFetchTimeoutMs: Long? = null
     ): SilentSignInOutcome = withContext(Dispatchers.Main) {
         val activity = context.findActivity()
-            ?: return@withContext SilentSignInOutcome.CancelledOrSkipped
+            ?: return@withContext SilentSignInOutcome.Failed("Activity context unavailable")
 
         val serverClientId = getServerClientId(activity)
         val request = buildSilentAutoSignInRequest(serverClientId)
@@ -147,7 +147,7 @@ object AuthManager {
             },
             exchangeIdTokenForUser = { idToken ->
                 val authCredential = GoogleAuthProvider.getCredential(idToken, null)
-                val authResult = withTimeout(6_000L) {
+                val authResult = withTimeout(15_000L) {
                     auth.signInWithCredential(authCredential).awaitAuthTask()
                 }
                 val user = authResult.user
@@ -160,12 +160,16 @@ object AuthManager {
     }
 
     internal suspend fun executeSilentSignInWithFetcher(
-        credentialFetchTimeoutMs: Long = 2_000L,
+        credentialFetchTimeoutMs: Long? = null,
         fetchCredential: suspend () -> Credential,
         exchangeIdTokenForUser: suspend (String) -> FirebaseUser?
     ): SilentSignInOutcome {
         return try {
-            val credential = withTimeout(credentialFetchTimeoutMs) {
+            val credential = if (credentialFetchTimeoutMs != null && credentialFetchTimeoutMs > 0L) {
+                withTimeout(credentialFetchTimeoutMs) {
+                    fetchCredential()
+                }
+            } else {
                 fetchCredential()
             }
             if (credential is CustomCredential &&
@@ -182,7 +186,7 @@ object AuthManager {
                 SilentSignInOutcome.Failed("Unexpected credential type")
             }
         } catch (e: TimeoutCancellationException) {
-            Log.d(TAG, "Silent auto sign-in credential fetch timed out")
+            Log.d(TAG, "Silent auto sign-in timed out")
             SilentSignInOutcome.CancelledOrSkipped
         } catch (e: CancellationException) {
             throw e

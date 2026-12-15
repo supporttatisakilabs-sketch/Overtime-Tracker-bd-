@@ -126,7 +126,12 @@ class OvertimeViewModel(application: Application) : AndroidViewModel(application
                     if (user != null) {
                         if (!isManualSignInActive && !isSilentAutoSignInActive) {
                             val localProfile = repository.getProfileOnce()
-                            val hasLocalConsent = localProfile.hasAcceptedPrivacyPolicy
+                            val lastSyncedUid = com.example.data.auth.AuthPreferenceStore.getLastSyncedUid(getApplication())
+                            val isCrossAccount = com.example.util.CloudSyncPolicy.isCrossAccountLocalDataIsolationRequired(
+                                lastSyncedUid = lastSyncedUid,
+                                currentUid = user.uid
+                            )
+                            val hasLocalConsent = localProfile.hasAcceptedPrivacyPolicy && !isCrossAccount
                             val isOnline = com.example.util.NetworkMonitor.hasAnyInternetConnection(getApplication())
                             val cloudConsent = if (!hasLocalConsent && isOnline) {
                                 repository.checkUserConsentDetailsInCloud(user.uid)
@@ -214,7 +219,23 @@ class OvertimeViewModel(application: Application) : AndroidViewModel(application
 
                 if (!transitionedToOnline) return@collect
 
-                val localProfile = repository.getProfileOnce()
+                var localProfile = repository.getProfileOnce()
+                var prefetchedRootExists: Boolean? = null
+                var prefetchedRootData: Map<String, Any?>? = null
+                if (!localProfile.hasAcceptedPrivacyPolicy) {
+                    val cloudConsent = repository.checkUserConsentDetailsInCloud(user.uid)
+                    if (cloudConsent.hasConsent) {
+                        val effectiveTime = cloudConsent.consentTimestamp.takeIf { it > 0L } ?: System.currentTimeMillis()
+                        repository.markConsentGivenLocally(effectiveTime)
+                        localProfile = repository.getProfileOnce()
+                        prefetchedRootExists = cloudConsent.rootExists
+                        prefetchedRootData = cloudConsent.rootData
+                    } else if (cloudConsent.errorCategory == SyncFailureCategory.NONE) {
+                        _pendingConsentUser.value = user
+                        return@collect
+                    }
+                }
+
                 val reconnectDecision = com.example.util.CloudSyncPolicy.evaluateReconnectSyncDecision(
                     isSignedIn = true,
                     hasPrivacyConsent = localProfile.hasAcceptedPrivacyPolicy,
@@ -227,7 +248,11 @@ class OvertimeViewModel(application: Application) : AndroidViewModel(application
                 try {
                     when (reconnectDecision.reason) {
                         com.example.util.StartupSyncReason.NEEDS_INITIAL_RESTORE ->
-                            repository.fullAutoSyncAndRestore(forceFullSync = false)
+                            repository.fullAutoSyncAndRestore(
+                                forceFullSync = false,
+                                prefetchedRootExists = prefetchedRootExists,
+                                prefetchedRootData = prefetchedRootData
+                            )
                         com.example.util.StartupSyncReason.HAS_PENDING_LOCAL_CHANGES ->
                             repository.syncPendingMutationsIfOnline()
                         else -> Unit
@@ -1055,17 +1080,32 @@ class OvertimeViewModel(application: Application) : AndroidViewModel(application
                     attemptSilentSignIn = {
                         com.example.data.auth.AuthManager.attemptSilentAutoSignIn(
                             context = activityContext,
-                            credentialFetchTimeoutMs = 2_500L
+                            credentialFetchTimeoutMs = null
                         )
                     },
                     checkCloudConsent = { user ->
                         repository.checkUserConsentDetailsInCloud(user.uid)
                     },
                     onConsentVerifiedAndSync = { user, cloudConsent ->
+                        com.example.data.auth.AuthPreferenceStore.setAutoSignInSuppressed(
+                            getApplication(),
+                            suppressed = false,
+                            commitSync = true
+                        )
                         applyConsentAndCompletePostSignIn(user, cloudConsent)
                     },
                     onSilentRollbackSignOut = {
                         com.example.data.auth.AuthManager.signOutSuspend(getApplication())
+                    },
+                    onNeedsPrivacyConsent = { user ->
+                        _pendingConsentUser.value = user
+                    },
+                    onUserCancelledPicker = {
+                        com.example.data.auth.AuthPreferenceStore.setAutoSignInSuppressed(
+                            getApplication(),
+                            suppressed = true,
+                            commitSync = true
+                        )
                     }
                 )
             } catch (e: CancellationException) {
@@ -1896,6 +1936,8 @@ internal fun buildIncrementUpdatedProfile(
 internal enum class ColdStartSilentAuthResult {
     SKIPPED,
     SIGNED_IN_AND_SYNCED,
+    SIGNED_IN_DEFERRED_OFFLINE,
+    NEEDS_PRIVACY_CONSENT,
     ROLLED_BACK_NO_CONSENT,
     STAY_GUEST
 }
@@ -1954,15 +1996,28 @@ internal suspend fun <T> handleSilentSignedInUser(
     user: T,
     checkCloudConsent: suspend (T) -> com.example.data.repository.CloudConsentStatus,
     onConsentVerifiedAndSync: suspend (T, com.example.data.repository.CloudConsentStatus) -> Unit,
-    onSilentRollbackSignOut: suspend () -> Unit
+    onSilentRollbackSignOut: suspend () -> Unit,
+    onNeedsPrivacyConsent: (suspend (T) -> Unit)? = null
 ): ColdStartSilentAuthResult {
     val cloudConsent = checkCloudConsent(user)
-    return if (cloudConsent.hasConsent) {
-        onConsentVerifiedAndSync(user, cloudConsent)
-        ColdStartSilentAuthResult.SIGNED_IN_AND_SYNCED
-    } else {
-        onSilentRollbackSignOut()
-        ColdStartSilentAuthResult.ROLLED_BACK_NO_CONSENT
+    return when {
+        cloudConsent.hasConsent -> {
+            onConsentVerifiedAndSync(user, cloudConsent)
+            ColdStartSilentAuthResult.SIGNED_IN_AND_SYNCED
+        }
+        cloudConsent.errorCategory != SyncFailureCategory.NONE -> {
+            // Transient offline/timeout failure while checking consent must NOT log out a valid Google sign-in
+            ColdStartSilentAuthResult.SIGNED_IN_DEFERRED_OFFLINE
+        }
+        onNeedsPrivacyConsent != null -> {
+            // User selected an authorized Gmail that hasn't consented yet -> prompt explicitly instead of silent rollback
+            onNeedsPrivacyConsent(user)
+            ColdStartSilentAuthResult.NEEDS_PRIVACY_CONSENT
+        }
+        else -> {
+            onSilentRollbackSignOut()
+            ColdStartSilentAuthResult.ROLLED_BACK_NO_CONSENT
+        }
     }
 }
 
@@ -1970,7 +2025,9 @@ internal suspend fun executeColdStartSilentAutoSignIn(
     attemptSilentSignIn: suspend () -> com.example.data.auth.SilentSignInOutcome,
     checkCloudConsent: suspend (FirebaseUser) -> com.example.data.repository.CloudConsentStatus,
     onConsentVerifiedAndSync: suspend (FirebaseUser, com.example.data.repository.CloudConsentStatus) -> Unit,
-    onSilentRollbackSignOut: suspend () -> Unit
+    onSilentRollbackSignOut: suspend () -> Unit,
+    onNeedsPrivacyConsent: (suspend (FirebaseUser) -> Unit)? = null,
+    onUserCancelledPicker: suspend () -> Unit = {}
 ): ColdStartSilentAuthResult {
     return when (val outcome = attemptSilentSignIn()) {
         is com.example.data.auth.SilentSignInOutcome.SignedIn -> {
@@ -1978,11 +2035,15 @@ internal suspend fun executeColdStartSilentAutoSignIn(
                 user = outcome.user,
                 checkCloudConsent = checkCloudConsent,
                 onConsentVerifiedAndSync = onConsentVerifiedAndSync,
-                onSilentRollbackSignOut = onSilentRollbackSignOut
+                onSilentRollbackSignOut = onSilentRollbackSignOut,
+                onNeedsPrivacyConsent = onNeedsPrivacyConsent
             )
         }
+        is com.example.data.auth.SilentSignInOutcome.CancelledOrSkipped -> {
+            onUserCancelledPicker()
+            ColdStartSilentAuthResult.STAY_GUEST
+        }
         is com.example.data.auth.SilentSignInOutcome.NoCredential,
-        is com.example.data.auth.SilentSignInOutcome.CancelledOrSkipped,
         is com.example.data.auth.SilentSignInOutcome.Failed -> {
             ColdStartSilentAuthResult.STAY_GUEST
         }

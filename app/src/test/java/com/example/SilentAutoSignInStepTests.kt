@@ -189,6 +189,59 @@ class SilentAutoSignInStepTests {
     }
 
     @Test
+    fun phase1_executeSilentSignInWithFetcher_doesNotTimeoutDelayedMultiAccountPicker() = kotlinx.coroutines.test.runTest {
+        var exchangedToken: String? = null
+        val fakeBundle = android.os.Bundle().apply {
+            putString("com.google.android.libraries.identity.googleid.BUNDLE_KEY_ID", "user@example.com")
+            putString("com.google.android.libraries.identity.googleid.BUNDLE_KEY_ID_TOKEN", "fake-jwt-token")
+        }
+        val fakeCredential = CustomCredential(
+            com.google.android.libraries.identity.googleid.GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL,
+            fakeBundle
+        )
+
+        val outcome = AuthManager.executeSilentSignInWithFetcher(
+            fetchCredential = {
+                // Simulate user taking 4.5s to pick one of 2-3 Gmail accounts (old 2.5s timeout killed this)
+                delay(4_500L)
+                fakeCredential
+            },
+            exchangeIdTokenForUser = { token ->
+                exchangedToken = token
+                // Returning null triggers Failed("Firebase user was null") AFTER token exchange ran;
+                // proves fetchCredential + token extraction succeeded without mid-picker timeout!
+                null
+            }
+        )
+        assertEquals("fake-jwt-token", exchangedToken)
+        assertTrue(outcome is SilentSignInOutcome.Failed)
+    }
+
+    @Test
+    fun phase1_coldStartSilentSignIn_suppressesOnlyOnUserCancel_neverOnNoCredential() = runBlocking {
+        var cancelCalls = 0
+        val noCredRes = com.example.ui.viewmodel.executeColdStartSilentAutoSignIn(
+            attemptSilentSignIn = { SilentSignInOutcome.NoCredential },
+            checkCloudConsent = { com.example.data.repository.CloudConsentStatus(hasConsent = false) },
+            onConsentVerifiedAndSync = { _, _ -> },
+            onSilentRollbackSignOut = {},
+            onUserCancelledPicker = { cancelCalls++ }
+        )
+        assertEquals(com.example.ui.viewmodel.ColdStartSilentAuthResult.STAY_GUEST, noCredRes)
+        assertEquals(0, cancelCalls)
+
+        val cancelledRes = com.example.ui.viewmodel.executeColdStartSilentAutoSignIn(
+            attemptSilentSignIn = { SilentSignInOutcome.CancelledOrSkipped },
+            checkCloudConsent = { com.example.data.repository.CloudConsentStatus(hasConsent = false) },
+            onConsentVerifiedAndSync = { _, _ -> },
+            onSilentRollbackSignOut = {},
+            onUserCancelledPicker = { cancelCalls++ }
+        )
+        assertEquals(com.example.ui.viewmodel.ColdStartSilentAuthResult.STAY_GUEST, cancelledRes)
+        assertEquals(1, cancelCalls)
+    }
+
+    @Test
     fun step3_shouldAttemptColdStartSilentSignIn_enforcesAllGuards_andResetsOnReinstall() {
         // Fresh/reinstall online guest: eligible
         assertTrue(
@@ -350,6 +403,48 @@ class SilentAutoSignInStepTests {
     }
 
     @Test
+    fun phase2_handleSilentSignedInUser_preservesSessionOnNetworkError_andPromptsOnMissingConsent() = runBlocking {
+        var rolledBack = false
+        var consentPromptUser: String? = null
+        var synced = false
+
+        val offlineResult = com.example.ui.viewmodel.handleSilentSignedInUser(
+            user = "uid-slow-net",
+            checkCloudConsent = {
+                com.example.data.repository.CloudConsentStatus(
+                    hasConsent = false,
+                    errorCategory = com.example.util.SyncFailureCategory.NETWORK_OR_TIMEOUT,
+                    errorMessage = "Timed out"
+                )
+            },
+            onConsentVerifiedAndSync = { _, _ -> synced = true },
+            onSilentRollbackSignOut = { rolledBack = true },
+            onNeedsPrivacyConsent = { u -> consentPromptUser = u }
+        )
+        assertEquals(com.example.ui.viewmodel.ColdStartSilentAuthResult.SIGNED_IN_DEFERRED_OFFLINE, offlineResult)
+        assertFalse(rolledBack)
+        assertFalse(synced)
+        assertNull(consentPromptUser)
+
+        val needsConsentResult = com.example.ui.viewmodel.handleSilentSignedInUser(
+            user = "uid-second-gmail-no-consent",
+            checkCloudConsent = {
+                com.example.data.repository.CloudConsentStatus(
+                    hasConsent = false,
+                    errorCategory = com.example.util.SyncFailureCategory.NONE
+                )
+            },
+            onConsentVerifiedAndSync = { _, _ -> synced = true },
+            onSilentRollbackSignOut = { rolledBack = true },
+            onNeedsPrivacyConsent = { u -> consentPromptUser = u }
+        )
+        assertEquals(com.example.ui.viewmodel.ColdStartSilentAuthResult.NEEDS_PRIVACY_CONSENT, needsConsentResult)
+        assertFalse(rolledBack)
+        assertFalse(synced)
+        assertEquals("uid-second-gmail-no-consent", consentPromptUser)
+    }
+
+    @Test
     fun step4_startupPopupPolicy_waitsUntilSilentAuthAndCloudRestoreReady() {
         val baseState = StartupPopupGateState(
             isAppReady = true,
@@ -395,6 +490,96 @@ class SilentAutoSignInStepTests {
             StartupPopupAction.CHECK_MISSING_OT,
             SalaryOnboardingPolicy.evaluateStartupPopupAction(
                 baseState.copy(isSalaryConfigured = true)
+            )
+        )
+    }
+
+    @Test
+    fun phase4_startupGate_neverUnlocksBehindSilentAuthPicker_orTriggersNotificationEarly() {
+        // While Google account chooser is open (isSilentAuthInFlight = true), gate MUST stay locked
+        assertFalse(
+            SalaryOnboardingPolicy.shouldUnlockStartupAppGate(
+                isInitialSyncComplete = true,
+                isSilentAuthCheckComplete = true,
+                isSilentAuthInFlight = true,
+                isAuthLoading = false
+            )
+        )
+        // Fallback 2-second timer MUST NOT forcibly unlock behind an active picker or ongoing cloud sync
+        assertFalse(
+            SalaryOnboardingPolicy.shouldAllowFallbackStartupUnlock(
+                isAppReady = false,
+                isSilentAuthInFlight = true,
+                isAuthLoading = false,
+                hasPendingConsentUser = false,
+                hasSignedInUser = false,
+                isInitialSyncComplete = false
+            )
+        )
+        assertFalse(
+            SalaryOnboardingPolicy.shouldAllowFallbackStartupUnlock(
+                isAppReady = false,
+                isSilentAuthInFlight = false,
+                isAuthLoading = false,
+                hasPendingConsentUser = false,
+                hasSignedInUser = true,
+                isInitialSyncComplete = false
+            )
+        )
+        // Once picker completes/cancels and sync settles -> immediately unlocks
+        assertTrue(
+            SalaryOnboardingPolicy.shouldUnlockStartupAppGate(
+                isInitialSyncComplete = true,
+                isSilentAuthCheckComplete = true,
+                isSilentAuthInFlight = false,
+                isAuthLoading = false
+            )
+        )
+
+        // Notification permission NEVER fires while gate closed, auth busy, stealth locked, or blocker dialog open
+        assertFalse(
+            SalaryOnboardingPolicy.shouldRequestNotificationPermission(
+                isAppReady = false,
+                isInitialUpdateCheckSettled = true,
+                isCloudRestoreReady = true,
+                isCoverActive = false,
+                isAuthBusy = false,
+                hasBlockingDialogOrSheet = false,
+                hasRequestedThisSession = false
+            )
+        )
+        assertFalse(
+            SalaryOnboardingPolicy.shouldRequestNotificationPermission(
+                isAppReady = true,
+                isInitialUpdateCheckSettled = true,
+                isCloudRestoreReady = true,
+                isCoverActive = false,
+                isAuthBusy = true,
+                hasBlockingDialogOrSheet = false,
+                hasRequestedThisSession = false
+            )
+        )
+        assertFalse(
+            SalaryOnboardingPolicy.shouldRequestNotificationPermission(
+                isAppReady = true,
+                isInitialUpdateCheckSettled = true,
+                isCloudRestoreReady = true,
+                isCoverActive = false,
+                isAuthBusy = false,
+                hasBlockingDialogOrSheet = true,
+                hasRequestedThisSession = false
+            )
+        )
+        // Fires ONLY once all gates, auth, cover, and dialogs are clear
+        assertTrue(
+            SalaryOnboardingPolicy.shouldRequestNotificationPermission(
+                isAppReady = true,
+                isInitialUpdateCheckSettled = true,
+                isCloudRestoreReady = true,
+                isCoverActive = false,
+                isAuthBusy = false,
+                hasBlockingDialogOrSheet = false,
+                hasRequestedThisSession = false
             )
         )
     }
@@ -473,6 +658,31 @@ class SilentAutoSignInStepTests {
         // Sign-out clears lastSyncedUid cleanly
         AuthPreferenceStore.setLastSyncedUid(context, "", commitSync = true)
         assertEquals("", AuthPreferenceStore.getLastSyncedUid(context))
+    }
+
+    @Test
+    fun phase3_crossAccountIsolation_requiresWipeOnlyOnUidMismatch() {
+        // Never-signed-in guest logging into first account -> merge local guest records, do NOT isolate/wipe
+        assertFalse(
+            com.example.util.CloudSyncPolicy.isCrossAccountLocalDataIsolationRequired(
+                lastSyncedUid = "",
+                currentUid = "uid_first_login"
+            )
+        )
+        // Same-account D2D / reinstall -> allow full reconcile, do NOT isolate/wipe
+        assertFalse(
+            com.example.util.CloudSyncPolicy.isCrossAccountLocalDataIsolationRequired(
+                lastSyncedUid = "uid_same",
+                currentUid = "uid_same"
+            )
+        )
+        // D2D carried UID-A while user switched to UID-B -> MUST isolate UID-A data before syncing UID-B
+        assertTrue(
+            com.example.util.CloudSyncPolicy.isCrossAccountLocalDataIsolationRequired(
+                lastSyncedUid = "uid_old_phone",
+                currentUid = "uid_new_account"
+            )
+        )
     }
 
     @Test
