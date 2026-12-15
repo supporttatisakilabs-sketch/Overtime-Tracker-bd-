@@ -102,7 +102,8 @@ fun LanguagePickerBottomSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         modifier = Modifier.testTag("language_picker_sheet"),
-        shape = RoundedCornerShape(topStart = spacing.heroRadius, topEnd = spacing.heroRadius)
+        shape = RoundedCornerShape(topStart = spacing.heroRadius, topEnd = spacing.heroRadius),
+        contentWindowInsets = { BottomSheetDefaults.windowInsets }
     ) {
         Column(
             modifier = Modifier

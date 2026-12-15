@@ -491,172 +491,173 @@ fun DailyLedgerCoverScreen(
             )
         }
 
-        // Total Summary Hero Card
-        Card(
-            shape = RoundedCornerShape(spacing.heroRadius),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
-            modifier = Modifier.fillMaxWidth()
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f),
+            verticalArrangement = Arrangement.spacedBy(spacing.sectionGap),
+            contentPadding = PaddingValues(bottom = spacing.cardPadding)
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(spacing.cardPadding),
-                verticalArrangement = Arrangement.spacedBy(spacing.rowGapSm)
-            ) {
-                Text(
-                    text = stringResource(R.string.ledger_total_expense_label),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
-                )
-                AutoFitSingleLineText(
-                    text = LaborLawCalculator.formatCurrency(totalAmount, isBnDigits),
-                    style = MaterialTheme.typography.headlineMedium.copy(
-                        fontFeatureSettings = "tnum"
-                    ),
-                    fontWeight = FontWeight.ExtraBold,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                    minFontSize = 18.sp
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.height(spacing.sectionGap))
-
-        // Add Expense & Inline Quick Calc Card
-        Card(
-            shape = RoundedCornerShape(spacing.cardRadius),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(spacing.cardPadding),
-                verticalArrangement = Arrangement.spacedBy(spacing.rowGapMd)
-            ) {
-                OutlinedTextField(
-                    value = itemTitle,
-                    onValueChange = { itemTitle = it },
-                    placeholder = { Text(stringResource(R.string.ledger_item_title_hint)) },
-                    singleLine = true,
-                    shape = RoundedCornerShape(spacing.subCardRadius),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("ledger_title_input")
-                )
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(spacing.rowGapSm),
-                    verticalAlignment = Alignment.CenterVertically
+            item(key = "ledger_hero_summary") {
+                // Total Summary Hero Card
+                Card(
+                    shape = RoundedCornerShape(spacing.heroRadius),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    OutlinedTextField(
-                        value = quickInput,
-                        onValueChange = { quickInput = it },
-                        label = { Text(stringResource(R.string.ledger_quick_calc_label)) },
-                        placeholder = { Text(stringResource(R.string.ledger_quick_calc_hint)) },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(
-                            keyboardType = KeyboardType.Text,
-                            imeAction = ImeAction.Done
-                        ),
-                        keyboardActions = KeyboardActions(
-                            onDone = { handleEvaluateOrUnlock() }
-                        ),
-                        shape = RoundedCornerShape(spacing.subCardRadius),
+                    Column(
                         modifier = Modifier
-                            .weight(1f)
-                            .testTag("ledger_quick_input")
-                    )
-
-                    FilledTonalButton(
-                        onClick = { handleEvaluateOrUnlock() },
-                        shape = RoundedCornerShape(spacing.subCardRadius),
-                        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 14.dp),
-                        modifier = Modifier
-                            .heightIn(min = 52.dp)
-                            .testTag("ledger_eval_eq_btn")
+                            .fillMaxWidth()
+                            .padding(spacing.cardPadding),
+                        verticalArrangement = Arrangement.spacedBy(spacing.rowGapSm)
                     ) {
                         Text(
-                            text = "=",
-                            fontSize = 22.sp,
-                            fontWeight = FontWeight.Bold
+                            text = stringResource(R.string.ledger_total_expense_label),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
+                        )
+                        AutoFitSingleLineText(
+                            text = LaborLawCalculator.formatCurrency(totalAmount, isBnDigits),
+                            style = MaterialTheme.typography.headlineMedium.copy(
+                                fontFeatureSettings = "tnum"
+                            ),
+                            fontWeight = FontWeight.ExtraBold,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            minFontSize = 18.sp
                         )
                     }
                 }
+            }
 
-                // Quick arithmetic chips for easy mobile typing
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(spacing.rowGapSm)
+            item(key = "ledger_add_expense_card") {
+                // Add Expense & Inline Quick Calc Card
+                Card(
+                    shape = RoundedCornerShape(spacing.cardRadius),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    listOf("+", "-", "×", "÷").forEach { sym ->
-                        FilledTonalButton(
-                            onClick = { quickInput += sym },
-                            shape = RoundedCornerShape(spacing.badgeRadius),
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(spacing.cardPadding),
+                        verticalArrangement = Arrangement.spacedBy(spacing.rowGapMd)
+                    ) {
+                        OutlinedTextField(
+                            value = itemTitle,
+                            onValueChange = { itemTitle = it },
+                            placeholder = { Text(stringResource(R.string.ledger_item_title_hint)) },
+                            singleLine = true,
+                            shape = RoundedCornerShape(spacing.subCardRadius),
                             modifier = Modifier
-                                .weight(1f)
-                                .heightIn(min = 48.dp)
+                                .fillMaxWidth()
+                                .testTag("ledger_title_input")
+                        )
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(spacing.rowGapSm),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(text = sym, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                            OutlinedTextField(
+                                value = quickInput,
+                                onValueChange = { quickInput = it },
+                                label = { Text(stringResource(R.string.ledger_quick_calc_label)) },
+                                placeholder = { Text(stringResource(R.string.ledger_quick_calc_hint)) },
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(
+                                    keyboardType = KeyboardType.Text,
+                                    imeAction = ImeAction.Done
+                                ),
+                                keyboardActions = KeyboardActions(
+                                    onDone = { handleEvaluateOrUnlock() }
+                                ),
+                                shape = RoundedCornerShape(spacing.subCardRadius),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("ledger_quick_input")
+                            )
+
+                            FilledTonalButton(
+                                onClick = { handleEvaluateOrUnlock() },
+                                shape = RoundedCornerShape(spacing.subCardRadius),
+                                contentPadding = PaddingValues(horizontal = 18.dp, vertical = 14.dp),
+                                modifier = Modifier
+                                    .heightIn(min = 52.dp)
+                                    .testTag("ledger_eval_eq_btn")
+                            ) {
+                                Text(
+                                    text = "=",
+                                    fontSize = 22.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+
+                        // Quick arithmetic chips for easy mobile typing
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(spacing.rowGapSm)
+                        ) {
+                            listOf("+", "-", "×", "÷").forEach { sym ->
+                                FilledTonalButton(
+                                    onClick = { quickInput += sym },
+                                    shape = RoundedCornerShape(spacing.badgeRadius),
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .heightIn(min = 48.dp)
+                                ) {
+                                    Text(text = sym, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        }
+
+                        Button(
+                            onClick = { handleAddExpense() },
+                            shape = RoundedCornerShape(spacing.subCardRadius),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = spacing.minTouchTarget)
+                                .testTag("ledger_add_btn")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Add,
+                                contentDescription = null,
+                                modifier = Modifier.size(spacing.iconMd)
+                            )
+                            Spacer(modifier = Modifier.width(spacing.rowGapSm))
+                            Text(
+                                text = stringResource(R.string.ledger_add_btn),
+                                fontWeight = FontWeight.SemiBold
+                            )
                         }
                     }
                 }
+            }
 
-                Button(
-                    onClick = { handleAddExpense() },
-                    shape = RoundedCornerShape(spacing.subCardRadius),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = spacing.minTouchTarget)
-                        .testTag("ledger_add_btn")
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Add,
-                        contentDescription = null,
-                        modifier = Modifier.size(spacing.iconMd)
-                    )
-                    Spacer(modifier = Modifier.width(spacing.rowGapSm))
-                    Text(
-                        text = stringResource(R.string.ledger_add_btn),
-                        fontWeight = FontWeight.SemiBold
-                    )
+            if (expenses.isEmpty()) {
+                item(key = "ledger_empty_hint") {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = spacing.sectionGap),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = stringResource(R.string.ledger_empty_hint),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.padding(horizontal = spacing.cardPadding)
+                        )
+                    }
                 }
-            }
-        }
-
-        Spacer(modifier = Modifier.height(spacing.sectionGap))
-
-        // Expense List
-        if (expenses.isEmpty()) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = stringResource(R.string.ledger_empty_hint),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(horizontal = spacing.cardPadding)
-                )
-            }
-        } else {
-            val timeFmt = remember(effectiveLang) {
-                SimpleDateFormat("dd MMM, hh:mm a", Locale.forLanguageTag(effectiveLang))
-            }
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f),
-                verticalArrangement = Arrangement.spacedBy(spacing.rowGapSm),
-                contentPadding = PaddingValues(bottom = spacing.cardPadding)
-            ) {
+            } else {
                 items(expenses, key = { it.id }) { entry ->
+                    val timeFmt = remember(effectiveLang) {
+                        SimpleDateFormat("dd MMM, hh:mm a", Locale.forLanguageTag(effectiveLang))
+                    }
                     Card(
                         shape = RoundedCornerShape(spacing.subCardRadius),
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -761,15 +762,18 @@ private fun AccessRecoveryOverlay(
         color = MaterialTheme.colorScheme.background
     ) {
         Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .windowInsetsPadding(WindowInsets.safeDrawing)
+            modifier = Modifier.fillMaxSize()
         ) {
             // Top bar
             Surface(color = MaterialTheme.colorScheme.surface, tonalElevation = 2.dp) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .windowInsetsPadding(
+                            WindowInsets.statusBars
+                                .union(WindowInsets.displayCutout)
+                                .only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
+                        )
                         .padding(horizontal = spacing.sheetHeaderH, vertical = spacing.sheetHeaderV),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
@@ -820,8 +824,13 @@ private fun AccessRecoveryOverlay(
                     .weight(1f)
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = spacing.sheetBodyH, vertical = spacing.sheetBodyV)
-                    .imePadding(),
+                    .windowInsetsPadding(
+                        WindowInsets.navigationBars
+                            .union(WindowInsets.ime)
+                            .union(WindowInsets.displayCutout)
+                            .only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)
+                    )
+                    .padding(horizontal = spacing.sheetBodyH, vertical = spacing.sheetBodyV),
                 verticalArrangement = Arrangement.spacedBy(spacing.sectionGap)
             ) {
                 Text(

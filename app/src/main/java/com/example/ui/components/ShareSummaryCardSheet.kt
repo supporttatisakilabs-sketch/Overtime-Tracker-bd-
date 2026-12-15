@@ -24,6 +24,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -121,6 +122,7 @@ fun ShareSummaryCardBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         shape = RoundedCornerShape(topStart = spacing.heroRadius, topEnd = spacing.heroRadius),
+        contentWindowInsets = { BottomSheetDefaults.windowInsets },
         modifier = Modifier.testTag("share_summary_bottom_sheet")
     ) {
         Column(

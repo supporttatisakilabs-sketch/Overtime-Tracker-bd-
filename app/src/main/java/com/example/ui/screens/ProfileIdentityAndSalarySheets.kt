@@ -167,7 +167,7 @@ fun EditIdentitySheet(
             .testTag("edit_identity_sheet"),
         color = MaterialTheme.colorScheme.background
     ) {
-        Column(modifier = Modifier.fillMaxSize()) {
+        Column(modifier = Modifier.fillMaxSize().imePadding()) {
             Surface(color = MaterialTheme.colorScheme.surface, tonalElevation = 2.dp) {
                 Row(
                     modifier = Modifier
@@ -556,7 +556,7 @@ fun SalaryStructureSheet(
                 .testTag("salary_structure_sheet"),
             color = MaterialTheme.colorScheme.background
         ) {
-            Column(modifier = Modifier.fillMaxSize()) {
+            Column(modifier = Modifier.fillMaxSize().imePadding()) {
             Surface(color = MaterialTheme.colorScheme.surface, tonalElevation = 2.dp) {
                 Row(
                     modifier = Modifier
