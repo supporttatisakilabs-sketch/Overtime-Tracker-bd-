@@ -36,6 +36,13 @@ enum class ShareCardPeriod {
     WEEKLY_7_DAYS
 }
 
+data class ResolvedWeeklyRange(
+    val startDate: String,
+    val endDate: String,
+    val wasSwapped: Boolean = false,
+    val isCustomRange: Boolean = false
+)
+
 data class ShareSummaryCardData(
     val period: ShareCardPeriod,
     val companyName: String,
@@ -52,10 +59,15 @@ data class ShareSummaryCardData(
     val bonusAmount: Double,
     val deductionAmount: Double,
     val headlineAmount: Double,
-    val hasEntries: Boolean
+    val hasEntries: Boolean,
+    val startDate: String = "",
+    val endDate: String = "",
+    val isCustomRange: Boolean = false
 )
 
 object ShareSummaryCardGenerator {
+
+    private val ISO_DATE_REGEX = Regex("^\\d{4}-\\d{2}-\\d{2}$")
 
     fun resolveWeeklyDateRange(
         selectedMonth: String,
@@ -63,9 +75,10 @@ object ShareSummaryCardGenerator {
     ): Pair<String, String> {
         val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.US)
         val endDate = try {
-            val todayYm = if (todayDateStr.length >= 7) todayDateStr.substring(0, 7) else ""
+            val cleanToday = LeaveBalanceAndHolidayCalculator.normalizeDateKey(todayDateStr)
+            val todayYm = if (cleanToday.length >= 7) cleanToday.substring(0, 7) else ""
             if (selectedMonth == todayYm) {
-                sdf.parse(todayDateStr) ?: Date()
+                sdf.parse(cleanToday) ?: Date()
             } else {
                 val ymParts = selectedMonth.split("-")
                 val year = ymParts.getOrNull(0)?.toIntOrNull()
@@ -92,6 +105,63 @@ object ShareSummaryCardGenerator {
         return sdf.format(startCal.time) to sdf.format(endDate)
     }
 
+    fun isValidIsoDate(rawDate: String?): Boolean {
+        if (rawDate.isNullOrBlank()) return false
+        val norm = LeaveBalanceAndHolidayCalculator.normalizeDateKey(rawDate)
+        if (!ISO_DATE_REGEX.matches(norm)) return false
+        return try {
+            val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply { isLenient = false }
+            sdf.parse(norm) != null
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    fun resolveCustomOrWeeklyDateRange(
+        selectedMonth: String,
+        customStartDate: String? = null,
+        customEndDate: String? = null,
+        todayDateStr: String = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+    ): ResolvedWeeklyRange {
+        val (defaultStart, defaultEnd) = resolveWeeklyDateRange(selectedMonth, todayDateStr)
+        val normStart = customStartDate?.let { LeaveBalanceAndHolidayCalculator.normalizeDateKey(it) }.orEmpty()
+        val normEnd = customEndDate?.let { LeaveBalanceAndHolidayCalculator.normalizeDateKey(it) }.orEmpty()
+
+        if (!isValidIsoDate(normStart) || !isValidIsoDate(normEnd)) {
+            return ResolvedWeeklyRange(
+                startDate = defaultStart,
+                endDate = defaultEnd,
+                wasSwapped = false,
+                isCustomRange = false
+            )
+        }
+
+        val wasSwapped = normStart > normEnd
+        val finalStart = if (wasSwapped) normEnd else normStart
+        val finalEnd = if (wasSwapped) normStart else normEnd
+        val isCustom = finalStart != defaultStart || finalEnd != defaultEnd
+        return ResolvedWeeklyRange(
+            startDate = finalStart,
+            endDate = finalEnd,
+            wasSwapped = wasSwapped,
+            isCustomRange = isCustom
+        )
+    }
+
+    private fun resolveHourlyRateForMonth(
+        yearMonth: String,
+        settingsByYm: Map<String, com.example.data.model.MonthlySalarySettings>,
+        fallbackRate: Double
+    ): Double {
+        val snap = settingsByYm[yearMonth] ?: return fallbackRate
+        return when {
+            snap.isCustomSalary && snap.customOtRate > 0.0 -> snap.customOtRate
+            snap.hourlyOtRate > 0.0 -> snap.hourlyOtRate
+            snap.basicSalary > 0.0 -> (snap.basicSalary / LaborLawCalculator.STANDARD_MONTHLY_HOURS) * 2.0
+            else -> fallbackRate
+        }
+    }
+
     fun buildSummaryData(
         period: ShareCardPeriod,
         selectedMonth: String,
@@ -102,7 +172,10 @@ object ShareSummaryCardGenerator {
         deductions: List<DeductionRecord>,
         langTag: String,
         defaultCompanyName: String,
-        todayDateStr: String = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+        todayDateStr: String = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()),
+        customStartDate: String? = null,
+        customEndDate: String? = null,
+        allMonthSettings: List<com.example.data.model.MonthlySalarySettings> = emptyList()
     ): ShareSummaryCardData {
         val company = summary.companyName.ifBlank { profile.companyName }.ifBlank { defaultCompanyName }
         val worker = summary.userName.ifBlank { profile.userName }
@@ -134,25 +207,69 @@ object ShareSummaryCardGenerator {
             )
         }
 
-        val (startStr, endStr) = resolveWeeklyDateRange(selectedMonth, todayDateStr)
-        val weeklyOt = otRecords.filter { it.date in startStr..endStr }
-        val weeklyPiece = pieceRecords.filter { it.date in startStr..endStr }
-        val weeklyDed = deductions.filter { it.date in startStr..endStr }
+        val resolvedRange = resolveCustomOrWeeklyDateRange(
+            selectedMonth = selectedMonth,
+            customStartDate = customStartDate,
+            customEndDate = customEndDate,
+            todayDateStr = todayDateStr
+        )
+        val startStr = resolvedRange.startDate
+        val endStr = resolvedRange.endDate
+
+        val weeklyOt = otRecords.filter { rec ->
+            val key = LeaveBalanceAndHolidayCalculator.normalizeDateKey(rec.date)
+            key.isNotEmpty() && key in startStr..endStr
+        }
+        val weeklyPiece = pieceRecords.filter { rec ->
+            val key = LeaveBalanceAndHolidayCalculator.normalizeDateKey(rec.date)
+            key.isNotEmpty() && key in startStr..endStr
+        }
+        val weeklyDed = deductions.filter { rec ->
+            val key = LeaveBalanceAndHolidayCalculator.normalizeDateKey(rec.date)
+            key.isNotEmpty() && key in startStr..endStr
+        }
+
+        val settingsByYm = allMonthSettings.associateBy { it.yearMonth }
 
         val workDays = weeklyOt.count { it.shiftType != "ABSENT" && it.shiftType != "LEAVE" }
-        val absentDays = weeklyOt.count { it.shiftType == "ABSENT" }
         val otHours = weeklyOt.sumOf { it.otHours }
         val otAmount = weeklyOt.sumOf { rec ->
-            val rate = if (rec.hourlyRateSnapshot > 0.0) rec.hourlyRateSnapshot else summary.hourlyOtRate
+            val recYm = LeaveBalanceAndHolidayCalculator.normalizeDateKey(rec.date).take(7).ifBlank { rec.yearMonth }
+            val rate = if (rec.hourlyRateSnapshot > 0.0) {
+                rec.hourlyRateSnapshot
+            } else {
+                resolveHourlyRateForMonth(recYm, settingsByYm, summary.hourlyOtRate)
+            }
             rec.otHours * rate
         }
-        val nightCount = weeklyOt.count { it.hasNightBill }
-        val tiffinCount = weeklyOt.count { it.hasTiffinBill }
-        val nightAmount = nightCount * summary.effectiveNightRate
-        val tiffinAmount = tiffinCount * summary.effectiveTiffinRate
+
+        var nightCount = 0
+        var tiffinCount = 0
+        var nightAmount = 0.0
+        var tiffinAmount = 0.0
+        var absentCut = 0.0
+
+        weeklyOt.forEach { rec ->
+            val recYm = LeaveBalanceAndHolidayCalculator.normalizeDateKey(rec.date).take(7).ifBlank { rec.yearMonth }
+            val snap = settingsByYm[recYm]
+            if (rec.hasNightBill) {
+                nightCount += 1
+                val nightRate = if (snap != null && snap.nightBillRate > 0.0) snap.nightBillRate else summary.effectiveNightRate
+                nightAmount += nightRate
+            }
+            if (rec.hasTiffinBill) {
+                tiffinCount += 1
+                val tiffinRate = if (snap != null && snap.tiffinBillRate > 0.0) snap.tiffinBillRate else summary.effectiveTiffinRate
+                tiffinAmount += tiffinRate
+            }
+            if (rec.shiftType == "ABSENT") {
+                val dailyRate = if (snap != null && snap.basicSalary > 0.0) snap.basicSalary / 30.0 else summary.dailyAbsentRate
+                absentCut += dailyRate
+            }
+        }
+
         val extras = nightAmount + tiffinAmount
         val pieceAmount = weeklyPiece.sumOf { it.totalAmount }
-        val absentCut = absentDays * summary.dailyAbsentRate
         val totalDed = weeklyDed.sumOf { it.amount } + absentCut
         val netPeriodEarnings = otAmount + extras + pieceAmount - totalDed
         val hasEntries = weeklyOt.isNotEmpty() || weeklyPiece.isNotEmpty() || weeklyDed.isNotEmpty()
@@ -173,7 +290,10 @@ object ShareSummaryCardGenerator {
             bonusAmount = 0.0,
             deductionAmount = totalDed,
             headlineAmount = netPeriodEarnings,
-            hasEntries = hasEntries
+            hasEntries = hasEntries,
+            startDate = startStr,
+            endDate = endStr,
+            isCustomRange = resolvedRange.isCustomRange
         )
     }
 
@@ -184,14 +304,19 @@ object ShareSummaryCardGenerator {
     ): String {
         val lctx = LanguageManager.getLocalizedContext(context, langTag)
         val isBnDigits = LanguageManager.isBengaliDigits(langTag)
-        val subtitle = if (data.period == ShareCardPeriod.WEEKLY_7_DAYS) {
-            lctx.getString(R.string.share_card_subtitle_weekly)
+        val subtitle = when {
+            data.period == ShareCardPeriod.MONTHLY -> lctx.getString(R.string.share_card_subtitle_monthly)
+            data.isCustomRange -> lctx.getString(R.string.share_card_subtitle_custom)
+            else -> lctx.getString(R.string.share_card_subtitle_weekly)
+        }
+        val displayPeriodLabel = if (isBnDigits) {
+            LaborLawCalculator.toBengaliDigits(data.periodLabel)
         } else {
-            lctx.getString(R.string.share_card_subtitle_monthly)
+            data.periodLabel
         }
         val lines = mutableListOf(
             "📊 *${data.companyName}*",
-            "$subtitle (${data.periodLabel})",
+            "$subtitle ($displayPeriodLabel)",
             "-------------------------------"
         )
         if (data.workerName.isNotBlank()) {
@@ -315,10 +440,15 @@ object ShareSummaryCardGenerator {
             paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             drawTextBox(data.companyName, 84f, 118f, width - 168f, normalAlign)
 
-            val subtitle = if (data.period == ShareCardPeriod.WEEKLY_7_DAYS) {
-                lctx.getString(R.string.share_card_subtitle_weekly)
+            val subtitle = when {
+                data.period == ShareCardPeriod.MONTHLY -> lctx.getString(R.string.share_card_subtitle_monthly)
+                data.isCustomRange -> lctx.getString(R.string.share_card_subtitle_custom)
+                else -> lctx.getString(R.string.share_card_subtitle_weekly)
+            }
+            val displayPeriodLabel = if (isBnDigits) {
+                LaborLawCalculator.toBengaliDigits(data.periodLabel)
             } else {
-                lctx.getString(R.string.share_card_subtitle_monthly)
+                data.periodLabel
             }
             paint.textSize = 28f
             paint.color = Color.rgb(209, 250, 229)
@@ -327,7 +457,7 @@ object ShareSummaryCardGenerator {
 
             paint.textSize = 25f
             paint.color = Color.WHITE
-            drawTextBox(lctx.getString(R.string.share_card_date_range_fmt, data.periodLabel), 84f, 214f, width - 168f, normalAlign)
+            drawTextBox(lctx.getString(R.string.share_card_date_range_fmt, displayPeriodLabel), 84f, 214f, width - 168f, normalAlign)
 
             // Worker Identity Row
             var y = 324f

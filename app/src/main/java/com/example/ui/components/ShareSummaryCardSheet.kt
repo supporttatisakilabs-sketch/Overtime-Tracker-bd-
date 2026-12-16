@@ -1,6 +1,7 @@
 package com.example.ui.components
 
 import android.content.Intent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -19,15 +20,21 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.CalendarViewWeek
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -36,6 +43,8 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -56,14 +65,18 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.data.model.DeductionRecord
+import com.example.data.model.MonthlySalarySettings
 import com.example.data.model.OvertimeRecord
 import com.example.data.model.PieceRateRecord
 import com.example.data.model.UserProfile
+import com.example.ui.screens.formatUtcMillisToDate
+import com.example.ui.screens.parseDateToUtcMillis
 import com.example.ui.theme.EmeraldHeroEndLight
 import com.example.ui.theme.EmeraldHeroStartLight
 import com.example.ui.theme.NightBlue
 import com.example.ui.theme.SuccessGreen
 import com.example.ui.viewmodel.MonthlySummaryState
+import com.example.util.AppToastManager
 import com.example.util.LaborLawCalculator
 import com.example.util.LanguageManager
 import com.example.util.ResponsiveUtils
@@ -71,6 +84,9 @@ import com.example.util.ShareCardPeriod
 import com.example.util.ShareSummaryCardData
 import com.example.util.ShareSummaryCardGenerator
 import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Locale
+import java.util.concurrent.TimeUnit
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -83,7 +99,11 @@ fun ShareSummaryCardBottomSheet(
     pieceRecords: List<PieceRateRecord>,
     deductions: List<DeductionRecord>,
     langTag: String,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    allOtRecords: List<OvertimeRecord> = otRecords,
+    allPieceRecords: List<PieceRateRecord> = pieceRecords,
+    allDeductions: List<DeductionRecord> = deductions,
+    allMonthSettings: List<MonthlySalarySettings> = emptyList()
 ) {
     val context = LocalContext.current
     val spacing = ResponsiveUtils.rememberAppSpacing()
@@ -94,6 +114,31 @@ fun ShareSummaryCardBottomSheet(
     val coroutineScope = rememberCoroutineScope()
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
+    val defaultWeeklyRange = remember(selectedMonth) {
+        ShareSummaryCardGenerator.resolveWeeklyDateRange(selectedMonth)
+    }
+    var customStartDate by remember(selectedMonth) { mutableStateOf(defaultWeeklyRange.first) }
+    var customEndDate by remember(selectedMonth) { mutableStateOf(defaultWeeklyRange.second) }
+    var datePickerTarget by remember { mutableStateOf<Int?>(null) } // 0 = Start, 1 = End
+    val swappedToastText = stringResource(R.string.share_range_swapped_note)
+
+    val resolvedRange = remember(selectedMonth, customStartDate, customEndDate) {
+        ShareSummaryCardGenerator.resolveCustomOrWeeklyDateRange(
+            selectedMonth = selectedMonth,
+            customStartDate = customStartDate,
+            customEndDate = customEndDate
+        )
+    }
+    val selectedDaysCount = remember(resolvedRange.startDate, resolvedRange.endDate) {
+        val startMs = parseDateToUtcMillis(resolvedRange.startDate)
+        val endMs = parseDateToUtcMillis(resolvedRange.endDate)
+        if (startMs != null && endMs != null && endMs >= startMs) {
+            (TimeUnit.MILLISECONDS.toDays(endMs - startMs) + 1).toInt().coerceAtLeast(1)
+        } else {
+            7
+        }
+    }
+
     val cardData = remember(
         period,
         selectedMonth,
@@ -102,19 +147,31 @@ fun ShareSummaryCardBottomSheet(
         otRecords,
         pieceRecords,
         deductions,
+        allOtRecords,
+        allPieceRecords,
+        allDeductions,
+        allMonthSettings,
+        resolvedRange.startDate,
+        resolvedRange.endDate,
         langTag,
         defaultCompanyName
     ) {
+        val activeOt = if (period == ShareCardPeriod.MONTHLY) otRecords else allOtRecords
+        val activePiece = if (period == ShareCardPeriod.MONTHLY) pieceRecords else allPieceRecords
+        val activeDed = if (period == ShareCardPeriod.MONTHLY) deductions else allDeductions
         ShareSummaryCardGenerator.buildSummaryData(
             period = period,
             selectedMonth = selectedMonth,
             profile = profile,
             summary = summary,
-            otRecords = otRecords,
-            pieceRecords = pieceRecords,
-            deductions = deductions,
+            otRecords = activeOt,
+            pieceRecords = activePiece,
+            deductions = activeDed,
             langTag = langTag,
-            defaultCompanyName = defaultCompanyName
+            defaultCompanyName = defaultCompanyName,
+            customStartDate = resolvedRange.startDate,
+            customEndDate = resolvedRange.endDate,
+            allMonthSettings = allMonthSettings
         )
     }
 
@@ -233,6 +290,111 @@ fun ShareSummaryCardBottomSheet(
                 }
             }
 
+            // Weekly / Custom Date Range Selector (visible in Weekly mode)
+            AnimatedVisibility(visible = period == ShareCardPeriod.WEEKLY_7_DAYS) {
+                val displayLocale = remember(langTag) { LanguageManager.localeForTag(LanguageManager.resolveSupportedTag(langTag)) }
+                val formatShortDate = remember(displayLocale, isBnDigits) {
+                    { isoDate: String ->
+                        try {
+                            val inSdf = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+                            val outSdf = SimpleDateFormat("dd MMM yyyy", displayLocale)
+                            val parsed = inSdf.parse(isoDate)
+                            val formatted = if (parsed != null) outSdf.format(parsed) else isoDate
+                            if (isBnDigits) LaborLawCalculator.toBengaliDigits(formatted) else LaborLawCalculator.toEnglishDigits(formatted)
+                        } catch (_: Exception) {
+                            isoDate
+                        }
+                    }
+                }
+                val isPreset7Days = !resolvedRange.isCustomRange
+
+                Surface(
+                    shape = RoundedCornerShape(spacing.subCardRadius),
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.38f),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("share_weekly_range_panel")
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            AutoFitSingleLineText(
+                                text = stringResource(
+                                    R.string.share_range_days_count_fmt,
+                                    LaborLawCalculator.formatNumber(selectedDaysCount.toDouble(), isBnDigits, 0)
+                                ),
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxFontSize = 12.5.sp,
+                                minFontSize = 9.sp,
+                                modifier = Modifier.weight(1f).padding(end = 8.dp)
+                            )
+                            FilterChip(
+                                selected = isPreset7Days,
+                                onClick = {
+                                    customStartDate = defaultWeeklyRange.first
+                                    customEndDate = defaultWeeklyRange.second
+                                },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = Icons.Default.RestartAlt,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                },
+                                label = {
+                                    AutoFitSingleLineText(
+                                        text = stringResource(R.string.share_range_preset_7_days),
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxFontSize = 11.5.sp,
+                                        minFontSize = 9.sp
+                                    )
+                                },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                    selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
+                                ),
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("share_range_preset_7_days")
+                            )
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            ShareRangeDateField(
+                                label = stringResource(R.string.share_range_from_label),
+                                formattedDate = formatShortDate(resolvedRange.startDate),
+                                onClick = { datePickerTarget = 0 },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("share_range_start_btn")
+                            )
+                            ShareRangeDateField(
+                                label = stringResource(R.string.share_range_to_label),
+                                formattedDate = formatShortDate(resolvedRange.endDate),
+                                onClick = { datePickerTarget = 1 },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("share_range_end_btn")
+                            )
+                        }
+                    }
+                }
+            }
+
             // Live Card Visual Preview
             ShareCardPreviewBox(
                 data = cardData,
@@ -339,6 +501,121 @@ fun ShareSummaryCardBottomSheet(
             }
         }
     }
+
+    val activePickerTarget = datePickerTarget
+    if (activePickerTarget != null) {
+        val currentTargetDate = if (activePickerTarget == 0) resolvedRange.startDate else resolvedRange.endDate
+        val datePickerState = rememberDatePickerState(
+            initialSelectedDateMillis = parseDateToUtcMillis(currentTargetDate) ?: System.currentTimeMillis()
+        )
+        DatePickerDialog(
+            onDismissRequest = { datePickerTarget = null },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val millis = datePickerState.selectedDateMillis
+                        if (millis != null) {
+                            val picked = formatUtcMillisToDate(millis)
+                            if (activePickerTarget == 0) {
+                                if (picked > resolvedRange.endDate) {
+                                    customStartDate = resolvedRange.endDate
+                                    customEndDate = picked
+                                    AppToastManager.showInfo(swappedToastText)
+                                } else {
+                                    customStartDate = picked
+                                    customEndDate = resolvedRange.endDate
+                                }
+                            } else {
+                                if (picked < resolvedRange.startDate) {
+                                    customStartDate = picked
+                                    customEndDate = resolvedRange.startDate
+                                    AppToastManager.showInfo(swappedToastText)
+                                } else {
+                                    customStartDate = resolvedRange.startDate
+                                    customEndDate = picked
+                                }
+                            }
+                        }
+                        datePickerTarget = null
+                    },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Text(stringResource(R.string.ok), fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { datePickerTarget = null },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Text(stringResource(R.string.cancel))
+                }
+            }
+        ) {
+            DatePicker(
+                state = datePickerState,
+                title = {
+                    Text(
+                        text = if (activePickerTarget == 0) {
+                            stringResource(R.string.share_range_from_label)
+                        } else {
+                            stringResource(R.string.share_range_to_label)
+                        },
+                        modifier = Modifier.padding(start = 16.dp, top = 12.dp),
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            )
+        }
+    }
+}
+
+@Composable
+private fun ShareRangeDateField(
+    label: String,
+    formattedDate: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        shape = RoundedCornerShape(10.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)),
+        modifier = modifier
+            .heightIn(min = 48.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .clickable(onClick = onClick)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 10.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Default.CalendarToday,
+                contentDescription = label,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(16.dp)
+            )
+            Column(modifier = Modifier.weight(1f)) {
+                AutoFitSingleLineText(
+                    text = label,
+                    maxFontSize = 10.5.sp,
+                    minFontSize = 8.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                AutoFitSingleLineText(
+                    text = formattedDate,
+                    maxFontSize = 12.5.sp,
+                    minFontSize = 9.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
+        }
+    }
 }
 
 @Composable
@@ -376,17 +653,23 @@ private fun ShareCardPreviewBox(
                         maxFontSize = 16.sp,
                         minFontSize = 11.sp
                     )
+                    val subtitle = when {
+                        data.period == ShareCardPeriod.MONTHLY -> stringResource(R.string.share_card_subtitle_monthly)
+                        data.isCustomRange -> stringResource(R.string.share_card_subtitle_custom)
+                        else -> stringResource(R.string.share_card_subtitle_weekly)
+                    }
+                    val displayPeriodLabel = if (isBnDigits) {
+                        LaborLawCalculator.toBengaliDigits(data.periodLabel)
+                    } else {
+                        data.periodLabel
+                    }
                     Text(
-                        text = if (data.period == ShareCardPeriod.WEEKLY_7_DAYS) {
-                            stringResource(R.string.share_card_subtitle_weekly)
-                        } else {
-                            stringResource(R.string.share_card_subtitle_monthly)
-                        },
+                        text = subtitle,
                         color = Color(0xFFD1FAE5),
                         fontSize = 12.sp
                     )
                     Text(
-                        text = stringResource(R.string.share_card_date_range_fmt, data.periodLabel),
+                        text = stringResource(R.string.share_card_date_range_fmt, displayPeriodLabel),
                         color = Color.White.copy(alpha = 0.9f),
                         fontSize = 11.5.sp,
                         fontWeight = FontWeight.Medium

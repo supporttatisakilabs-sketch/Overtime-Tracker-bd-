@@ -1,5 +1,7 @@
 package com.example.util
 
+import android.content.Context
+import com.example.R
 import com.example.data.model.DeductionRecord
 import com.example.data.model.MonthlySalarySettings
 import com.example.data.model.OvertimeRecord
@@ -16,7 +18,33 @@ data class AnnualMonthMetric(
     val totalIncome: Double,
     val festivalBonus: Double,
     val workDays: Int,
-    val hasActivity: Boolean
+    val hasActivity: Boolean,
+    val grossSalary: Double = 0.0,
+    val pieceAmount: Double = 0.0,
+    val allowancesAndBonuses: Double = 0.0,
+    val deductionAmount: Double = 0.0
+)
+
+data class AnnualSummaryInsights(
+    val activeMonthsCount: Int,
+    val totalYearIncome: Double,
+    val totalOtHours: Double,
+    val totalBaseSalary: Double,
+    val totalOtAmount: Double,
+    val totalPieceAmount: Double,
+    val totalAllowancesAndBonuses: Double,
+    val totalDeductions: Double,
+    val totalWorkDays: Int,
+    val averageMonthlyIncome: Double,
+    val averageMonthlyOtHours: Double,
+    val bestMonth: AnnualMonthMetric?,
+    val latestActiveMonth: AnnualMonthMetric?,
+    val latestMomChangePercent: Double?,
+    val goalAmount: Double,
+    val goalProgressFraction: Float,
+    val goalPercent: Double,
+    val goalRemainingAmount: Double,
+    val isGoalReached: Boolean
 )
 
 object AnnualAnalyticsAggregator {
@@ -76,6 +104,13 @@ object AnnualAnalyticsAggregator {
                 val workDays = otList.count {
                     it.shiftType != "ABSENT" && it.shiftType != "LEAVE"
                 }
+                val extrasAndBonuses = summary.nightBillTotal +
+                    summary.tiffinBillTotal +
+                    summary.attendanceBonus +
+                    summary.festivalBonus
+                val totalDeductions = summary.absentDeduction +
+                    summary.advanceDeduction +
+                    summary.aponBazarDeduction
                 AnnualMonthMetric(
                     monthNumber = monthNum,
                     yearMonth = ym,
@@ -84,9 +119,167 @@ object AnnualAnalyticsAggregator {
                     totalIncome = summary.totalEstimatedEarnings,
                     festivalBonus = summary.festivalBonus,
                     workDays = workDays,
-                    hasActivity = true
+                    hasActivity = true,
+                    grossSalary = summary.grossSalary,
+                    pieceAmount = summary.totalPieceAmount,
+                    allowancesAndBonuses = extrasAndBonuses,
+                    deductionAmount = totalDeductions
                 )
             }
         }
+    }
+
+    fun computeMomChangePercent(currentValue: Double, previousValue: Double?): Double? {
+        if (previousValue == null || previousValue <= 0.0) return null
+        return ((currentValue - previousValue) / previousValue) * 100.0
+    }
+
+    fun getMomChangeForMonth(
+        metrics: List<AnnualMonthMetric>,
+        monthNumber: Int
+    ): Double? {
+        val current = metrics.firstOrNull { it.monthNumber == monthNumber } ?: return null
+        if (!current.hasActivity) return null
+        val prevActive = metrics
+            .filter { it.monthNumber < monthNumber && it.hasActivity && it.totalIncome > 0.0 }
+            .maxByOrNull { it.monthNumber }
+            ?: return null
+        return computeMomChangePercent(current.totalIncome, prevActive.totalIncome)
+    }
+
+    fun computeInsights(
+        metrics: List<AnnualMonthMetric>,
+        annualGoalAmount: Double = 0.0
+    ): AnnualSummaryInsights {
+        val activeMonths = metrics.filter {
+            it.hasActivity && (it.totalIncome > 0.0 || it.otHours > 0.0 || it.deductionAmount > 0.0)
+        }
+        val activeCount = activeMonths.size
+        val totalIncome = metrics.sumOf { it.totalIncome.coerceAtLeast(0.0) }
+        val totalOtHours = metrics.sumOf { it.otHours.coerceAtLeast(0.0) }
+        val totalBaseSalary = metrics.sumOf { it.grossSalary.coerceAtLeast(0.0) }
+        val totalOtAmount = metrics.sumOf { it.otAmount.coerceAtLeast(0.0) }
+        val totalPieceAmount = metrics.sumOf { it.pieceAmount.coerceAtLeast(0.0) }
+        val totalAllowancesAndBonuses = metrics.sumOf { it.allowancesAndBonuses.coerceAtLeast(0.0) }
+        val totalDeductions = metrics.sumOf { it.deductionAmount.coerceAtLeast(0.0) }
+        val totalWorkDays = metrics.sumOf { it.workDays.coerceAtLeast(0) }
+
+        val avgIncome = if (activeCount > 0) totalIncome / activeCount else 0.0
+        val avgOtHours = if (activeCount > 0) totalOtHours / activeCount else 0.0
+
+        val bestMonth = activeMonths.maxByOrNull { it.totalIncome }
+        val latestActive = activeMonths.maxByOrNull { it.monthNumber }
+        val prevForLatest = if (latestActive != null) {
+            activeMonths
+                .filter { it.monthNumber < latestActive.monthNumber && it.totalIncome > 0.0 }
+                .maxByOrNull { it.monthNumber }
+        } else null
+        val latestMom = if (latestActive != null) {
+            computeMomChangePercent(latestActive.totalIncome, prevForLatest?.totalIncome)
+        } else null
+
+        val safeGoal = annualGoalAmount.coerceAtLeast(0.0)
+        val goalFraction = if (safeGoal > 0.0) {
+            (totalIncome / safeGoal).coerceIn(0.0, 1.0).toFloat()
+        } else 0f
+        val goalPct = if (safeGoal > 0.0) {
+            (totalIncome / safeGoal) * 100.0
+        } else 0.0
+        val goalRemaining = if (safeGoal > 0.0) {
+            (safeGoal - totalIncome).coerceAtLeast(0.0)
+        } else 0.0
+        val goalReached = safeGoal > 0.0 && totalIncome >= safeGoal
+
+        return AnnualSummaryInsights(
+            activeMonthsCount = activeCount,
+            totalYearIncome = totalIncome,
+            totalOtHours = totalOtHours,
+            totalBaseSalary = totalBaseSalary,
+            totalOtAmount = totalOtAmount,
+            totalPieceAmount = totalPieceAmount,
+            totalAllowancesAndBonuses = totalAllowancesAndBonuses,
+            totalDeductions = totalDeductions,
+            totalWorkDays = totalWorkDays,
+            averageMonthlyIncome = avgIncome,
+            averageMonthlyOtHours = avgOtHours,
+            bestMonth = bestMonth,
+            latestActiveMonth = latestActive,
+            latestMomChangePercent = latestMom,
+            goalAmount = safeGoal,
+            goalProgressFraction = goalFraction,
+            goalPercent = goalPct,
+            goalRemainingAmount = goalRemaining,
+            isGoalReached = goalReached
+        )
+    }
+
+    fun formatAnnualReportPlainText(
+        context: Context,
+        targetYear: String,
+        profile: UserProfile,
+        insights: AnnualSummaryInsights,
+        langTag: String
+    ): String {
+        val lctx = LanguageManager.getLocalizedContext(context, langTag)
+        val isBnDigits = LanguageManager.isBengaliDigits(langTag)
+        val displayYear = if (isBnDigits) LaborLawCalculator.toBengaliDigits(targetYear) else targetYear
+        val company = profile.companyName.ifBlank { lctx.getString(R.string.default_company_name) }
+
+        val lines = mutableListOf(
+            "📊 *${lctx.getString(R.string.annual_share_title_fmt, displayYear)}*",
+            company,
+            "-------------------------------"
+        )
+        if (profile.userName.isNotBlank()) {
+            lines.add(lctx.getString(R.string.worker_name_colon_fmt, profile.userName))
+        }
+        lines.add(
+            lctx.getString(
+                R.string.annual_share_summary_line_fmt,
+                LaborLawCalculator.formatCurrency(insights.totalYearIncome, isBnDigits),
+                LaborLawCalculator.formatNumber(insights.totalOtHours, isBnDigits)
+            )
+        )
+        lines.add(
+            lctx.getString(
+                R.string.annual_share_avg_line_fmt,
+                LaborLawCalculator.formatCurrency(insights.averageMonthlyIncome, isBnDigits),
+                LaborLawCalculator.formatNumber(insights.averageMonthlyOtHours, isBnDigits)
+            )
+        )
+        insights.bestMonth?.let { best ->
+            lines.add(
+                lctx.getString(
+                    R.string.annual_share_best_line_fmt,
+                    LanguageManager.formatYearMonth(best.yearMonth, langTag),
+                    LaborLawCalculator.formatCurrency(best.totalIncome, isBnDigits)
+                )
+            )
+        }
+        lines.add("-------------------------------")
+        lines.add("${lctx.getString(R.string.annual_breakdown_base_salary)}: ${LaborLawCalculator.formatCurrency(insights.totalBaseSalary, isBnDigits)}")
+        lines.add("${lctx.getString(R.string.annual_breakdown_ot_pay)}: ${LaborLawCalculator.formatCurrency(insights.totalOtAmount, isBnDigits)}")
+        if (insights.totalPieceAmount > 0.0) {
+            lines.add("${lctx.getString(R.string.annual_breakdown_piece_rate)}: ${LaborLawCalculator.formatCurrency(insights.totalPieceAmount, isBnDigits)}")
+        }
+        if (insights.totalAllowancesAndBonuses > 0.0) {
+            lines.add("${lctx.getString(R.string.annual_breakdown_extras_bonus)}: ${LaborLawCalculator.formatCurrency(insights.totalAllowancesAndBonuses, isBnDigits)}")
+        }
+        if (insights.totalDeductions > 0.0) {
+            lines.add("${lctx.getString(R.string.annual_breakdown_deductions)}: - ${LaborLawCalculator.formatCurrency(insights.totalDeductions, isBnDigits)}")
+        }
+        if (insights.goalAmount > 0.0) {
+            lines.add("-------------------------------")
+            lines.add(
+                lctx.getString(
+                    R.string.annual_share_goal_line_fmt,
+                    LaborLawCalculator.formatCurrency(insights.goalAmount, isBnDigits),
+                    LaborLawCalculator.formatNumber(insights.goalPercent, isBnDigits, 1)
+                )
+            )
+        }
+        lines.add("-------------------------------")
+        lines.add(lctx.getString(R.string.slip_share_footer))
+        return lines.joinToString("\n")
     }
 }

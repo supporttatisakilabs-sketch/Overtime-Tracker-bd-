@@ -1602,6 +1602,10 @@ fun OvertimeApp(
                 pieceRecords = pieceRecords,
                 deductions = deductions,
                 langTag = effectiveLangTag,
+                allOtRecords = allOtRecords,
+                allPieceRecords = allPieceRecords,
+                allDeductions = allDeductions,
+                allMonthSettings = allMonthSettings,
                 onDismiss = { showShareCardSheet = false }
             )
         }

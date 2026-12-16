@@ -1210,4 +1210,43 @@
     <string name="search_item_increment_sub">Preview Basic, Gross &amp; OT rate hike and apply to month</string>
     <string name="search_item_maternity_title">Maternity Benefit Calculator (Sec 45–50)</string>
     <string name="search_item_maternity_sub">16-week leave dates &amp; 2-installment benefit payout</string>
+
+    <!-- Custom Weekly Share Card Date Range & Annual Analytics Pro Features -->
+    <string name="share_card_subtitle_custom">Custom Date Range Work &amp; OT Summary</string>
+    <string name="share_range_from_label">From Date</string>
+    <string name="share_range_to_label">To Date</string>
+    <string name="share_range_preset_7_days">Last 7 Days</string>
+    <string name="share_range_days_count_fmt">Selected range: %1$s day(s)</string>
+    <string name="share_range_swapped_note">Dates adjusted automatically so Start is before End</string>
+
+    <string name="annual_chart_combined_tab">Combined</string>
+    <string name="annual_legend_income">Income</string>
+    <string name="annual_legend_ot_hours">OT Hours</string>
+    <string name="annual_kpi_avg_label">Monthly Avg</string>
+    <string name="annual_kpi_best_label">Best Month</string>
+    <string name="annual_kpi_mom_label">MoM Trend</string>
+    <string name="annual_kpi_no_prev">—</string>
+    <string name="annual_goal_title">Annual Income Target</string>
+    <string name="annual_goal_set_btn">Set Target</string>
+    <string name="annual_goal_edit_btn">Edit Target</string>
+    <string name="annual_goal_empty_hint">Set a yearly income goal to track your progress bar automatically.</string>
+    <string name="annual_goal_dialog_title_fmt">Annual Income Target (%1$s)</string>
+    <string name="annual_goal_input_label">Target Amount (৳)</string>
+    <string name="annual_goal_clear_btn">Reset</string>
+    <string name="annual_goal_achieved_badge">Target Achieved</string>
+    <string name="annual_goal_remaining_fmt">Remaining: %1$s</string>
+    <string name="annual_goal_progress_fmt">%1$s / %2$s (%3$s%%)</string>
+    <string name="annual_breakdown_base_salary">Base Salary &amp; Allowances</string>
+    <string name="annual_breakdown_ot_pay">Overtime Pay</string>
+    <string name="annual_breakdown_piece_rate">Piece Rate Earnings</string>
+    <string name="annual_breakdown_extras_bonus">Bills &amp; Bonuses</string>
+    <string name="annual_breakdown_deductions">Total Deductions</string>
+    <string name="annual_breakdown_net_income">Net Income</string>
+    <string name="annual_share_btn_cd">Share Annual Report</string>
+    <string name="annual_share_report_chooser">Share Annual Summary</string>
+    <string name="annual_share_title_fmt">Annual Income &amp; OT Report (%1$s)</string>
+    <string name="annual_share_summary_line_fmt">Total Income: %1$s • OT: %2$s hrs</string>
+    <string name="annual_share_avg_line_fmt">Monthly Avg: %1$s • Avg OT: %2$s hrs</string>
+    <string name="annual_share_best_line_fmt">Best Month: %1$s (%2$s)</string>
+    <string name="annual_share_goal_line_fmt">Annual Target: %1$s (%2$s%% achieved)</string>
 </resources>
