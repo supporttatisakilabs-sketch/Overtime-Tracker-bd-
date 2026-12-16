@@ -1096,6 +1096,8 @@
     <string name="bd_holiday_dialog_title_fmt">عطلات الحكومة والمصانع (%1$s)</string>
     <string name="bd_holiday_type_national">عطلة وطنية / رسمية</string>
     <string name="bd_holiday_type_festival">عيد (تقديري)</string>
+    <string name="bd_holiday_chip_national">وطنية</string>
+    <string name="bd_holiday_chip_festival">عيد (تقديري)</string>
     <string name="bd_holiday_moon_note">تعتمد تواريخ الأعياد على رؤية الهلال والإعلان الرسمي.</string>
     <string name="bd_holiday_badge_fmt">عطلة رسمية: %1$s</string>
     <string name="bd_holiday_sec103_reminder">تذكير مادة 103: العمل في العطلة الرسمية يستحق أجر إضافي مضاعف (2×) ويوم تعويض.</string>

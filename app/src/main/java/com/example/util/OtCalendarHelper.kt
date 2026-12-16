@@ -43,10 +43,55 @@ object OtCalendarHelper {
     private val NON_HOLIDAY_OFF_SHIFTS = setOf("WEEKLY_OFF", "LEAVE", "ABSENT")
 
     /**
+     * Only records whose primary shift is explicitly "HOLIDAY" may display BD calendar
+     * holiday badges/dots in OT Khata. Other shifts (REGULAR, DAY, NIGHT, WEEKLY_OFF,
+     * LEAVE, ABSENT) — even with isHoliday=true checkbox — stay clean of calendar badges.
+     */
+    fun isHolidayShift(shiftType: String?): Boolean {
+        return shiftType?.trim()?.uppercase(Locale.US) == "HOLIDAY"
+    }
+
+    fun shouldShowBdHolidayInOtKhataList(
+        record: OvertimeRecord,
+        showBdHolidayHighlights: Boolean
+    ): Boolean {
+        return showBdHolidayHighlights && isHolidayShift(record.shiftType)
+    }
+
+    fun resolveBdHolidayForOtListRecord(
+        record: OvertimeRecord,
+        showBdHolidayHighlights: Boolean,
+        monthHolidays: Map<String, BdHolidayEntry> = emptyMap()
+    ): BdHolidayEntry? {
+        if (!shouldShowBdHolidayInOtKhataList(record, showBdHolidayHighlights)) return null
+        return LeaveBalanceAndHolidayCalculator.findHolidayForRecordDate(
+            rawDate = record.date,
+            monthHolidays = monthHolidays
+        )
+    }
+
+    /**
+     * In OT Khata Calendar Grid mode:
+     * - Empty (unrecorded) days show the BD calendar holiday highlight/dot when enabled.
+     * - Recorded days show the BD calendar holiday highlight/dot ONLY when shiftType == "HOLIDAY".
+     */
+    fun resolveBdHolidayForCalendarCell(
+        cell: OtCalendarDayCell,
+        showBdHolidayHighlights: Boolean,
+        monthHolidays: Map<String, BdHolidayEntry>
+    ): BdHolidayEntry? {
+        if (!showBdHolidayHighlights) return null
+        val rec = cell.record
+        if (rec != null && !isHolidayShift(rec.shiftType)) return null
+        return monthHolidays[cell.dateStr]
+            ?: LeaveBalanceAndHolidayCalculator.findHolidayForRecordDate(cell.dateStr, monthHolidays)
+    }
+
+    /**
      * Ensures WEEKLY_OFF, LEAVE, and ABSENT never store or behave with isHoliday = true.
      */
     fun normalizeIsHolidayForSave(shiftType: String, isHoliday: Boolean): Boolean {
-        return when (shiftType.uppercase(Locale.US)) {
+        return when (shiftType.trim().uppercase(Locale.US)) {
             "WEEKLY_OFF", "LEAVE", "ABSENT" -> false
             "HOLIDAY" -> true
             else -> isHoliday
@@ -128,13 +173,15 @@ object OtCalendarHelper {
             OtFilterCategory.OVERTIME -> record.otHours > 0.0 &&
                 record.shiftType != "ABSENT" &&
                 record.shiftType != "LEAVE"
-            OtFilterCategory.NIGHT -> record.shiftType == "NIGHT" || record.hasNightBill
+            OtFilterCategory.NIGHT -> record.shiftType == "NIGHT" || recHasNightBill(record)
             OtFilterCategory.HOLIDAY -> isHolidayListOrFilterMatch(record)
             OtFilterCategory.ABSENT -> record.shiftType == "ABSENT"
             OtFilterCategory.LEAVE -> record.shiftType == "LEAVE"
             OtFilterCategory.WEEKLY_OFF -> record.shiftType == "WEEKLY_OFF"
         }
     }
+
+    private fun recHasNightBill(record: OvertimeRecord): Boolean = record.hasNightBill
 
     fun filterRecords(
         records: List<OvertimeRecord>,
@@ -153,14 +200,20 @@ object OtCalendarHelper {
         records: List<OvertimeRecord>,
         todayDateStr: String = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(java.util.Date())
     ): List<OtCalendarDayCell?> {
-        val parts = yearMonth.split("-")
-        val year = parts.getOrNull(0)?.toIntOrNull() ?: return emptyList()
-        val monthOneBased = parts.getOrNull(1)?.toIntOrNull()?.coerceIn(1, 12) ?: return emptyList()
+        val cleanYm = LaborLawCalculator.toEnglishDigits(yearMonth).trim()
+        val parts = cleanYm.split("-")
+        val year = parts.getOrNull(0)?.trim()?.toIntOrNull() ?: return emptyList()
+        val monthOneBased = parts.getOrNull(1)?.trim()?.toIntOrNull()?.coerceIn(1, 12) ?: return emptyList()
+        val normalizedYm = String.format(Locale.US, "%04d-%02d", year, monthOneBased)
 
         val recordMap = HashMap<String, OvertimeRecord>(records.size)
         for (rec in records) {
-            if (rec.date.startsWith(yearMonth)) {
-                recordMap[rec.date] = rec
+            val normalizedDate = LeaveBalanceAndHolidayCalculator.normalizeDateKey(rec.date)
+            if (normalizedDate.startsWith(normalizedYm)) {
+                val existing = recordMap[normalizedDate]
+                if (existing == null || rec.id >= existing.id) {
+                    recordMap[normalizedDate] = rec
+                }
             }
         }
 

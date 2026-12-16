@@ -13,6 +13,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToKey
@@ -996,37 +997,77 @@ class AppCustomizeAndOtListTest {
     }
 
     @Test
-    fun otListScreen_listMode_showsDynamicBdHolidayBadgesForNationalAndEstimatedDates_andRespectsToggle() {
+    fun otListScreen_listMode_showsDynamicBdHolidayBadgesOnlyForHolidayShift_andRespectsToggle() {
         val records = listOf(
             OvertimeRecord(
                 id = 101L,
-                date = "2026-03-26", // Independence & National Day
+                date = "2026-03-26", // Independence & National Day -> HOLIDAY shift MUST show
                 yearMonth = "2026-03",
                 otHours = 4.0,
-                shiftType = "REGULAR",
+                shiftType = "HOLIDAY",
                 isHoliday = true
             ),
             OvertimeRecord(
                 id = 102L,
-                date = "2026-03-21", // Eid-ul-Fitr (Est.)
+                date = "2026-03-21", // Eid-ul-Fitr (Est.) -> DAY shift MUST NOT show
                 yearMonth = "2026-03",
                 otHours = 3.0,
                 shiftType = "DAY",
-                isHoliday = false
+                isHoliday = true
             ),
             OvertimeRecord(
                 id = 103L,
-                date = "2026-03-15", // Regular workday (not a BD holiday)
+                date = "2026-03-15", // Regular workday (not a BD holiday) -> HOLIDAY shift MUST NOT show
                 yearMonth = "2026-03",
                 otHours = 2.0,
-                shiftType = "REGULAR",
-                isHoliday = false
+                shiftType = "HOLIDAY",
+                isHoliday = true
             ),
             OvertimeRecord(
                 id = 104L,
-                date = "২০২৬-০৩-২০", // Localized Bengali digits for Eid-ul-Fitr Holiday (Est.)
+                date = "২০২৬-০৩-২১", // Localized Bengali digits Eid-ul-Fitr (Est.) -> HOLIDAY shift MUST show
                 yearMonth = "2026-03",
                 otHours = 2.5,
+                shiftType = "HOLIDAY",
+                isHoliday = true
+            ),
+            OvertimeRecord(
+                id = 105L,
+                date = "2026-03-26", // REGULAR shift even with isHoliday=true MUST NOT show
+                yearMonth = "2026-03",
+                otHours = 2.0,
+                shiftType = "REGULAR",
+                isHoliday = true
+            ),
+            OvertimeRecord(
+                id = 106L,
+                date = "2026-03-20", // WEEKLY_OFF on BD holiday MUST NOT show
+                yearMonth = "2026-03",
+                otHours = 0.0,
+                shiftType = "WEEKLY_OFF",
+                isHoliday = false
+            ),
+            OvertimeRecord(
+                id = 107L,
+                date = "2026-03-22", // LEAVE on BD holiday MUST NOT show
+                yearMonth = "2026-03",
+                otHours = 0.0,
+                shiftType = "LEAVE",
+                isHoliday = false
+            ),
+            OvertimeRecord(
+                id = 108L,
+                date = "2026-03-26", // ABSENT on BD holiday MUST NOT show
+                yearMonth = "2026-03",
+                otHours = 0.0,
+                shiftType = "ABSENT",
+                isHoliday = false
+            ),
+            OvertimeRecord(
+                id = 109L,
+                date = "2026-03-20", // NIGHT shift on BD holiday MUST NOT show
+                yearMonth = "2026-03",
+                otHours = 2.0,
                 shiftType = "NIGHT",
                 isHoliday = false
             )
@@ -1050,38 +1091,52 @@ class AppCustomizeAndOtListTest {
         }
         composeTestRule.waitForIdle()
 
-        // National holiday badge appears with Bengali localized title
+        // National holiday badge appears on HOLIDAY shift with localized title + National chip
         composeTestRule.onNodeWithTag("ot_list_screen").performScrollToKey(101L)
         composeTestRule.onNodeWithTag("ot_list_bd_holiday_badge_101")
             .assertIsDisplayed()
             .assertTextContains("স্বাধীনতা ও জাতীয় দিবস", substring = true)
+            .assertTextContains(context.getString(R.string.bd_holiday_chip_national), substring = true)
 
-        // Estimated festival holiday badge appears with Bengali localized title even when isHoliday=false
+        // DAY shift on BD holiday does NOT display any BD holiday badge (even with isHoliday=true)
         composeTestRule.onNodeWithTag("ot_list_screen").performScrollToKey(102L)
-        composeTestRule.onNodeWithTag("ot_list_bd_holiday_badge_102")
-            .assertIsDisplayed()
-            .assertTextContains("ঈদুল ফিতর (সম্ভাব্য)", substring = true)
+        assertTrue(
+            composeTestRule.onAllNodesWithTag("ot_list_bd_holiday_badge_102")
+                .fetchSemanticsNodes().isEmpty()
+        )
 
-        // Non-holiday workday does NOT display any BD holiday badge
+        // Non-holiday date with HOLIDAY shift does NOT display any BD holiday badge
         composeTestRule.onNodeWithTag("ot_list_screen").performScrollToKey(103L)
         assertTrue(
             composeTestRule.onAllNodesWithTag("ot_list_bd_holiday_badge_103")
                 .fetchSemanticsNodes().isEmpty()
         )
 
-        // Record with Bengali digits in date still resolves holiday badge dynamically
+        // Record with Bengali digits + HOLIDAY shift resolves holiday badge & Festival chip
         composeTestRule.onNodeWithTag("ot_list_screen").performScrollToKey(104L)
         composeTestRule.onNodeWithTag("ot_list_bd_holiday_badge_104")
             .assertIsDisplayed()
-            .assertTextContains("ঈদুল ফিতরের ছুটি (সম্ভাব্য)", substring = true)
+            .assertTextContains("ঈদুল ফিতর (সম্ভাব্য)", substring = true)
+            .assertTextContains(context.getString(R.string.bd_holiday_chip_festival), substring = true)
 
-        // Switching language dynamically updates badge title without modifying saved records
+        // REGULAR, WEEKLY_OFF, LEAVE, ABSENT, NIGHT shifts on BD holidays MUST NOT show badge
+        listOf(105L, 106L, 107L, 108L, 109L).forEach { id ->
+            composeTestRule.onNodeWithTag("ot_list_screen").performScrollToKey(id)
+            assertTrue(
+                "Record $id must not show BD holiday badge",
+                composeTestRule.onAllNodesWithTag("ot_list_bd_holiday_badge_$id")
+                    .fetchSemanticsNodes().isEmpty()
+            )
+        }
+
+        // Switching language dynamically updates badge title & chip without modifying saved records
         currentLang = "en"
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("ot_list_screen").performScrollToKey(101L)
         composeTestRule.onNodeWithTag("ot_list_bd_holiday_badge_101")
             .assertIsDisplayed()
             .assertTextContains("Independence & National Day", substring = true)
+            .assertTextContains(context.getString(R.string.bd_holiday_chip_national), substring = true)
 
         // Turning OFF BD Holiday Highlights hides badges immediately while keeping OT records intact
         composeTestRule.runOnIdle {
@@ -1089,7 +1144,6 @@ class AppCustomizeAndOtListTest {
         }
         composeTestRule.waitForIdle()
         assertTrue(composeTestRule.onAllNodesWithTag("ot_list_bd_holiday_badge_101").fetchSemanticsNodes().isEmpty())
-        assertTrue(composeTestRule.onAllNodesWithTag("ot_list_bd_holiday_badge_102").fetchSemanticsNodes().isEmpty())
         assertTrue(composeTestRule.onAllNodesWithTag("ot_list_bd_holiday_badge_104").fetchSemanticsNodes().isEmpty())
         composeTestRule.onNodeWithTag("ot_list_screen").performScrollToKey(101L)
         composeTestRule.onAllNodesWithText("2026-03-26", useUnmergedTree = true).let {
@@ -1107,7 +1161,7 @@ class AppCustomizeAndOtListTest {
 
     @Test
     @Config(sdk = [36], qualifiers = "w320dp-h640dp")
-    fun otListScreen_compactWidth_rendersLongEstimatedHolidayNameWithoutClippingDate() {
+    fun otListScreen_compactWidth_rendersLongEstimatedHolidayNameAndChipWithoutClippingDate() {
         val longHolidayRecord = OvertimeRecord(
             id = 201L,
             date = "2026-10-21", // Durga Puja / Bijoya Dashami (Est.)
@@ -1138,10 +1192,84 @@ class AppCustomizeAndOtListTest {
         composeTestRule.onNodeWithTag("ot_list_bd_holiday_badge_201")
             .assertIsDisplayed()
             .assertTextContains("দুর্গাপূজা", substring = true)
+            .assertTextContains(context.getString(R.string.bd_holiday_chip_festival), substring = true)
         assertTrue(
             composeTestRule.onAllNodesWithText("2026-10-21", useUnmergedTree = true)
                 .fetchSemanticsNodes().isNotEmpty()
         )
+    }
+
+    @Test
+    fun otCalendarGrid_andQuickOtDialog_preserveEmptyAndQuickAlert_whileSuppressingNonHolidayRecordedDots() {
+        val records = listOf(
+            // Bengali-digit REGULAR record on Eid holiday -> MUST NOT show holiday dot
+            OvertimeRecord(id = 1L, date = "২০২৬-০৩-২০", yearMonth = "2026-03", otHours = 2.0, shiftType = "REGULAR", isHoliday = true),
+            // WEEKLY_OFF on Eid day -> MUST NOT show holiday dot
+            OvertimeRecord(id = 2L, date = "2026-03-21", yearMonth = "2026-03", otHours = 0.0, shiftType = "WEEKLY_OFF", isHoliday = false),
+            // HOLIDAY on Independence Day -> MUST show holiday dot
+            OvertimeRecord(id = 3L, date = "2026-03-26", yearMonth = "2026-03", otHours = 8.0, shiftType = "HOLIDAY", isHoliday = true)
+            // 2026-03-22 empty cell -> MUST show holiday dot
+        )
+        var showQuickOt by mutableStateOf(false)
+
+        composeTestRule.setContent {
+            MaterialTheme {
+                if (!showQuickOt) {
+                    com.example.ui.components.OtCalendarGridCard(
+                        yearMonth = "2026-03",
+                        records = records,
+                        selectedFilter = com.example.util.OtFilterCategory.ALL,
+                        isBnDigits = true,
+                        showBdHolidays = true,
+                        onDayCellClick = {}
+                    )
+                } else {
+                    QuickOtEntryDialog(
+                        initialRecord = OvertimeRecord(
+                            id = 0L,
+                            date = "2026-05-01",
+                            yearMonth = "2026-05",
+                            otHours = 0.0,
+                            shiftType = "REGULAR"
+                        ),
+                        existingRecords = emptyList(),
+                        hourlyRate = 100.0,
+                        profile = UserProfile(basicSalary = 10000.0),
+                        lang = "bn",
+                        onDismiss = {},
+                        onSave = { _, _, _, _, _, _, _ -> }
+                    )
+                }
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        // Non-HOLIDAY recorded dates suppress dot
+        assertTrue(composeTestRule.onAllNodesWithTag("calendar_holiday_dot_2026-03-20", useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
+        assertTrue(composeTestRule.onAllNodesWithTag("calendar_holiday_dot_2026-03-21", useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
+        // Empty holiday date & HOLIDAY shift date show dot
+        composeTestRule.onNodeWithTag("calendar_holiday_dot_2026-03-22", useUnmergedTree = true).assertIsDisplayed()
+        composeTestRule.onNodeWithTag("calendar_holiday_dot_2026-03-26", useUnmergedTree = true).assertIsDisplayed()
+
+        // Quick OT ("আজকের ওটি যোগ করুন") preserves BD holiday alert banner for all shifts
+        showQuickOt = true
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("quick_ot_bd_holiday_banner", useUnmergedTree = true)
+            .performScrollTo()
+            .assertIsDisplayed()
+
+        // Selecting WEEKLY_OFF in Quick OT still preserves the holiday alert banner as before
+        composeTestRule.onNodeWithText(context.getString(R.string.shift_weekly_off)).performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("quick_ot_bd_holiday_banner", useUnmergedTree = true)
+            .assertIsDisplayed()
+
+        // All 5 locales define concise holiday type chip labels
+        listOf("en", "bn", "hi", "ta", "ar").forEach { tag ->
+            val lctx = LanguageManager.getLocalizedContext(context, tag)
+            assertTrue(lctx.getString(R.string.bd_holiday_chip_national).isNotBlank())
+            assertTrue(lctx.getString(R.string.bd_holiday_chip_festival).isNotBlank())
+        }
     }
 
     @Test

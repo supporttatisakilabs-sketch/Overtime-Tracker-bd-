@@ -1096,6 +1096,8 @@
     <string name="bd_holiday_dialog_title_fmt">BD सरकारी व RMG छुट्टियाँ (%1$s)</string>
     <string name="bd_holiday_type_national">राष्ट्रीय / वैधानिक</string>
     <string name="bd_holiday_type_festival">त्योहार (अनुमानित)</string>
+    <string name="bd_holiday_chip_national">राष्ट्रीय</string>
+    <string name="bd_holiday_chip_festival">त्योहार (अनुमानित)</string>
     <string name="bd_holiday_moon_note">त्योहार की तिथियाँ चाँद दिखने और सरकारी राजपत्र के अनुसार बदल सकती हैं।</string>
     <string name="bd_holiday_badge_fmt">सरकारी अवकाश: %1$s</string>
     <string name="bd_holiday_sec103_reminder">धारा 103 अनुस्मारक: अवकाश पर कार्य करने से 2× ओटी वेतन व प्रतिपूरक अवकाश मिलता है।</string>

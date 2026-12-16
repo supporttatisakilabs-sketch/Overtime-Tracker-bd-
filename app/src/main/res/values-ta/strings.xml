@@ -1096,6 +1096,8 @@
     <string name="bd_holiday_dialog_title_fmt">BD அரசு &amp; RMG விடுமுறைகள் (%1$s)</string>
     <string name="bd_holiday_type_national">தேசிய / சட்ட விடுமுறை</string>
     <string name="bd_holiday_type_festival">பண்டிகை (உத்தேசம்)</string>
+    <string name="bd_holiday_chip_national">தேசியம்</string>
+    <string name="bd_holiday_chip_festival">பண்டிகை (உத்தேசம்)</string>
     <string name="bd_holiday_moon_note">பிறை பார்த்தல் மற்றும் அரசு அறிவிப்பைப் பொறுத்து பண்டிகை தேதிகள் மாறலாம்.</string>
     <string name="bd_holiday_badge_fmt">அரசு விடுமுறை: %1$s</string>
     <string name="bd_holiday_sec103_reminder">பிரிவு 103 நினைவூட்டல்: விடுமுறை நாளில் பணி செய்தால் 2× OT ஊதியம் மற்றும் மாற்று விடுமுறை உண்டு.</string>

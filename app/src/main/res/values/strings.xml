@@ -1117,6 +1117,8 @@
     <string name="bd_holiday_dialog_title_fmt">BD Govt &amp; RMG Holidays (%1$s)</string>
     <string name="bd_holiday_type_national">National / Statutory</string>
     <string name="bd_holiday_type_festival">Festival (Estimated)</string>
+    <string name="bd_holiday_chip_national">National</string>
+    <string name="bd_holiday_chip_festival">Est. Festival</string>
     <string name="bd_holiday_moon_note">Festival dates depend on moon sighting and official Bangladesh gazette.</string>
     <string name="bd_holiday_badge_fmt">BD Holiday: %1$s</string>
     <string name="bd_holiday_sec103_reminder">Sec 103 Reminder: Working on a public/festival holiday entitles workers to 2x OT wages and a compensatory holiday.</string>

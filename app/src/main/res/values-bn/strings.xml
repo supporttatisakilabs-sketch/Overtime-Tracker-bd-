@@ -1116,6 +1116,8 @@
     <string name="bd_holiday_dialog_title_fmt">সরকারি ও শিল্প ছুটি (%1$s)</string>
     <string name="bd_holiday_type_national">জাতীয় ও সরকারি ছুটি</string>
     <string name="bd_holiday_type_festival">উৎসব ছুটি (সম্ভাব্য)</string>
+    <string name="bd_holiday_chip_national">জাতীয়</string>
+    <string name="bd_holiday_chip_festival">উৎসব (সম্ভাব্য)</string>
     <string name="bd_holiday_moon_note">চাঁদ দেখা ও সরকারি গেজেট অনুযায়ী ধর্মীয় উৎসবের তারিখ পরিবর্তন হতে পারে।</string>
     <string name="bd_holiday_badge_fmt">সরকারি ছুটি: %1$s</string>
     <string name="bd_holiday_sec103_reminder">ধারা ১০৩ স্মরণিকা: সরকারি বা উৎসব ছুটির দিনে কাজ করলে দ্বিগুণ ওটি মজুরি ও বিকল্প ছুটি প্রাপ্য।</string>

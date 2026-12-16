@@ -36,6 +36,7 @@ import com.example.ui.theme.NightBlue
 import com.example.ui.theme.SuccessGreen
 import com.example.ui.theme.WarningOrange
 import com.example.util.AppCustomizeManager
+import com.example.util.BdHolidayType
 import com.example.util.LaborLawCalculator
 import com.example.util.LanguageManager
 import com.example.util.LeaveBalanceAndHolidayCalculator
@@ -438,15 +439,12 @@ fun OtListScreen(
                                 }
                             }
                     ) {
-                        val bdHolidayOnRecordDate = remember(record.date, showBdHolidayHighlights, monthHolidaysMap) {
-                            if (showBdHolidayHighlights) {
-                                LeaveBalanceAndHolidayCalculator.findHolidayForRecordDate(
-                                    rawDate = record.date,
-                                    monthHolidays = monthHolidaysMap
-                                )
-                            } else {
-                                null
-                            }
+                        val bdHolidayOnRecordDate = remember(record.date, record.shiftType, showBdHolidayHighlights, monthHolidaysMap) {
+                            OtCalendarHelper.resolveBdHolidayForOtListRecord(
+                                record = record,
+                                showBdHolidayHighlights = showBdHolidayHighlights,
+                                monthHolidays = monthHolidaysMap
+                            )
                         }
 
                         Column(modifier = Modifier.padding(spacing.listItemPadding)) {
@@ -551,43 +549,67 @@ fun OtListScreen(
                             Spacer(modifier = Modifier.height(spacing.rowGapSm))
 
                             if (bdHolidayOnRecordDate != null) {
+                                val isNationalHoliday = bdHolidayOnRecordDate.type == BdHolidayType.NATIONAL
+                                val chipAccentColor = if (isNationalHoliday) SuccessGreen else WarningOrange
                                 Surface(
                                     shape = RoundedCornerShape(spacing.badgeRadius),
-                                    color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.78f),
+                                    color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.72f),
                                     border = BorderStroke(
                                         1.dp,
                                         MaterialTheme.colorScheme.tertiary.copy(alpha = 0.35f)
                                     ),
                                     modifier = Modifier
+                                        .fillMaxWidth()
                                         .semantics(mergeDescendants = true) {}
                                         .testTag("ot_list_bd_holiday_badge_${record.id}")
                                 ) {
                                     Row(
-                                        modifier = Modifier.padding(
-                                            horizontal = spacing.badgeH,
-                                            vertical = spacing.badgeV
-                                        ),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(
+                                                horizontal = spacing.badgeH,
+                                                vertical = 6.dp
+                                            ),
                                         verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                                     ) {
                                         Icon(
                                             imageVector = Icons.Default.EventAvailable,
                                             contentDescription = null,
                                             tint = MaterialTheme.colorScheme.tertiary,
-                                            modifier = Modifier.size(13.dp)
+                                            modifier = Modifier.size(15.dp)
                                         )
                                         Text(
                                             text = stringResource(
                                                 R.string.bd_holiday_badge_fmt,
                                                 bdHolidayOnRecordDate.localizedTitle(lang)
                                             ),
-                                            style = MaterialTheme.typography.labelSmall,
-                                            fontSize = spacing.adaptiveSp(11.5f, 10f, 9.5f),
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontSize = spacing.adaptiveSp(11.5f, 10.5f, 9.5f),
                                             fontWeight = FontWeight.SemiBold,
                                             color = MaterialTheme.colorScheme.onTertiaryContainer,
                                             maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f)
                                         )
+                                        Surface(
+                                            shape = RoundedCornerShape(6.dp),
+                                            color = chipAccentColor.copy(alpha = 0.16f),
+                                            border = BorderStroke(0.8.dp, chipAccentColor.copy(alpha = 0.42f))
+                                        ) {
+                                            Text(
+                                                text = stringResource(
+                                                    if (isNationalHoliday) R.string.bd_holiday_chip_national
+                                                    else R.string.bd_holiday_chip_festival
+                                                ),
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontSize = spacing.adaptiveSp(10f, 9f, 8.5f),
+                                                fontWeight = FontWeight.Bold,
+                                                color = chipAccentColor,
+                                                maxLines = 1,
+                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                            )
+                                        }
                                     }
                                 }
                                 Spacer(modifier = Modifier.height(spacing.rowGapSm))

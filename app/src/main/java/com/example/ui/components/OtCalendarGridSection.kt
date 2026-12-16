@@ -284,7 +284,11 @@ fun OtCalendarGridCard(
                             } else {
                                 OtCalendarDayBox(
                                     cell = cell,
-                                    bdHoliday = if (showBdHolidays) holidaysByDate[cell.dateStr] else null,
+                                    bdHoliday = OtCalendarHelper.resolveBdHolidayForCalendarCell(
+                                        cell = cell,
+                                        showBdHolidayHighlights = showBdHolidays,
+                                        monthHolidays = holidaysByDate
+                                    ),
                                     selectedFilter = selectedFilter,
                                     isBnDigits = isBnDigits,
                                     onClick = { onDayCellClick(cell) },
@@ -432,6 +436,7 @@ private fun OtCalendarDayBox(
                             .size(5.dp)
                             .clip(CircleShape)
                             .background(MaterialTheme.colorScheme.tertiary)
+                            .testTag("calendar_holiday_dot_${cell.dateStr}")
                     )
                 }
             }
