@@ -1228,4 +1228,29 @@
     <string name="annual_share_avg_line_fmt">மாத சராசரி: %1$s • சராசரி OT: %2$s மணி</string>
     <string name="annual_share_best_line_fmt">சிறந்த மாதம்: %1$s (%2$s)</string>
     <string name="annual_share_goal_line_fmt">ஆண்டு இலக்கு: %1$s (%2$s%% எட்டியது)</string>
+
+    <string name="payslip_header_badge_active">செயலில்</string>
+    <string name="payslip_header_badge_unlocked">திறக்கப்பட்டது</string>
+    <string name="payslip_duty_pill_fmt">பணி: %1$s நா • இரவு: %2$s</string>
+    <string name="payslip_ot_pill_fmt">OT: %1$s மணி</string>
+    <string name="payslip_leave_absent_pill_fmt">விடுப்பு: %1$s • வராதது: %2$s</string>
+    <string name="payslip_bonus_pill_active">போனஸ் கிடைத்தது</string>
+    <string name="payslip_bonus_pill_cancelled">போனஸ் ரத்து</string>
+    <string name="payslip_cd_lock_status">மாத பூட்டு நிலை</string>
+    <string name="payslip_ledger_toggle_show">வருமானம் மற்றும் பிடித்த விவரங்களைக் காண்க</string>
+    <string name="payslip_ledger_toggle_hide">விவரங்களை மறை</string>
+    <string name="payslip_ledger_earnings_header">வருமானம் &amp; படிகள்</string>
+    <string name="payslip_ledger_deductions_header">பிடித்தங்கள்</string>
+    <string name="payslip_ledger_no_deductions">இந்த மாதம் பிடித்தம் எதுவுமில்லை</string>
+    <string name="payslip_ledger_piece_rate_row">பீஸ் ரேட் வருமானம்</string>
+    <string name="payslip_ledger_ot_fmt">ஓவர்டைம் (%1$s மணி @ %2$s)</string>
+    <string name="payslip_ledger_night_fmt">நைட் பில் (%1$s × %2$s)</string>
+    <string name="payslip_ledger_tiffin_fmt">டிபன் பில் (%1$s × %2$s)</string>
+    <string name="payslip_ledger_absent_fmt">வராதது (%1$s நா @ %2$s)</string>
+    <string name="payslip_ledger_net_summary_row">நிகர ஊதியம் (வருமானம் − பிடித்தம்)</string>
+    <string name="payslip_cd_pdf_info">PDF பதிவிறக்க குறிப்பு</string>
+    <string name="payslip_section_monthly_addons">மாதாந்திர சரிசெய்தல் &amp; பட்ஜெட்</string>
+    <string name="payslip_section_annual_analytics">ஆண்டு செயல்திறன் &amp; பகுப்பாய்வு</string>
+    <string name="payslip_budget_collapsed_fmt">மீதம்: %1$s</string>
+    <string name="payslip_annual_collapsed_fmt">%1$s • மொத்தம்: %2$s</string>
 </resources>

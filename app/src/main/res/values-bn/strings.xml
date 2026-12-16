@@ -1248,4 +1248,29 @@
     <string name="annual_share_avg_line_fmt">মাসিক গড়: %1$s • গড় ওটি: %2$s ঘণ্টা</string>
     <string name="annual_share_best_line_fmt">সেরা মাস: %1$s (%2$s)</string>
     <string name="annual_share_goal_line_fmt">বার্ষিক লক্ষ্য: %1$s (%2$s%% অর্জিত)</string>
+
+    <string name="payslip_header_badge_active">চলমান</string>
+    <string name="payslip_header_badge_unlocked">সাময়িক আনলকড</string>
+    <string name="payslip_duty_pill_fmt">ডিউটি: %1$s দিন • নাইট: %2$s</string>
+    <string name="payslip_ot_pill_fmt">ওটি: %1$s ঘণ্টা</string>
+    <string name="payslip_leave_absent_pill_fmt">ছুটি: %1$s • অনুপস্থিত: %2$s</string>
+    <string name="payslip_bonus_pill_active">হাজিরা বোনাস ✓</string>
+    <string name="payslip_bonus_pill_cancelled">বোনাস বাতিল</string>
+    <string name="payslip_cd_lock_status">মাসের লক অবস্থা</string>
+    <string name="payslip_ledger_toggle_show">বিস্তারিত আয় ও কর্তনের হিসাব দেখুন</string>
+    <string name="payslip_ledger_toggle_hide">বিস্তারিত হিসাব লুকান</string>
+    <string name="payslip_ledger_earnings_header">আয় ও ভাতাসমূহ</string>
+    <string name="payslip_ledger_deductions_header">কর্তনসমূহ</string>
+    <string name="payslip_ledger_no_deductions">এই মাসে কোনো কর্তন নেই</string>
+    <string name="payslip_ledger_piece_rate_row">পিস রেট আয়</string>
+    <string name="payslip_ledger_ot_fmt">ওভারটাইম (%1$s ঘণ্টা @ %2$s)</string>
+    <string name="payslip_ledger_night_fmt">নাইট বিল (%1$s × %2$s)</string>
+    <string name="payslip_ledger_tiffin_fmt">টিফিন বিল (%1$s × %2$s)</string>
+    <string name="payslip_ledger_absent_fmt">অনুপস্থিতি (%1$s দিন @ %2$s)</string>
+    <string name="payslip_ledger_net_summary_row">নিট প্রাপ্য (মোট আয় − মোট কর্তন)</string>
+    <string name="payslip_cd_pdf_info">পিডিএফ ডাউনলোড তথ্য</string>
+    <string name="payslip_section_monthly_addons">মাসিক সমন্বয় ও ব্যক্তিগত হিসাব</string>
+    <string name="payslip_section_annual_analytics">বার্ষিক পারফরম্যান্স ও বিশ্লেষণ</string>
+    <string name="payslip_budget_collapsed_fmt">হাতে অবশিষ্ট: %1$s</string>
+    <string name="payslip_annual_collapsed_fmt">%1$s • মোট আয়: %2$s</string>
 </resources>

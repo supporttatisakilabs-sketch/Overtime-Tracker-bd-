@@ -1228,4 +1228,29 @@
     <string name="annual_share_avg_line_fmt">المتوسط الشهري: %1$s • متوسط الإضافي: %2$s س</string>
     <string name="annual_share_best_line_fmt">أفضل شهر: %1$s (%2$s)</string>
     <string name="annual_share_goal_line_fmt">الهدف السنوي: %1$s (تحقق %2$s%%)</string>
+
+    <string name="payslip_header_badge_active">نشط</string>
+    <string name="payslip_header_badge_unlocked">مفتوح مؤقتاً</string>
+    <string name="payslip_duty_pill_fmt">الدوام: %1$s ي • ليلي: %2$s</string>
+    <string name="payslip_ot_pill_fmt">إضافي: %1$s س</string>
+    <string name="payslip_leave_absent_pill_fmt">إجازة: %1$s • غياب: %2$s</string>
+    <string name="payslip_bonus_pill_active">مكافأة مستحقة</string>
+    <string name="payslip_bonus_pill_cancelled">المكافأة ملغاة</string>
+    <string name="payslip_cd_lock_status">حالة قفل الشهر</string>
+    <string name="payslip_ledger_toggle_show">عرض تفاصيل الدخل والخصومات</string>
+    <string name="payslip_ledger_toggle_hide">إخفاء التفاصيل</string>
+    <string name="payslip_ledger_earnings_header">الدخل والبدلات</string>
+    <string name="payslip_ledger_deductions_header">الخصومات</string>
+    <string name="payslip_ledger_no_deductions">لا توجد خصومات هذا الشهر</string>
+    <string name="payslip_ledger_piece_rate_row">أرباح القطعة</string>
+    <string name="payslip_ledger_ot_fmt">الإضافي (%1$s س @ %2$s)</string>
+    <string name="payslip_ledger_night_fmt">بدل ليلي (%1$s × %2$s)</string>
+    <string name="payslip_ledger_tiffin_fmt">بدل طعام (%1$s × %2$s)</string>
+    <string name="payslip_ledger_absent_fmt">الغياب (%1$s ي @ %2$s)</string>
+    <string name="payslip_ledger_net_summary_row">صافي الراتب (الدخل − الخصومات)</string>
+    <string name="payslip_cd_pdf_info">معلومات تنزيل PDF</string>
+    <string name="payslip_section_monthly_addons">التعديلات الشهرية والميزانية</string>
+    <string name="payslip_section_annual_analytics">الأداء السنوي والتحليلات</string>
+    <string name="payslip_budget_collapsed_fmt">المتبقي: %1$s</string>
+    <string name="payslip_annual_collapsed_fmt">%1$s • الإجمالي: %2$s</string>
 </resources>

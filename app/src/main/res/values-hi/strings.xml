@@ -1228,4 +1228,29 @@
     <string name="annual_share_avg_line_fmt">मासिक औसत: %1$s • औसत ओटी: %2$s घंटे</string>
     <string name="annual_share_best_line_fmt">सर्वश्रेष्ठ माह: %1$s (%2$s)</string>
     <string name="annual_share_goal_line_fmt">वार्षिक लक्ष्य: %1$s (%2$s%% प्राप्त)</string>
+
+    <string name="payslip_header_badge_active">सक्रिय</string>
+    <string name="payslip_header_badge_unlocked">अनलॉक</string>
+    <string name="payslip_duty_pill_fmt">ड्यूटी: %1$s दिन • नाइट: %2$s</string>
+    <string name="payslip_ot_pill_fmt">ओटी: %1$s घंटे</string>
+    <string name="payslip_leave_absent_pill_fmt">छुट्टी: %1$s • अनुपस्थित: %2$s</string>
+    <string name="payslip_bonus_pill_active">बोनस प्राप्त</string>
+    <string name="payslip_bonus_pill_cancelled">बोनस रद्द</string>
+    <string name="payslip_cd_lock_status">माह लॉक स्थिति</string>
+    <string name="payslip_ledger_toggle_show">आय और कटौती का विवरण देखें</string>
+    <string name="payslip_ledger_toggle_hide">विवरण छिपाएं</string>
+    <string name="payslip_ledger_earnings_header">आय व भत्ते</string>
+    <string name="payslip_ledger_deductions_header">कटौतियां</string>
+    <string name="payslip_ledger_no_deductions">इस माह कोई कटौती नहीं है</string>
+    <string name="payslip_ledger_piece_rate_row">पीस रेट आय</string>
+    <string name="payslip_ledger_ot_fmt">ओवरटाइम (%1$s घंटे @ %2$s)</string>
+    <string name="payslip_ledger_night_fmt">नाइट बिल (%1$s × %2$s)</string>
+    <string name="payslip_ledger_tiffin_fmt">टिफिन बिल (%1$s × %2$s)</string>
+    <string name="payslip_ledger_absent_fmt">अनुपस्थिति (%1$s दिन @ %2$s)</string>
+    <string name="payslip_ledger_net_summary_row">शुद्ध देय (आय − कटौती)</string>
+    <string name="payslip_cd_pdf_info">PDF डाउनलोड जानकारी</string>
+    <string name="payslip_section_monthly_addons">मासिक समायोजन व बजट</string>
+    <string name="payslip_section_annual_analytics">वार्षिक प्रदर्शन व विश्लेषण</string>
+    <string name="payslip_budget_collapsed_fmt">शेष नकद: %1$s</string>
+    <string name="payslip_annual_collapsed_fmt">%1$s • कुल: %2$s</string>
 </resources>

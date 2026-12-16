@@ -1,9 +1,14 @@
 package com.example.ui.components
 
 import android.content.Intent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -26,6 +31,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.BarChart
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -41,6 +48,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -93,7 +101,9 @@ fun AnnualAnalyticsChartCard(
     lang: String,
     isBnDigits: Boolean,
     onOpenMonth: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    collapsible: Boolean = false,
+    initiallyExpanded: Boolean = true
 ) {
     val context = LocalContext.current
     val spacing = ResponsiveUtils.rememberAppSpacing()
@@ -109,6 +119,9 @@ fun AnnualAnalyticsChartCard(
         mutableStateOf(m)
     }
     var showGoalDialog by remember { mutableStateOf(false) }
+    var expanded by rememberSaveable(collapsible) {
+        mutableStateOf(!collapsible || initiallyExpanded)
+    }
 
     val yearStr = chartYear.toString()
     val annualGoalsMap by AppCustomizeManager.annualGoalsByYearFlow.collectAsStateWithLifecycle()
@@ -174,9 +187,21 @@ fun AnnualAnalyticsChartCard(
                 .padding(spacing.cardPadding),
             verticalArrangement = Arrangement.spacedBy(spacing.rowGapMd)
         ) {
-            // Header + Year Stepper
+            // Header + Year Stepper / Collapsible Trigger
+            val headerBaseModifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+            val headerModifier = if (collapsible) {
+                headerBaseModifier
+                    .clip(RoundedCornerShape(spacing.subCardRadius))
+                    .clickable { expanded = !expanded }
+                    .testTag("annual_analytics_toggle_header")
+            } else {
+                headerBaseModifier
+            }
+
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = headerModifier,
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -191,53 +216,95 @@ fun AnnualAnalyticsChartCard(
                         tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(20.dp)
                     )
-                    AutoFitSingleLineText(
-                        text = stringResource(R.string.annual_chart_title),
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
-                        maxFontSize = spacing.adaptiveSp(15f, 13.5f, 12.5f),
-                        minFontSize = 10.sp
-                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        AutoFitSingleLineText(
+                            text = stringResource(R.string.annual_chart_title),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            maxFontSize = spacing.adaptiveSp(15f, 13.5f, 12.5f),
+                            minFontSize = 10.sp
+                        )
+                        if (collapsible && !expanded) {
+                            AutoFitSingleLineText(
+                                text = stringResource(
+                                    R.string.payslip_annual_collapsed_fmt,
+                                    formattedYearLabel,
+                                    LaborLawCalculator.formatCurrency(insights.totalYearIncome, isBnDigits)
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontWeight = FontWeight.Medium,
+                                maxFontSize = 12.sp,
+                                minFontSize = 9.5.sp
+                            )
+                        }
+                    }
                 }
 
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(
-                        onClick = { chartYear -= 1 },
-                        modifier = Modifier
-                            .size(48.dp)
-                            .testTag("annual_chart_prev_year")
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
-                            contentDescription = stringResource(R.string.cd_previous_month)
+                if (!collapsible || expanded) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(
+                            onClick = { chartYear -= 1 },
+                            modifier = Modifier
+                                .size(48.dp)
+                                .testTag("annual_chart_prev_year")
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+                                contentDescription = stringResource(R.string.cd_previous_month)
+                            )
+                        }
+                        Text(
+                            text = formattedYearLabel,
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary
                         )
+                        IconButton(
+                            onClick = { chartYear += 1 },
+                            modifier = Modifier
+                                .size(48.dp)
+                                .testTag("annual_chart_next_year")
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                contentDescription = stringResource(R.string.cd_next_month)
+                            )
+                        }
+                        if (collapsible) {
+                            Icon(
+                                imageVector = Icons.Default.KeyboardArrowUp,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
                     }
-                    Text(
-                        text = formattedYearLabel,
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary
+                } else {
+                    Icon(
+                        imageVector = Icons.Default.KeyboardArrowDown,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp)
                     )
-                    IconButton(
-                        onClick = { chartYear += 1 },
-                        modifier = Modifier
-                            .size(48.dp)
-                            .testTag("annual_chart_next_year")
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                            contentDescription = stringResource(R.string.cd_next_month)
-                        )
-                    }
                 }
             }
 
-            // Annual Income Goal & Progress Tracker
-            AnnualGoalTrackerCard(
-                insights = insights,
-                isBnDigits = isBnDigits,
-                onEditGoalClick = { showGoalDialog = true }
-            )
+            AnimatedVisibility(
+                visible = !collapsible || expanded,
+                enter = expandVertically(animationSpec = tween(240)) + fadeIn(animationSpec = tween(180)),
+                exit = shrinkVertically(animationSpec = tween(200)) + fadeOut(animationSpec = tween(140))
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(spacing.rowGapMd)
+                ) {
+                    // Annual Income Goal & Progress Tracker
+                    AnnualGoalTrackerCard(
+                        insights = insights,
+                        isBnDigits = isBnDigits,
+                        onEditGoalClick = { showGoalDialog = true }
+                    )
 
             if (!hasAnyActivity) {
                 Surface(
@@ -557,6 +624,8 @@ fun AnnualAnalyticsChartCard(
                         maxFontSize = 13.5.sp,
                         minFontSize = 10.sp
                     )
+                }
+            }
                 }
             }
         }

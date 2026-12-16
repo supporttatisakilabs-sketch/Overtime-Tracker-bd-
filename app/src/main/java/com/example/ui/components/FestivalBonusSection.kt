@@ -1,5 +1,11 @@
 package com.example.ui.components
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -24,6 +30,8 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CardGiftcard
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -44,6 +52,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -77,10 +86,15 @@ fun FestivalBonusPaySlipCard(
     onLockedAttempt: () -> Unit,
     onSaveBonus: (FestivalBonusEntry) -> Unit,
     onRemoveBonus: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    collapsible: Boolean = false,
+    initiallyExpanded: Boolean = true
 ) {
     val spacing = ResponsiveUtils.rememberAppSpacing()
     var showEditor by remember { mutableStateOf(false) }
+    var expanded by rememberSaveable(yearMonth, collapsible) {
+        mutableStateOf(!collapsible || initiallyExpanded)
+    }
 
     val calculatedAmount = remember(existingEntry, basicSalary, grossSalary) {
         FestivalBonusCalculator.calculateBonusAmount(
@@ -109,8 +123,20 @@ fun FestivalBonusPaySlipCard(
                 .padding(spacing.cardPadding),
             verticalArrangement = Arrangement.spacedBy(spacing.rowGapMd)
         ) {
+            val headerBaseModifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+            val headerModifier = if (collapsible) {
+                headerBaseModifier
+                    .clip(RoundedCornerShape(spacing.subCardRadius))
+                    .clickable { expanded = !expanded }
+                    .testTag("festival_bonus_toggle_header")
+            } else {
+                headerBaseModifier
+            }
+
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = headerModifier,
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -170,101 +196,129 @@ fun FestivalBonusPaySlipCard(
                     }
                 }
 
-                if (isActive) {
-                    Surface(
-                        shape = RoundedCornerShape(spacing.badgeRadius),
-                        color = SuccessGreen.copy(alpha = 0.14f)
-                    ) {
-                        AutoFitSingleLineText(
-                            text = stringResource(R.string.festival_active_badge),
-                            maxFontSize = 11.sp,
-                            minFontSize = 8.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = SuccessGreen,
-                            modifier = Modifier.padding(horizontal = spacing.badgeH, vertical = spacing.badgeV)
-                        )
-                    }
-                }
-            }
-
-            if (isActive) {
-                Surface(
-                    shape = RoundedCornerShape(spacing.subCardRadius),
-                    color = SuccessGreen.copy(alpha = 0.08f),
-                    modifier = Modifier.fillMaxWidth()
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = spacing.subCardPadding, vertical = 10.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        AutoFitSingleLineText(
-                            text = stringResource(R.string.pdf_festival_bonus_row),
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            maxFontSize = 13.5.sp,
-                            minFontSize = 10.sp,
-                            modifier = Modifier.weight(1f)
-                        )
-                        AutoFitSingleLineText(
-                            text = "+ ${LaborLawCalculator.formatCurrency(calculatedAmount, isBnDigits)}",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = SuccessGreen,
-                            maxFontSize = 16.sp,
-                            minFontSize = 11.sp
-                        )
+                    if (isActive) {
+                        Surface(
+                            shape = RoundedCornerShape(spacing.badgeRadius),
+                            color = SuccessGreen.copy(alpha = 0.14f)
+                        ) {
+                            AutoFitSingleLineText(
+                                text = if (collapsible && !expanded) {
+                                    "+${LaborLawCalculator.formatCurrency(calculatedAmount, isBnDigits)}"
+                                } else {
+                                    stringResource(R.string.festival_active_badge)
+                                },
+                                maxFontSize = 11.sp,
+                                minFontSize = 8.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = SuccessGreen,
+                                modifier = Modifier.padding(horizontal = spacing.badgeH, vertical = spacing.badgeV)
+                            )
+                        }
                     }
-                }
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(spacing.gridGap)
-            ) {
-                OutlinedButton(
-                    onClick = {
-                        if (isLocked) onLockedAttempt() else showEditor = true
-                    },
-                    shape = RoundedCornerShape(spacing.subCardRadius),
-                    modifier = Modifier
-                        .weight(1f)
-                        .heightIn(min = 48.dp)
-                        .testTag("festival_bonus_edit_btn")
-                ) {
-                    Icon(
-                        imageVector = if (isActive) Icons.Default.Edit else Icons.Default.Add,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    AutoFitSingleLineText(
-                        text = if (isActive) stringResource(R.string.edit) else stringResource(R.string.festival_add_edit_btn),
-                        maxFontSize = 13.5.sp,
-                        minFontSize = 10.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
-
-                if (isActive) {
-                    OutlinedButton(
-                        onClick = {
-                            if (isLocked) onLockedAttempt() else onRemoveBonus(yearMonth)
-                        },
-                        shape = RoundedCornerShape(spacing.subCardRadius),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.45f)),
-                        modifier = Modifier
-                            .heightIn(min = 48.dp)
-                            .testTag("festival_bonus_quick_remove_btn")
-                    ) {
+                    if (collapsible) {
                         Icon(
-                            imageVector = Icons.Default.Delete,
-                            contentDescription = stringResource(R.string.festival_remove_btn),
-                            tint = MaterialTheme.colorScheme.error,
-                            modifier = Modifier.size(18.dp)
+                            imageVector = if (expanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(20.dp)
                         )
+                    }
+                }
+            }
+
+            AnimatedVisibility(
+                visible = !collapsible || expanded,
+                enter = expandVertically(animationSpec = tween(220)) + fadeIn(animationSpec = tween(180)),
+                exit = shrinkVertically(animationSpec = tween(180)) + fadeOut(animationSpec = tween(140))
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(spacing.rowGapMd)
+                ) {
+                    if (isActive) {
+                        Surface(
+                            shape = RoundedCornerShape(spacing.subCardRadius),
+                            color = SuccessGreen.copy(alpha = 0.08f),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = spacing.subCardPadding, vertical = 10.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                AutoFitSingleLineText(
+                                    text = stringResource(R.string.pdf_festival_bonus_row),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxFontSize = 13.5.sp,
+                                    minFontSize = 10.sp,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                AutoFitSingleLineText(
+                                    text = "+ ${LaborLawCalculator.formatCurrency(calculatedAmount, isBnDigits)}",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = SuccessGreen,
+                                    maxFontSize = 16.sp,
+                                    minFontSize = 11.sp
+                                )
+                            }
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(spacing.gridGap)
+                    ) {
+                        OutlinedButton(
+                            onClick = {
+                                if (isLocked) onLockedAttempt() else showEditor = true
+                            },
+                            shape = RoundedCornerShape(spacing.subCardRadius),
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp)
+                                .testTag("festival_bonus_edit_btn")
+                        ) {
+                            Icon(
+                                imageVector = if (isActive) Icons.Default.Edit else Icons.Default.Add,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            AutoFitSingleLineText(
+                                text = if (isActive) stringResource(R.string.edit) else stringResource(R.string.festival_add_edit_btn),
+                                maxFontSize = 13.5.sp,
+                                minFontSize = 10.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+
+                        if (isActive) {
+                            OutlinedButton(
+                                onClick = {
+                                    if (isLocked) onLockedAttempt() else onRemoveBonus(yearMonth)
+                                },
+                                shape = RoundedCornerShape(spacing.subCardRadius),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.45f)),
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("festival_bonus_quick_remove_btn")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Delete,
+                                    contentDescription = stringResource(R.string.festival_remove_btn),
+                                    tint = MaterialTheme.colorScheme.error,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
                     }
                 }
             }

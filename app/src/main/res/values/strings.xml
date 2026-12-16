@@ -1249,4 +1249,29 @@
     <string name="annual_share_avg_line_fmt">Monthly Avg: %1$s • Avg OT: %2$s hrs</string>
     <string name="annual_share_best_line_fmt">Best Month: %1$s (%2$s)</string>
     <string name="annual_share_goal_line_fmt">Annual Target: %1$s (%2$s%% achieved)</string>
+
+    <string name="payslip_header_badge_active">Active</string>
+    <string name="payslip_header_badge_unlocked">Unlocked</string>
+    <string name="payslip_duty_pill_fmt">Duty: %1$s d • Night: %2$s</string>
+    <string name="payslip_ot_pill_fmt">OT: %1$s hrs</string>
+    <string name="payslip_leave_absent_pill_fmt">Leave: %1$s • Absent: %2$s</string>
+    <string name="payslip_bonus_pill_active">Bonus Earned</string>
+    <string name="payslip_bonus_pill_cancelled">Bonus Cancelled</string>
+    <string name="payslip_cd_lock_status">Month lock status</string>
+    <string name="payslip_ledger_toggle_show">View earnings &amp; deductions breakdown</string>
+    <string name="payslip_ledger_toggle_hide">Hide breakdown</string>
+    <string name="payslip_ledger_earnings_header">Earnings &amp; Allowances</string>
+    <string name="payslip_ledger_deductions_header">Deductions</string>
+    <string name="payslip_ledger_no_deductions">No deductions recorded this month</string>
+    <string name="payslip_ledger_piece_rate_row">Piece Rate Earnings</string>
+    <string name="payslip_ledger_ot_fmt">Overtime (%1$s hrs @ %2$s)</string>
+    <string name="payslip_ledger_night_fmt">Night Bill (%1$s × %2$s)</string>
+    <string name="payslip_ledger_tiffin_fmt">Tiffin Bill (%1$s × %2$s)</string>
+    <string name="payslip_ledger_absent_fmt">Absent (%1$s d @ %2$s)</string>
+    <string name="payslip_ledger_net_summary_row">Net Payable (Earnings − Deductions)</string>
+    <string name="payslip_cd_pdf_info">PDF download note</string>
+    <string name="payslip_section_monthly_addons">Monthly Adjustments &amp; Budget</string>
+    <string name="payslip_section_annual_analytics">Annual Performance &amp; Analytics</string>
+    <string name="payslip_budget_collapsed_fmt">Remaining: %1$s</string>
+    <string name="payslip_annual_collapsed_fmt">%1$s • Total: %2$s</string>
 </resources>

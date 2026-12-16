@@ -2,6 +2,12 @@ package com.example.ui.components
 
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -35,6 +41,8 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.EventAvailable
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.MedicalServices
 import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material.icons.filled.Savings
@@ -61,9 +69,11 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.graphics.Color
@@ -1378,11 +1388,16 @@ fun PaySlipPersonalBudgetCard(
     factoryNetPay: Double,
     personalExpenses: List<PersonalExpenseRecord>,
     isBnDigits: Boolean,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    collapsible: Boolean = false,
+    initiallyExpanded: Boolean = true
 ) {
     if (personalExpenses.isEmpty()) return
 
     val spacing = ResponsiveUtils.rememberAppSpacing()
+    var expanded by rememberSaveable(collapsible) {
+        mutableStateOf(!collapsible || initiallyExpanded)
+    }
     val remittance = remember(personalExpenses) {
         personalExpenses.filter { it.category == "HOME_REMITTANCE" }.sumOf { it.amount }
     }
@@ -1409,8 +1424,20 @@ fun PaySlipPersonalBudgetCard(
                 .padding(spacing.cardPadding),
             verticalArrangement = Arrangement.spacedBy(spacing.rowGapSm)
         ) {
+            val headerBaseModifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+            val headerModifier = if (collapsible) {
+                headerBaseModifier
+                    .clip(RoundedCornerShape(spacing.subCardRadius))
+                    .clickable { expanded = !expanded }
+                    .testTag("payslip_budget_toggle_header")
+            } else {
+                headerBaseModifier
+            }
+
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = headerModifier,
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -1425,86 +1452,127 @@ fun PaySlipPersonalBudgetCard(
                         tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(spacing.iconMd)
                     )
-                    AutoFitSingleLineText(
-                        text = stringResource(R.string.payslip_personal_budget_title),
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
-                        maxFontSize = 15.sp,
-                        minFontSize = 11.sp
-                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        AutoFitSingleLineText(
+                            text = stringResource(R.string.payslip_personal_budget_title),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            maxFontSize = 15.sp,
+                            minFontSize = 11.sp
+                        )
+                        if (collapsible && !expanded) {
+                            AutoFitSingleLineText(
+                                text = stringResource(
+                                    R.string.payslip_budget_collapsed_fmt,
+                                    LaborLawCalculator.formatCurrency(remainingCash, isBnDigits)
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (remainingCash >= 0.0) SuccessGreen else MaterialTheme.colorScheme.error,
+                                maxFontSize = 12.sp,
+                                minFontSize = 9.5.sp
+                            )
+                        }
+                    }
                 }
-                Surface(
-                    shape = RoundedCornerShape(spacing.badgeRadius),
-                    color = MaterialTheme.colorScheme.secondaryContainer
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(spacing.badgeRadius),
+                        color = MaterialTheme.colorScheme.secondaryContainer
+                    ) {
+                        Text(
+                            text = stringResource(R.string.payslip_personal_budget_badge),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                        )
+                    }
+                    if (collapsible) {
+                        Icon(
+                            imageVector = if (expanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
+            }
+
+            AnimatedVisibility(
+                visible = !collapsible || expanded,
+                enter = expandVertically(animationSpec = tween(220)) + fadeIn(animationSpec = tween(180)),
+                exit = shrinkVertically(animationSpec = tween(180)) + fadeOut(animationSpec = tween(140))
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("payslip_budget_expanded_body"),
+                    verticalArrangement = Arrangement.spacedBy(spacing.rowGapSm)
                 ) {
                     Text(
-                        text = stringResource(R.string.payslip_personal_budget_badge),
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSecondaryContainer,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                        text = stringResource(R.string.payslip_personal_budget_disclaimer),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+
+                    BudgetMetricRow(
+                        label = stringResource(R.string.payslip_budget_net_pay),
+                        value = LaborLawCalculator.formatCurrency(factoryNetPay, isBnDigits),
+                        valueColor = MaterialTheme.colorScheme.onSurface
+                    )
+                    if (remittance > 0.0) {
+                        BudgetMetricRow(
+                            label = stringResource(R.string.payslip_budget_remittance),
+                            value = "- ${LaborLawCalculator.formatCurrency(remittance, isBnDigits)}",
+                            valueColor = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                    if (savings > 0.0) {
+                        BudgetMetricRow(
+                            label = stringResource(R.string.payslip_budget_savings),
+                            value = "- ${LaborLawCalculator.formatCurrency(savings, isBnDigits)}",
+                            valueColor = SuccessGreen
+                        )
+                    }
+                    if (living > 0.0) {
+                        BudgetMetricRow(
+                            label = stringResource(R.string.payslip_budget_living),
+                            value = "- ${LaborLawCalculator.formatCurrency(living, isBnDigits)}",
+                            valueColor = WarningOrange
+                        )
+                    }
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        AutoFitSingleLineText(
+                            text = stringResource(R.string.payslip_budget_remaining_cash),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            maxFontSize = 14.sp,
+                            minFontSize = 10.sp,
+                            modifier = Modifier.weight(1f)
+                        )
+                        AutoFitSingleLineText(
+                            text = LaborLawCalculator.formatCurrency(remainingCash, isBnDigits),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.ExtraBold,
+                            maxFontSize = 16.sp,
+                            minFontSize = 11.sp,
+                            color = if (remainingCash >= 0.0) SuccessGreen else MaterialTheme.colorScheme.error
+                        )
+                    }
                 }
-            }
-
-            Text(
-                text = stringResource(R.string.payslip_personal_budget_disclaimer),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
-
-            BudgetMetricRow(
-                label = stringResource(R.string.payslip_budget_net_pay),
-                value = LaborLawCalculator.formatCurrency(factoryNetPay, isBnDigits),
-                valueColor = MaterialTheme.colorScheme.onSurface
-            )
-            if (remittance > 0.0) {
-                BudgetMetricRow(
-                    label = stringResource(R.string.payslip_budget_remittance),
-                    value = "- ${LaborLawCalculator.formatCurrency(remittance, isBnDigits)}",
-                    valueColor = MaterialTheme.colorScheme.primary
-                )
-            }
-            if (savings > 0.0) {
-                BudgetMetricRow(
-                    label = stringResource(R.string.payslip_budget_savings),
-                    value = "- ${LaborLawCalculator.formatCurrency(savings, isBnDigits)}",
-                    valueColor = SuccessGreen
-                )
-            }
-            if (living > 0.0) {
-                BudgetMetricRow(
-                    label = stringResource(R.string.payslip_budget_living),
-                    value = "- ${LaborLawCalculator.formatCurrency(living, isBnDigits)}",
-                    valueColor = WarningOrange
-                )
-            }
-
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                AutoFitSingleLineText(
-                    text = stringResource(R.string.payslip_budget_remaining_cash),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                    maxFontSize = 14.sp,
-                    minFontSize = 10.sp,
-                    modifier = Modifier.weight(1f)
-                )
-                AutoFitSingleLineText(
-                    text = LaborLawCalculator.formatCurrency(remainingCash, isBnDigits),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.ExtraBold,
-                    maxFontSize = 16.sp,
-                    minFontSize = 11.sp,
-                    color = if (remainingCash >= 0.0) SuccessGreen else MaterialTheme.colorScheme.error
-                )
             }
         }
     }
