@@ -156,6 +156,14 @@
         "expireAt": { "type": "number" }
       }
     },
+    "ClearedMonth": {
+      "path": "users/{userId}/cleared_months/{yearMonth}",
+      "fields": {
+        "yearMonth": { "type": "string" },
+        "clearedAt": { "type": "number" },
+        "updatedAt": { "type": "number" }
+      }
+    },
     "AppConfig": {
       "path": "app_config/{docId}",
       "fields": {

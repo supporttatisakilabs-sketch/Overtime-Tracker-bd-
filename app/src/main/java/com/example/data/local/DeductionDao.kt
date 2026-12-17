@@ -33,6 +33,9 @@ interface DeductionDao {
     @Query("DELETE FROM deduction_records WHERE id = :id")
     suspend fun deleteById(id: Long)
 
+    @Query("DELETE FROM deduction_records WHERE yearMonth = :yearMonth")
+    suspend fun deleteByYearMonth(yearMonth: String)
+
     @Query("DELETE FROM deduction_records")
     suspend fun deleteAll()
 }

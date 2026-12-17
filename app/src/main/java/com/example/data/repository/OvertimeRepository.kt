@@ -6,6 +6,7 @@ import androidx.room.withTransaction
 import com.example.BuildConfig
 import com.example.R
 import com.example.data.local.AppDatabase
+import com.example.data.model.ClearedMonth
 import com.example.data.model.DeductionRecord
 import com.example.data.model.FestivalBonusRecord
 import com.example.data.model.OvertimeRecord
@@ -67,6 +68,23 @@ data class CloudConsentStatus(
     val errorMessage: String = ""
 )
 
+data class MonthDataCounts(
+    val yearMonth: String,
+    val otCount: Int = 0,
+    val pieceCount: Int = 0,
+    val deductionCount: Int = 0,
+    val personalExpenseCount: Int = 0,
+    val trashCount: Int = 0,
+    val hasMonthlySnapshot: Boolean = false,
+    val hasFestivalBonus: Boolean = false,
+    val isCleared: Boolean = false
+) {
+    val totalRecordsCount: Int
+        get() = otCount + pieceCount + deductionCount + personalExpenseCount + trashCount +
+            (if (hasMonthlySnapshot) 1 else 0) + (if (hasFestivalBonus) 1 else 0)
+    val hasAnyData: Boolean get() = totalRecordsCount > 0
+}
+
 private suspend fun <T> Task<T>.awaitResult(): T =
     suspendCancellableCoroutine { cont ->
         addOnSuccessListener { result -> cont.resumeWith(Result.success(result)) }
@@ -84,6 +102,7 @@ class OvertimeRepository(private val database: AppDatabase, private val context:
     private val deductionDao = database.deductionDao()
     private val festivalBonusDao = database.festivalBonusDao()
     private val personalExpenseDao = database.personalExpenseDao()
+    private val clearedMonthDao = database.clearedMonthDao()
     private val festivalBackfillMutex = Mutex()
 
     private fun localizedString(@StringRes resId: Int, fallback: String, vararg args: Any): String {
@@ -364,6 +383,8 @@ class OvertimeRepository(private val database: AppDatabase, private val context:
     internal fun getDeletedTrashIds(): Set<String> = getTombstoneSet("deleted_trash_ids")
     internal fun getDeletedFestivalBonusYms(): Set<String> = getTombstoneSet("deleted_festival_bonus_yms")
     internal fun getDeletedPersonalExpenseIds(): Set<String> = getTombstoneSet("deleted_personal_expense_ids")
+    internal fun getDeletedMonthlySalaryYms(): Set<String> = getTombstoneSet("deleted_monthly_salary_yms")
+    internal fun getDeletedClearedMonthYms(): Set<String> = getTombstoneSet("deleted_cleared_month_yms")
     internal fun getPendingOtSyncDates(): Set<String> = getTombstoneSet("pending_ot_sync_dates")
     internal fun getPendingPieceSyncIds(): Set<String> = getTombstoneSet("pending_piece_sync_ids")
     internal fun getPendingDeductionSyncIds(): Set<String> = getTombstoneSet("pending_deduction_sync_ids")
@@ -371,6 +392,7 @@ class OvertimeRepository(private val database: AppDatabase, private val context:
     internal fun getPendingTrashSyncIds(): Set<String> = getTombstoneSet("pending_trash_sync_ids")
     internal fun getPendingFestivalBonusSyncYms(): Set<String> = getTombstoneSet("pending_festival_bonus_sync_yms")
     internal fun getPendingPersonalExpenseSyncIds(): Set<String> = getTombstoneSet("pending_personal_expense_sync_ids")
+    internal fun getPendingClearedMonthYms(): Set<String> = getTombstoneSet("pending_cleared_month_yms")
 
     fun countPendingLocalChanges(): Int {
         return (if (isPendingProfileSync()) 1 else 0) +
@@ -381,12 +403,15 @@ class OvertimeRepository(private val database: AppDatabase, private val context:
             getPendingTrashSyncIds().size +
             getPendingFestivalBonusSyncYms().size +
             getPendingPersonalExpenseSyncIds().size +
+            getPendingClearedMonthYms().size +
             getDeletedOtDates().size +
             getDeletedPieceIds().size +
             getDeletedDeductionIds().size +
             getDeletedTrashIds().size +
             getDeletedFestivalBonusYms().size +
             getDeletedPersonalExpenseIds().size +
+            getDeletedMonthlySalaryYms().size +
+            getDeletedClearedMonthYms().size +
             (if (getClearAllTrashBefore() > 0L) 1 else 0)
     }
 
@@ -404,12 +429,15 @@ class OvertimeRepository(private val database: AppDatabase, private val context:
             getPendingTrashSyncIds().isNotEmpty() ||
             getPendingFestivalBonusSyncYms().isNotEmpty() ||
             getPendingPersonalExpenseSyncIds().isNotEmpty() ||
+            getPendingClearedMonthYms().isNotEmpty() ||
             getDeletedOtDates().isNotEmpty() ||
             getDeletedPieceIds().isNotEmpty() ||
             getDeletedDeductionIds().isNotEmpty() ||
             getDeletedTrashIds().isNotEmpty() ||
             getDeletedFestivalBonusYms().isNotEmpty() ||
             getDeletedPersonalExpenseIds().isNotEmpty() ||
+            getDeletedMonthlySalaryYms().isNotEmpty() ||
+            getDeletedClearedMonthYms().isNotEmpty() ||
             getClearAllTrashBefore() > 0L
     }
 
@@ -617,11 +645,163 @@ class OvertimeRepository(private val database: AppDatabase, private val context:
     }
 
     suspend fun saveMonthlySalarySettings(settings: com.example.data.model.MonthlySalarySettings, autoSync: Boolean = true) {
+        removeFromTombstoneSet("deleted_monthly_salary_yms", settings.yearMonth)
         monthlySalaryDao.insertOrUpdate(settings)
         addToTombstoneSet("pending_monthly_sync_yms", settings.yearMonth)
         if (autoSync) {
             triggerPendingSync()
         }
+    }
+
+    fun getClearedMonthsFlow(): Flow<List<ClearedMonth>> = clearedMonthDao.getAllClearedMonthsFlow()
+
+    suspend fun getClearedMonthsOnce(): List<ClearedMonth> = clearedMonthDao.getAllClearedMonthsOnce()
+
+    suspend fun isMonthClearedOnce(yearMonth: String): Boolean = clearedMonthDao.isMonthCleared(yearMonth)
+
+    suspend fun getMonthDataCounts(yearMonth: String): MonthDataCounts = withContext(Dispatchers.IO) {
+        val ym = CloudSyncDiagnostics.normalizeCloudYearMonth(yearMonth) ?: return@withContext MonthDataCounts(yearMonth)
+        val otCount = overtimeDao.getRecordsByMonthOnce(ym).size
+        val pieceCount = pieceRateDao.getPieceRecordsByMonthOnce(ym).size
+        val deductionCount = deductionDao.getDeductionsForMonthOnce(ym).size
+        val personalExpenseCount = personalExpenseDao.getExpensesForMonthOnce(ym).size
+        val trashCount = trashDao.getAllTrashItemsOnce().count { it.matchesYearMonth(ym) }
+        val hasSnapshot = monthlySalaryDao.getSettingsForMonthOnce(ym) != null
+        val hasBonus = festivalBonusDao.getBonusForMonthOnce(ym) != null
+        val isCleared = clearedMonthDao.isMonthCleared(ym)
+        MonthDataCounts(
+            yearMonth = ym,
+            otCount = otCount,
+            pieceCount = pieceCount,
+            deductionCount = deductionCount,
+            personalExpenseCount = personalExpenseCount,
+            trashCount = trashCount,
+            hasMonthlySnapshot = hasSnapshot,
+            hasFestivalBonus = hasBonus,
+            isCleared = isCleared
+        )
+    }
+
+    private suspend fun wipeMonthDataFromLocalLocked(
+        ym: String,
+        clearedAt: Long,
+        insertClearedMarker: Boolean,
+        queueCloudTombstones: Boolean = true
+    ) {
+        val otDates = overtimeDao.getRecordsByMonthOnce(ym).map { it.date }
+        val pieceIds = pieceRateDao.getPieceRecordsByMonthOnce(ym).map { it.id.toString() }
+        val deductionIds = deductionDao.getDeductionsForMonthOnce(ym).map { it.id.toString() }
+        val expenseIds = personalExpenseDao.getExpensesForMonthOnce(ym).map { it.id.toString() }
+        val matchingTrashIds = trashDao.getAllTrashItemsOnce().filter { it.matchesYearMonth(ym) }.map { it.id }
+
+        database.withTransaction {
+            if (insertClearedMarker) {
+                clearedMonthDao.insertOrUpdate(ClearedMonth(yearMonth = ym, clearedAt = clearedAt))
+            }
+            overtimeDao.deleteByYearMonth(ym)
+            pieceRateDao.deleteByYearMonth(ym)
+            monthlySalaryDao.deleteByYearMonth(ym)
+            deductionDao.deleteByYearMonth(ym)
+            festivalBonusDao.deleteByYearMonth(ym)
+            personalExpenseDao.deleteByYearMonth(ym)
+            for (trId in matchingTrashIds) {
+                trashDao.deleteTrashItemById(trId)
+            }
+        }
+
+        resolveContext()?.let { ctx ->
+            com.example.util.FestivalBonusStore.removeForMonth(ctx, ym)
+        }
+
+        // Cancel any pending uploads for the cleared month
+        val pendingOtForMonth = getPendingOtSyncDates().filter { it.startsWith("$ym-") || it in otDates }
+        removeAllFromTombstoneSet("pending_ot_sync_dates", pendingOtForMonth)
+        removeAllFromTombstoneSet("pending_piece_sync_ids", pieceIds)
+        removeAllFromTombstoneSet("pending_deduction_sync_ids", deductionIds)
+        removeAllFromTombstoneSet("pending_personal_expense_sync_ids", expenseIds)
+        val trashIdStrs = matchingTrashIds.map { it.toString() }
+        removeAllFromTombstoneSet("pending_trash_sync_ids", trashIdStrs)
+        removeFromTombstoneSet("pending_monthly_sync_yms", ym)
+        removeFromTombstoneSet("pending_festival_bonus_sync_yms", ym)
+        removeFromTombstoneSet("deleted_cleared_month_yms", ym)
+
+        if (queueCloudTombstones) {
+            // Add explicit record tombstones so cloud copies are deleted cleanly
+            for (d in otDates) addToTombstoneSet("deleted_ot_dates", d)
+            for (id in pieceIds) addToTombstoneSet("deleted_piece_ids", id)
+            for (id in deductionIds) addToTombstoneSet("deleted_deduction_ids", id)
+            for (id in expenseIds) addToTombstoneSet("deleted_personal_expense_ids", id)
+            for (id in trashIdStrs) addToTombstoneSet("deleted_trash_ids", id)
+            addToTombstoneSet("deleted_monthly_salary_yms", ym)
+            addToTombstoneSet("deleted_festival_bonus_yms", ym)
+        }
+    }
+
+    suspend fun clearMonthData(yearMonth: String, autoSync: Boolean = true): Boolean = withContext(Dispatchers.IO) {
+        val ym = CloudSyncDiagnostics.normalizeCloudYearMonth(yearMonth) ?: return@withContext false
+        try {
+            syncMutex.withLock {
+                val clearedAt = System.currentTimeMillis()
+                wipeMonthDataFromLocalLocked(ym = ym, clearedAt = clearedAt, insertClearedMarker = true)
+                addToTombstoneSet("pending_cleared_month_yms", ym)
+            }
+            refreshSmartReminders()
+            scheduleTrashAutoDelete()
+            if (autoSync) {
+                triggerPendingSync()
+            }
+            true
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.e("OvertimeRepository", "Failed clearing month $ym: ${e.message}", e)
+            false
+        }
+    }
+
+    suspend fun restoreMonthFromProfile(
+        yearMonth: String,
+        currentCalendarYm: String = SimpleDateFormat("yyyy-MM", Locale.US).format(Date()),
+        autoSync: Boolean = true
+    ): com.example.data.model.MonthlySalarySettings? = withContext(Dispatchers.IO) {
+        val ym = CloudSyncDiagnostics.normalizeCloudYearMonth(yearMonth) ?: return@withContext null
+        var restoredSnapshot: com.example.data.model.MonthlySalarySettings? = null
+        syncMutex.withLock {
+            val now = System.currentTimeMillis()
+            val profile = getProfileOnce()
+            val isPastLocked = ym < currentCalendarYm &&
+                com.example.util.MonthLockPolicy.resolveIsMonthLocked(ym, null)
+            val snapshot = if (hasSnapshotWorthyProfile(profile)) {
+                buildSnapshotFromProfile(
+                    ym = ym,
+                    profile = profile,
+                    isLocked = isPastLocked,
+                    lockedAt = if (isPastLocked) now else 0L,
+                    updatedAt = now
+                )
+            } else {
+                null
+            }
+
+            database.withTransaction {
+                clearedMonthDao.deleteByYearMonth(ym)
+                if (snapshot != null) {
+                    monthlySalaryDao.insertOrUpdate(snapshot)
+                }
+            }
+
+            removeFromTombstoneSet("pending_cleared_month_yms", ym)
+            addToTombstoneSet("deleted_cleared_month_yms", ym)
+            removeFromTombstoneSet("deleted_monthly_salary_yms", ym)
+            if (snapshot != null) {
+                addToTombstoneSet("pending_monthly_sync_yms", ym)
+                restoredSnapshot = snapshot
+            }
+        }
+        if (autoSync) {
+            triggerPendingSync()
+        }
+        restoredSnapshot
     }
 
     fun hasSnapshotWorthyProfile(profile: UserProfile): Boolean {
@@ -689,6 +869,7 @@ class OvertimeRepository(private val database: AppDatabase, private val context:
         profile: UserProfile,
         currentCalendarYm: String = java.text.SimpleDateFormat("yyyy-MM", java.util.Locale.US).format(java.util.Date())
     ): com.example.data.model.MonthlySalarySettings? {
+        if (clearedMonthDao.isMonthCleared(ym)) return null
         val existing = monthlySalaryDao.getSettingsForMonthOnce(ym)
         if (existing != null) return existing
         if (!hasSnapshotWorthyProfile(profile)) return null
@@ -707,6 +888,7 @@ class OvertimeRepository(private val database: AppDatabase, private val context:
     }
 
     suspend fun setMonthLockStatus(yearMonth: String, isLocked: Boolean, autoSync: Boolean = true) {
+        if (clearedMonthDao.isMonthCleared(yearMonth)) return
         val now = System.currentTimeMillis()
         val lockedAt = if (isLocked) now else 0L
         val existing = monthlySalaryDao.getSettingsForMonthOnce(yearMonth)
@@ -736,6 +918,7 @@ class OvertimeRepository(private val database: AppDatabase, private val context:
         now: Long = System.currentTimeMillis(),
         autoSync: Boolean = true
     ): com.example.data.model.MonthlySalarySettings? {
+        if (clearedMonthDao.isMonthCleared(ym)) return null
         val existing = monthlySalaryDao.getSettingsForMonthOnce(ym)
         if (existing != null) return existing
         if (!hasSnapshotWorthyProfile(profile)) return null
@@ -754,6 +937,7 @@ class OvertimeRepository(private val database: AppDatabase, private val context:
     suspend fun autoFinalizePastMonthSnapshots(currentCalendarYm: String, autoSync: Boolean = true) {
         withContext(Dispatchers.IO) {
             try {
+                val clearedYms = clearedMonthDao.getAllClearedMonthsOnce().map { it.yearMonth }.toSet()
                 val profile = getProfileOnce()
                 val otMonths = overtimeDao.getAllYearMonths()
                 val pieceMonths = pieceRateDao.getAllYearMonths()
@@ -766,7 +950,7 @@ class OvertimeRepository(private val database: AppDatabase, private val context:
                 } else {
                     baseMonths
                 })
-                    .filter { it < currentCalendarYm }
+                    .filter { it < currentCalendarYm && it !in clearedYms }
                     .distinct()
 
                 val isPrevInGrace = com.example.util.MonthLockPolicy.isWithinPreviousMonthGracePeriod(prevYm)
@@ -887,11 +1071,16 @@ class OvertimeRepository(private val database: AppDatabase, private val context:
             if (getBoolSyncPref("festival_bonus_room_migrated_v12", false)) return@withLock
             val ctx = resolveContext() ?: return@withLock
             try {
+                val clearedYms = clearedMonthDao.getAllClearedMonthsOnce().map { it.yearMonth }.toSet()
                 val legacyMap = com.example.util.FestivalBonusStore.readAllRawFromPrefs(ctx)
                 if (legacyMap.isNotEmpty()) {
                     val now = System.currentTimeMillis()
                     for ((ym, entry) in legacyMap) {
                         if (ym.isBlank()) continue
+                        if (ym in clearedYms) {
+                            com.example.util.FestivalBonusStore.removeForMonth(ctx, ym)
+                            continue
+                        }
                         val record = FestivalBonusRecord.fromFestivalBonusEntry(entry.copy(yearMonth = ym), now)
                         val rowId = festivalBonusDao.insertIgnore(record)
                         if (rowId != -1L) {
@@ -1067,6 +1256,7 @@ class OvertimeRepository(private val database: AppDatabase, private val context:
                 deductionDao.deleteAll()
                 festivalBonusDao.deleteAll()
                 personalExpenseDao.deleteAll()
+                clearedMonthDao.deleteAll()
                 trashDao.clearAllTrash()
 
                 val cleanProfile = UserProfile(
@@ -1339,7 +1529,9 @@ class OvertimeRepository(private val database: AppDatabase, private val context:
                             try {
                                 deleteCollectionInBatches(userDocRef.collection(collectionName))
                             } catch (e: FirebaseFirestoreException) {
-                                if ((collectionName != "festival_bonuses" && collectionName != "personal_expenses") ||
+                                if ((collectionName != "festival_bonuses" &&
+                                        collectionName != "personal_expenses" &&
+                                        collectionName != "cleared_months") ||
                                     e.code != FirebaseFirestoreException.Code.PERMISSION_DENIED
                                 ) {
                                     throw e
@@ -1902,6 +2094,133 @@ class OvertimeRepository(private val database: AppDatabase, private val context:
             }
         }
 
+        val clearedMonthOps = mutableListOf<PendingBatchOp>()
+        for (ym in getDeletedMonthlySalaryYms()) {
+            clearedMonthOps.add(
+                PendingBatchOp.DeleteDoc(
+                    label = "del_monthly:$ym",
+                    docRef = userDocRef.collection("monthly_salary_settings").document(ym),
+                    onCommitted = { removeFromTombstoneSet("deleted_monthly_salary_yms", ym) }
+                )
+            )
+            val safeYm = ym.trim().take(128)
+            if (safeYm.isNotBlank()) {
+                clearedMonthOps.add(
+                    PendingBatchOp.SetMerge(
+                        label = "monthly_tomb:$safeYm",
+                        docRef = userDocRef.collection("deleted_records").document(tombstoneDocId("MONTHLY_SALARY", safeYm)),
+                        data = hashMapOf(
+                            "collectionType" to "MONTHLY_SALARY",
+                            "targetId" to safeYm,
+                            "deletedAt" to writeSyncTime,
+                            "updatedAt" to writeSyncTime,
+                            "expireAt" to (writeSyncTime + tombstoneTtlMs)
+                        ),
+                        onCommitted = {}
+                    )
+                )
+            }
+        }
+        for (ym in getDeletedClearedMonthYms()) {
+            clearedMonthOps.add(
+                PendingBatchOp.DeleteDoc(
+                    label = "del_cleared_month:$ym",
+                    docRef = userDocRef.collection("cleared_months").document(ym),
+                    onCommitted = { removeFromTombstoneSet("deleted_cleared_month_yms", ym) }
+                )
+            )
+            val safeYm = ym.trim().take(128)
+            if (safeYm.isNotBlank()) {
+                clearedMonthOps.add(
+                    PendingBatchOp.SetMerge(
+                        label = "cleared_month_tomb:$safeYm",
+                        docRef = userDocRef.collection("deleted_records").document(tombstoneDocId("CLEARED_MONTH", safeYm)),
+                        data = hashMapOf(
+                            "collectionType" to "CLEARED_MONTH",
+                            "targetId" to safeYm,
+                            "deletedAt" to writeSyncTime,
+                            "updatedAt" to writeSyncTime,
+                            "expireAt" to (writeSyncTime + tombstoneTtlMs)
+                        ),
+                        onCommitted = {}
+                    )
+                )
+            }
+        }
+        for (ym in getPendingClearedMonthYms()) {
+            val cm = clearedMonthDao.getClearedMonthOnce(ym)
+            if (cm != null) {
+                val safeYm = CloudSyncDiagnostics.normalizeCloudYearMonth(cm.yearMonth)
+                if (safeYm != null) {
+                    // Delete any cloud subcollection documents for this cleared month even if never downloaded locally
+                    suspend fun queueCloudMonthDeletes(collectionName: String, tombstoneType: String?, ignorePermDenied: Boolean = false) {
+                        try {
+                            val snap = userDocRef.collection(collectionName).whereEqualTo("yearMonth", safeYm).get().awaitResult()
+                            for (doc in snap.documents) {
+                                ops.add(
+                                    PendingBatchOp.DeleteDoc(
+                                        label = "clear_month_${collectionName}:${doc.id}",
+                                        docRef = doc.reference,
+                                        onCommitted = {}
+                                    )
+                                )
+                                if (tombstoneType != null) {
+                                    addTombstoneWrite(tombstoneType, doc.id, "clear_${collectionName}")
+                                }
+                            }
+                        } catch (e: FirebaseFirestoreException) {
+                            if (!ignorePermDenied || e.code != FirebaseFirestoreException.Code.PERMISSION_DENIED) {
+                                throw e
+                            }
+                        }
+                    }
+                    queueCloudMonthDeletes("overtime_records", "OT")
+                    queueCloudMonthDeletes("piece_rate_records", "PIECE")
+                    queueCloudMonthDeletes("deduction_records", "DEDUCTION")
+                    queueCloudMonthDeletes("personal_expenses", "PERSONAL_EXPENSE", ignorePermDenied = true)
+                    // Also delete any cloud trash_records matching this month
+                    try {
+                        val trashSnap = userDocRef.collection("trash_records").get().awaitResult()
+                        for (doc in trashSnap.documents) {
+                            val mappedTrash = mapToTrash(doc.data.orEmpty())
+                            if (mappedTrash != null && mappedTrash.matchesYearMonth(safeYm)) {
+                                ops.add(
+                                    PendingBatchOp.DeleteDoc(
+                                        label = "clear_month_trash:${doc.id}",
+                                        docRef = doc.reference,
+                                        onCommitted = {}
+                                    )
+                                )
+                                addTombstoneWrite("TRASH", doc.id, "clear_trash")
+                            }
+                        }
+                    } catch (e: Exception) {
+                        if (e is CancellationException && e !is TimeoutCancellationException) throw e
+                    }
+
+                    clearedMonthOps.add(
+                        PendingBatchOp.SetMerge(
+                            label = "cleared_month:$safeYm",
+                            docRef = userDocRef.collection("cleared_months").document(safeYm),
+                            data = clearedMonthToMap(cm.copy(yearMonth = safeYm), updateTime = maxOf(writeSyncTime, cm.clearedAt)),
+                            onCommitted = { removeFromTombstoneSet("pending_cleared_month_yms", ym) }
+                        )
+                    )
+                    clearedMonthOps.add(
+                        PendingBatchOp.DeleteDoc(
+                            label = "clear_cleared_month_tomb:$safeYm",
+                            docRef = userDocRef.collection("deleted_records").document(tombstoneDocId("CLEARED_MONTH", safeYm)),
+                            onCommitted = {}
+                        )
+                    )
+                } else {
+                    removeFromTombstoneSet("pending_cleared_month_yms", ym)
+                }
+            } else {
+                removeFromTombstoneSet("pending_cleared_month_yms", ym)
+            }
+        }
+
         var coreOutcome = ChunkCommitOutcome(0, 0, null)
         if (ops.isNotEmpty()) {
             coreOutcome = commitOpsWithFaultIsolation(ops)
@@ -1921,10 +2240,26 @@ class OvertimeRepository(private val database: AppDatabase, private val context:
             }
         }
 
-        val totalAttempted = ops.size + festivalOps.size
-        val totalSucceeded = coreOutcome.succeededCount + festivalOutcome.succeededCount
-        val totalFailed = coreOutcome.failedCount + festivalOutcome.failedCount
-        val firstErr = coreOutcome.firstError ?: festivalOutcome.firstError
+        var clearedMonthOutcome = ChunkCommitOutcome(0, 0, null)
+        if (clearedMonthOps.isNotEmpty()) {
+            try {
+                clearedMonthOutcome = commitOpsWithFaultIsolation(clearedMonthOps)
+                if (clearedMonthOutcome.succeededCount > 0 && coreOutcome.succeededCount == 0 && festivalOutcome.succeededCount == 0) {
+                    userDocRef.set(mapOf("lastSyncTime" to writeSyncTime), SetOptions.merge()).awaitResult()
+                }
+            } catch (e: FirebaseFirestoreException) {
+                if (e.code == FirebaseFirestoreException.Code.PERMISSION_DENIED) {
+                    Log.w("OvertimeRepository", "Skipping cleared_months flush until updated Firestore rules are published")
+                } else {
+                    throw e
+                }
+            }
+        }
+
+        val totalAttempted = ops.size + festivalOps.size + clearedMonthOps.size
+        val totalSucceeded = coreOutcome.succeededCount + festivalOutcome.succeededCount + clearedMonthOutcome.succeededCount
+        val totalFailed = coreOutcome.failedCount + festivalOutcome.failedCount + clearedMonthOutcome.failedCount
+        val firstErr = coreOutcome.firstError ?: festivalOutcome.firstError ?: clearedMonthOutcome.firstError
 
         if (totalSucceeded == 0 && totalAttempted > 0 && firstErr != null) {
             throw firstErr
@@ -2170,6 +2505,7 @@ class OvertimeRepository(private val database: AppDatabase, private val context:
                 setCollectionWatermark(docId, "trash", seedTime)
                 setCollectionWatermark(docId, "festival_bonus", seedTime)
                 setCollectionWatermark(docId, "personal_expense", seedTime)
+                setCollectionWatermark(docId, "cleared_month", seedTime)
                 setCollectionWatermark(docId, "tombstone", seedTime)
             }
 
@@ -2254,13 +2590,15 @@ class OvertimeRepository(private val database: AppDatabase, private val context:
                 val localTrInit = trashDao.getAllTrashItemsOnce()
                 val localFbInit = festivalBonusDao.getAllBonusesOnce()
                 val localExpInit = personalExpenseDao.getAllExpenses()
+                val localClearedInit = clearedMonthDao.getAllClearedMonthsOnce()
                 val hasPreLoginLocalData = localOtsInit.isNotEmpty() ||
                     localPieceInit.isNotEmpty() ||
                     localMsInit.isNotEmpty() ||
                     localDedInit.isNotEmpty() ||
                     localTrInit.isNotEmpty() ||
                     localFbInit.isNotEmpty() ||
-                    localExpInit.isNotEmpty()
+                    localExpInit.isNotEmpty() ||
+                    localClearedInit.isNotEmpty()
 
                 if (hasPreLoginLocalData && rootExists) {
                     reconcilePreLoginLocalDataWithCloudLocked(
@@ -2271,7 +2609,8 @@ class OvertimeRepository(private val database: AppDatabase, private val context:
                         localDeductions = localDedInit,
                         localTrash = localTrInit,
                         localBonuses = localFbInit,
-                        localExpenses = localExpInit
+                        localExpenses = localExpInit,
+                        localClearedMonths = localClearedInit
                     )
                 } else {
                     for (ot in localOtsInit) addToTombstoneSet("pending_ot_sync_dates", ot.date)
@@ -2281,6 +2620,7 @@ class OvertimeRepository(private val database: AppDatabase, private val context:
                     for (tr in localTrInit) addToTombstoneSet("pending_trash_sync_ids", tr.id.toString())
                     for (fb in localFbInit) addToTombstoneSet("pending_festival_bonus_sync_yms", fb.yearMonth)
                     for (exp in localExpInit) addToTombstoneSet("pending_personal_expense_sync_ids", exp.id.toString())
+                    for (cm in localClearedInit) addToTombstoneSet("pending_cleared_month_yms", cm.yearMonth)
                 }
             }
 
@@ -2297,7 +2637,8 @@ class OvertimeRepository(private val database: AppDatabase, private val context:
                 trashWatermark = getCollectionWatermark(docId, "trash"),
                 festivalBonusWatermark = getCollectionWatermark(docId, "festival_bonus"),
                 tombstoneWatermark = getCollectionWatermark(docId, "tombstone"),
-                personalExpenseWatermark = getCollectionWatermark(docId, "personal_expense")
+                personalExpenseWatermark = getCollectionWatermark(docId, "personal_expense"),
+                clearedMonthWatermark = getCollectionWatermark(docId, "cleared_month")
             )
 
             // Fast exit when nothing changed anywhere: 1 root doc read total, 0 writes, timestamp UNTOUCHED
@@ -2347,366 +2688,16 @@ class OvertimeRepository(private val database: AppDatabase, private val context:
             }
 
             // 3. Download FULL (initial/legacy safety) or DELTA (only records changed since watermark)
-            var anyRecordRestored = false
-            if (restorePlan.shouldDownloadAny) {
-                // 3a. Overtime records
-                val activeOtTombstones = getDeletedOtDates()
-                val pendingOtDates = getPendingOtSyncDates()
-                val otColRef = userDocRef.collection("overtime_records")
-                val otQuerySnap = if (restorePlan.otSince == null) {
-                    otColRef.get().awaitResult()
-                } else {
-                    otColRef.whereGreaterThan("updatedAt", restorePlan.otSince).get().awaitResult()
-                }
-                var maxOtAt = getCollectionWatermark(docId, "ot")
-                var otInserted = false
-                for (doc in otQuerySnap.documents) {
-                    val data = doc.data ?: continue
-                    val docUpdated = (data["updatedAt"] as? Number)?.toLong()
-                        ?: (data["createdAt"] as? Number)?.toLong() ?: 0L
-                    if (docUpdated > maxOtAt) maxOtAt = docUpdated
-                    val remoteOt = mapToOvertime(data) ?: continue
-                    if (remoteOt.date in activeOtTombstones || remoteOt.date in pendingOtDates) continue
-                    val existingLocal = overtimeDao.getRecordByDate(remoteOt.date)
-                    if (existingLocal == null) {
-                        overtimeDao.insertRecord(remoteOt.copy(id = 0L))
-                        anyRecordRestored = true
-                        otInserted = true
-                    } else {
-                        val target = remoteOt.copy(id = existingLocal.id)
-                        if (target != existingLocal) {
-                            overtimeDao.insertRecord(target)
-                            anyRecordRestored = true
-                        }
-                    }
-                }
-                if (otInserted) overtimeDao.cleanupDuplicateDates()
-                setCollectionWatermark(docId, "ot", maxOf(maxOtAt, cloudSyncTime))
-
-                // 3b. Piece Rate records
-                val activePieceTombstones = getDeletedPieceIds()
-                val pendingPieceIds = getPendingPieceSyncIds()
-                val prColRef = userDocRef.collection("piece_rate_records")
-                val prQuerySnap = if (restorePlan.pieceSince == null) {
-                    prColRef.get().awaitResult()
-                } else {
-                    prColRef.whereGreaterThan("updatedAt", restorePlan.pieceSince).get().awaitResult()
-                }
-                var maxPieceAt = getCollectionWatermark(docId, "piece")
-                for (doc in prQuerySnap.documents) {
-                    val data = doc.data ?: continue
-                    val docUpdated = (data["updatedAt"] as? Number)?.toLong()
-                        ?: (data["createdAt"] as? Number)?.toLong() ?: 0L
-                    if (docUpdated > maxPieceAt) maxPieceAt = docUpdated
-                    val remotePr = mapToPieceRate(data) ?: continue
-                    val targetId = if (remotePr.id > 0L) remotePr.id else (doc.id.toLongOrNull() ?: generateUniqueLocalId())
-                    val idStr = targetId.toString()
-                    if (idStr in activePieceTombstones || doc.id in activePieceTombstones || idStr in pendingPieceIds) continue
-                    val candidate = remotePr.copy(id = targetId)
-                    val existingLocal = pieceRateDao.getPieceRecordById(targetId)
-                    if (existingLocal == null || candidate != existingLocal) {
-                        pieceRateDao.insertPieceRecord(candidate)
-                        anyRecordRestored = true
-                    }
-                }
-                setCollectionWatermark(docId, "piece", maxOf(maxPieceAt, cloudSyncTime))
-
-                // 3c. Monthly Salary Settings
-                val pendingMonthlyYms = getPendingMonthlySyncYms()
-                val msColRef = userDocRef.collection("monthly_salary_settings")
-                val msQuerySnap = if (restorePlan.monthlySince == null) {
-                    msColRef.get().awaitResult()
-                } else {
-                    msColRef.whereGreaterThan("updatedAt", restorePlan.monthlySince).get().awaitResult()
-                }
-                var maxMonthlyAt = getCollectionWatermark(docId, "monthly")
-                for (doc in msQuerySnap.documents) {
-                    val data = doc.data ?: continue
-                    val remoteMs = mapToMonthlySalary(data) ?: continue
-                    if (remoteMs.updatedAt > maxMonthlyAt) maxMonthlyAt = remoteMs.updatedAt
-                    if (remoteMs.yearMonth in pendingMonthlyYms) continue
-                    val existingLocal = monthlySalaryDao.getSettingsForMonthOnce(remoteMs.yearMonth)
-                    if (existingLocal == null || (remoteMs.updatedAt >= existingLocal.updatedAt && remoteMs != existingLocal)) {
-                        monthlySalaryDao.insertOrUpdate(remoteMs)
-                        anyRecordRestored = true
-                    }
-                }
-                setCollectionWatermark(docId, "monthly", maxOf(maxMonthlyAt, cloudSyncTime))
-
-                // 3d. Deductions (delta by updatedAt + 1-time safe legacy backfill so pre-updatedAt records are never missed)
-                val activeDedTombstones = getDeletedDeductionIds()
-                val pendingDedIds = getPendingDeductionSyncIds()
-                val dedColRef = userDocRef.collection("deduction_records")
-                val dedMigratedToUpdatedAt = isDeductionUpdatedAtMigrated(docId)
-                val dedQuerySnap = if (restorePlan.deductionSince == null || !dedMigratedToUpdatedAt) {
-                    dedColRef.get().awaitResult()
-                } else {
-                    dedColRef.whereGreaterThan("updatedAt", restorePlan.deductionSince).get().awaitResult()
-                }
-                var maxDedAt = getCollectionWatermark(docId, "deduction")
-                for (doc in dedQuerySnap.documents) {
-                    val data = doc.data ?: continue
-                    val remoteDed = mapToDeduction(data) ?: continue
-                    val docUpdated = (data["updatedAt"] as? Number)?.toLong() ?: remoteDed.createdAt
-                    if (docUpdated > maxDedAt) maxDedAt = docUpdated
-                    val targetId = if (remoteDed.id > 0L) remoteDed.id else (doc.id.toLongOrNull() ?: generateUniqueLocalId())
-                    val idStr = targetId.toString()
-                    if (idStr in activeDedTombstones || doc.id in activeDedTombstones || idStr in pendingDedIds) continue
-                    val candidate = remoteDed.copy(id = targetId)
-                    val existingLocal = deductionDao.getDeductionById(targetId)
-                    if (existingLocal == null || candidate != existingLocal) {
-                        deductionDao.insertOrUpdate(candidate)
-                        anyRecordRestored = true
-                    }
-                }
-                setDeductionUpdatedAtMigrated(docId, true)
-                setCollectionWatermark(docId, "deduction", maxOf(maxDedAt, cloudSyncTime))
-
-                // 3e. Trash records + mirror remote deletes locally
-                val activeTrashTombstones = getDeletedTrashIds()
-                val pendingTrashIds = getPendingTrashSyncIds()
-                val clearTrashBefore = getClearAllTrashBefore()
-                val trColRef = userDocRef.collection("trash_records")
-                val trashQuerySnap = if (restorePlan.trashSince == null) {
-                    trColRef.get().awaitResult()
-                } else {
-                    trColRef.whereGreaterThan("deletedAt", restorePlan.trashSince).get().awaitResult()
-                }
-                val cutoff = now - com.example.receiver.TrashAutoDeleteScheduler.TWENTY_FOUR_HOURS_MILLIS
-                val localTrashById = trashDao.getAllTrashItemsOnce().associateBy { it.id }
-                val trashPurgeBatch = firestore.batch()
-                var anyTrashToPurgeInCloud = false
-                var maxTrashAt = getCollectionWatermark(docId, "trash")
-
-                for (doc in trashQuerySnap.documents) {
-                    val data = doc.data ?: continue
-                    val remoteTrash = mapToTrash(data) ?: continue
-                    if (remoteTrash.deletedAt > maxTrashAt) maxTrashAt = remoteTrash.deletedAt
-                    val targetId = if (remoteTrash.id > 0L) remoteTrash.id else (doc.id.toLongOrNull() ?: generateUniqueLocalId())
-                    val idStr = targetId.toString()
-                    val isTombstoned = (idStr in activeTrashTombstones) ||
-                        (doc.id in activeTrashTombstones) ||
-                        (clearTrashBefore > 0L && remoteTrash.deletedAt <= clearTrashBefore)
-                    if (remoteTrash.deletedAt <= cutoff || isTombstoned) {
-                        trashPurgeBatch.delete(doc.reference)
-                        anyTrashToPurgeInCloud = true
-                    } else if (idStr !in pendingTrashIds) {
-                        val candidate = remoteTrash.copy(id = targetId)
-                        val existingTrash = localTrashById[targetId]
-                        if (existingTrash == null || candidate != existingTrash) {
-                            trashDao.insertTrashItem(candidate)
-                            anyRecordRestored = true
-                        }
-                        // Mirror remote Trash move onto local active tables so another device's deletion applies here too
-                        when (remoteTrash.itemType) {
-                            "OT" -> if (remoteTrash.date.isNotBlank() && remoteTrash.date !in pendingOtDates) {
-                                val existingOt = overtimeDao.getRecordByDate(remoteTrash.date)
-                                if (existingOt != null && existingOt.createdAt <= remoteTrash.deletedAt) {
-                                    overtimeDao.deleteRecordById(existingOt.id)
-                                    anyRecordRestored = true
-                                }
-                            }
-                            "PIECE" -> if (remoteTrash.originalId > 0L && remoteTrash.originalId.toString() !in pendingPieceIds) {
-                                val existingPiece = pieceRateDao.getPieceRecordById(remoteTrash.originalId)
-                                if (existingPiece != null && existingPiece.createdAt <= remoteTrash.deletedAt) {
-                                    pieceRateDao.deletePieceRecordById(existingPiece.id)
-                                    anyRecordRestored = true
-                                }
-                            }
-                            "ADVANCE", "APON_BAZAR", "DEDUCTION" -> if (remoteTrash.originalId > 0L && remoteTrash.originalId.toString() !in pendingDedIds) {
-                                val existingDed = deductionDao.getDeductionById(remoteTrash.originalId)
-                                if (existingDed != null && existingDed.createdAt <= remoteTrash.deletedAt) {
-                                    deductionDao.deleteById(existingDed.id)
-                                    anyRecordRestored = true
-                                }
-                            }
-                        }
-                    }
-                }
-                if (anyTrashToPurgeInCloud) {
-                    try {
-                        trashPurgeBatch.commit().awaitResult()
-                    } catch (e: Exception) {
-                        Log.w("OvertimeRepository", "Purge expired/deleted trash batch failed: ${e.message}")
-                    }
-                }
-                setCollectionWatermark(docId, "trash", maxOf(maxTrashAt, cloudSyncTime))
-
-                // 3f. Festival Bonus records (surfaces genuine errors cleanly via diagnostics)
-                val activeBonusTombstones = getDeletedFestivalBonusYms()
-                val pendingBonusYms = getPendingFestivalBonusSyncYms()
-                val fbColRef = userDocRef.collection("festival_bonuses")
-                val fbQuerySnap = if (restorePlan.festivalBonusSince == null) {
-                    fbColRef.get().awaitResult()
-                } else {
-                    fbColRef.whereGreaterThan("updatedAt", restorePlan.festivalBonusSince).get().awaitResult()
-                }
-                var maxBonusAt = getCollectionWatermark(docId, "festival_bonus")
-                for (doc in fbQuerySnap.documents) {
-                    val data = doc.data ?: continue
-                    val remoteFb = mapToFestivalBonus(data) ?: continue
-                    if (remoteFb.updatedAt > maxBonusAt) maxBonusAt = remoteFb.updatedAt
-                    if (remoteFb.yearMonth in activeBonusTombstones || remoteFb.yearMonth in pendingBonusYms) continue
-                    val existingLocal = festivalBonusDao.getBonusForMonthOnce(remoteFb.yearMonth)
-                    if (existingLocal == null || (remoteFb.updatedAt >= existingLocal.updatedAt && remoteFb != existingLocal)) {
-                        festivalBonusDao.insertOrUpdate(remoteFb)
-                        anyRecordRestored = true
-                    }
-                }
-                setCollectionWatermark(docId, "festival_bonus", maxOf(maxBonusAt, cloudSyncTime))
-
-                // 3g. Cross-device deleted_records tombstones (applies remote permanent deletes & expired trash purges)
-                val tombColRef = userDocRef.collection("deleted_records")
-                val tombQuerySnap = if (restorePlan.tombstoneSince == null) {
-                    tombColRef.get().awaitResult()
-                } else {
-                    tombColRef.whereGreaterThan("updatedAt", restorePlan.tombstoneSince).get().awaitResult()
-                }
-                var maxTombAt = getCollectionWatermark(docId, "tombstone")
-                val tombstoneExpiryCleanup = firestore.batch()
-                var anyExpiredTombToCleanup = false
-                for (doc in tombQuerySnap.documents) {
-                    val data = doc.data ?: continue
-                    val colType = (data["collectionType"] as? String)?.trim() ?: continue
-                    val targetId = (data["targetId"] as? String)?.trim() ?: continue
-                    val deletedAt = (data["deletedAt"] as? Number)?.toLong() ?: 0L
-                    val docUpdatedAt = (data["updatedAt"] as? Number)?.toLong() ?: deletedAt
-                    if (docUpdatedAt > maxTombAt) maxTombAt = docUpdatedAt
-                    val expireAt = (data["expireAt"] as? Number)?.toLong()
-                    if (expireAt != null && expireAt in 1L..now) {
-                        tombstoneExpiryCleanup.delete(doc.reference)
-                        anyExpiredTombToCleanup = true
-                    }
-                    when (colType) {
-                        "OT" -> {
-                            val existingOt = overtimeDao.getRecordByDate(targetId)
-                            if (existingOt != null && CloudSyncPolicy.shouldApplyRemoteDeleteTombstone(
-                                    tombstoneDeletedAt = deletedAt,
-                                    localRecordTimestamp = existingOt.createdAt,
-                                    isPendingLocalUpload = targetId in pendingOtDates
-                                )
-                            ) {
-                                overtimeDao.deleteRecordById(existingOt.id)
-                                anyRecordRestored = true
-                            }
-                        }
-                        "PIECE" -> {
-                            val idLong = targetId.toLongOrNull()
-                            val existingPiece = if (idLong != null) pieceRateDao.getPieceRecordById(idLong) else null
-                            if (existingPiece != null && CloudSyncPolicy.shouldApplyRemoteDeleteTombstone(
-                                    tombstoneDeletedAt = deletedAt,
-                                    localRecordTimestamp = existingPiece.createdAt,
-                                    isPendingLocalUpload = targetId in pendingPieceIds
-                                )
-                            ) {
-                                pieceRateDao.deletePieceRecordById(existingPiece.id)
-                                anyRecordRestored = true
-                            }
-                        }
-                        "DEDUCTION" -> {
-                            val idLong = targetId.toLongOrNull()
-                            val existingDed = if (idLong != null) deductionDao.getDeductionById(idLong) else null
-                            if (existingDed != null && CloudSyncPolicy.shouldApplyRemoteDeleteTombstone(
-                                    tombstoneDeletedAt = deletedAt,
-                                    localRecordTimestamp = existingDed.createdAt,
-                                    isPendingLocalUpload = targetId in pendingDedIds
-                                )
-                            ) {
-                                deductionDao.deleteById(existingDed.id)
-                                anyRecordRestored = true
-                            }
-                        }
-                        "FESTIVAL_BONUS" -> {
-                            val existingFb = festivalBonusDao.getBonusForMonthOnce(targetId)
-                            if (existingFb != null && CloudSyncPolicy.shouldApplyRemoteDeleteTombstone(
-                                    tombstoneDeletedAt = deletedAt,
-                                    localRecordTimestamp = existingFb.updatedAt,
-                                    isPendingLocalUpload = targetId in pendingBonusYms
-                                )
-                            ) {
-                                festivalBonusDao.deleteByYearMonth(targetId)
-                                anyRecordRestored = true
-                            }
-                        }
-                        "TRASH" -> {
-                            val idLong = targetId.toLongOrNull()
-                            val existingTrash = if (idLong != null) trashDao.getAllTrashItemsOnce().firstOrNull { it.id == idLong } else null
-                            if (existingTrash != null && CloudSyncPolicy.shouldApplyRemoteDeleteTombstone(
-                                    tombstoneDeletedAt = deletedAt,
-                                    localRecordTimestamp = existingTrash.deletedAt,
-                                    isPendingLocalUpload = targetId in pendingTrashIds
-                                )
-                            ) {
-                                trashDao.deleteTrashItem(existingTrash)
-                                anyRecordRestored = true
-                            }
-                        }
-                        "PERSONAL_EXPENSE" -> {
-                            val idLong = targetId.toLongOrNull()
-                            val existingExp = if (idLong != null) personalExpenseDao.getExpenseById(idLong) else null
-                            val pendingExpIds = getPendingPersonalExpenseSyncIds()
-                            if (existingExp != null && CloudSyncPolicy.shouldApplyRemoteDeleteTombstone(
-                                    tombstoneDeletedAt = deletedAt,
-                                    localRecordTimestamp = maxOf(existingExp.updatedAt, existingExp.createdAt),
-                                    isPendingLocalUpload = targetId in pendingExpIds
-                                )
-                            ) {
-                                personalExpenseDao.deleteById(existingExp.id)
-                                anyRecordRestored = true
-                            }
-                        }
-                    }
-                }
-                if (anyExpiredTombToCleanup) {
-                    try {
-                        tombstoneExpiryCleanup.commit().awaitResult()
-                    } catch (e: Exception) {
-                        Log.w("OvertimeRepository", "Cleanup expired tombstones failed: ${e.message}")
-                    }
-                }
-                setCollectionWatermark(docId, "tombstone", maxOf(maxTombAt, cloudSyncTime))
-
-                // 3h. Personal Expenses & Remittances
-                val activeExpTombstones = getDeletedPersonalExpenseIds()
-                val pendingExpIds = getPendingPersonalExpenseSyncIds()
-                val expColRef = userDocRef.collection("personal_expenses")
-                try {
-                    val expQuerySnap = if (restorePlan.personalExpenseSince == null) {
-                        expColRef.get().awaitResult()
-                    } else {
-                        expColRef.whereGreaterThan("updatedAt", restorePlan.personalExpenseSince).get().awaitResult()
-                    }
-                    var maxExpAt = getCollectionWatermark(docId, "personal_expense")
-                    for (doc in expQuerySnap.documents) {
-                        val data = doc.data ?: continue
-                        val remoteExp = mapToPersonalExpense(data) ?: continue
-                        val docUpdated = maxOf(remoteExp.updatedAt, remoteExp.createdAt)
-                        if (docUpdated > maxExpAt) maxExpAt = docUpdated
-                        val targetId = if (remoteExp.id > 0L) remoteExp.id else (doc.id.toLongOrNull() ?: generateUniqueLocalId())
-                        val idStr = targetId.toString()
-                        if (idStr in activeExpTombstones || doc.id in activeExpTombstones || idStr in pendingExpIds) continue
-                        val candidate = remoteExp.copy(id = targetId)
-                        val existingLocal = personalExpenseDao.getExpenseById(targetId)
-                        if (existingLocal == null || (candidate.updatedAt >= existingLocal.updatedAt && candidate != existingLocal)) {
-                            personalExpenseDao.insertOrUpdate(candidate)
-                            anyRecordRestored = true
-                        }
-                    }
-                    setCollectionWatermark(docId, "personal_expense", maxOf(maxExpAt, cloudSyncTime))
-                } catch (e: FirebaseFirestoreException) {
-                    if (e.code == FirebaseFirestoreException.Code.PERMISSION_DENIED) {
-                        Log.w("OvertimeRepository", "Skipping personal_expenses restore until updated Firestore rules are published")
-                    } else {
-                        throw e
-                    }
-                }
-
-                setInitialRestoreCompleted(docId, true)
-                clearRequiresFullReconcile(docId)
-                resolveContext()?.let {
-                    com.example.data.auth.AuthPreferenceStore.setLastSyncedUid(it, docId)
-                }
-                scheduleTrashAutoDelete()
+            val anyRecordRestored = if (restorePlan.shouldDownloadAny) {
+                downloadAndReconcileCloudCollectionsLocked(
+                    docId = docId,
+                    userDocRef = userDocRef,
+                    restorePlan = restorePlan,
+                    cloudSyncTime = cloudSyncTime,
+                    now = now
+                )
+            } else {
+                false
             }
 
             // 4. Advance known server watermark
@@ -2774,6 +2765,508 @@ class OvertimeRepository(private val database: AppDatabase, private val context:
         }
     }
 
+    private suspend fun downloadAndReconcileCloudCollectionsLocked(
+        docId: String,
+        userDocRef: DocumentReference,
+        restorePlan: com.example.util.CollectionRestorePlan,
+        cloudSyncTime: Long,
+        now: Long
+    ): Boolean {
+        var anyRecordRestored = false
+
+        val (clearedRestored, clearedMonthsMap) = downloadClearedMonthsLocked(
+            docId = docId,
+            userDocRef = userDocRef,
+            clearedMonthSince = restorePlan.clearedMonthSince,
+            cloudSyncTime = cloudSyncTime
+        )
+        if (clearedRestored) anyRecordRestored = true
+
+        // 3a. Overtime records
+        val activeOtTombstones = getDeletedOtDates()
+        val pendingOtDates = getPendingOtSyncDates()
+        val otColRef = userDocRef.collection("overtime_records")
+        val otQuerySnap = if (restorePlan.otSince == null) {
+            otColRef.get().awaitResult()
+        } else {
+            otColRef.whereGreaterThan("updatedAt", restorePlan.otSince).get().awaitResult()
+        }
+        var maxOtAt = getCollectionWatermark(docId, "ot")
+        var otInserted = false
+        for (doc in otQuerySnap.documents) {
+            val data = doc.data ?: continue
+            val docUpdated = (data["updatedAt"] as? Number)?.toLong()
+                ?: (data["createdAt"] as? Number)?.toLong() ?: 0L
+            if (docUpdated > maxOtAt) maxOtAt = docUpdated
+            val remoteOt = mapToOvertime(data) ?: continue
+            val clearedAt = clearedMonthsMap[remoteOt.yearMonth]
+            if (clearedAt != null && maxOf(docUpdated, remoteOt.createdAt) <= clearedAt) continue
+            if (remoteOt.date in activeOtTombstones || remoteOt.date in pendingOtDates) continue
+            val existingLocal = overtimeDao.getRecordByDate(remoteOt.date)
+            if (existingLocal == null) {
+                overtimeDao.insertRecord(remoteOt.copy(id = 0L))
+                anyRecordRestored = true
+                otInserted = true
+            } else {
+                val target = remoteOt.copy(id = existingLocal.id)
+                if (target != existingLocal) {
+                    overtimeDao.insertRecord(target)
+                    anyRecordRestored = true
+                }
+            }
+        }
+        if (otInserted) overtimeDao.cleanupDuplicateDates()
+        setCollectionWatermark(docId, "ot", maxOf(maxOtAt, cloudSyncTime))
+
+        // 3b. Piece Rate records
+        val activePieceTombstones = getDeletedPieceIds()
+        val pendingPieceIds = getPendingPieceSyncIds()
+        val prColRef = userDocRef.collection("piece_rate_records")
+        val prQuerySnap = if (restorePlan.pieceSince == null) {
+            prColRef.get().awaitResult()
+        } else {
+            prColRef.whereGreaterThan("updatedAt", restorePlan.pieceSince).get().awaitResult()
+        }
+        var maxPieceAt = getCollectionWatermark(docId, "piece")
+        for (doc in prQuerySnap.documents) {
+            val data = doc.data ?: continue
+            val docUpdated = (data["updatedAt"] as? Number)?.toLong()
+                ?: (data["createdAt"] as? Number)?.toLong() ?: 0L
+            if (docUpdated > maxPieceAt) maxPieceAt = docUpdated
+            val remotePr = mapToPieceRate(data) ?: continue
+            val clearedAt = clearedMonthsMap[remotePr.yearMonth]
+            if (clearedAt != null && maxOf(docUpdated, remotePr.createdAt) <= clearedAt) continue
+            val targetId = if (remotePr.id > 0L) remotePr.id else (doc.id.toLongOrNull() ?: generateUniqueLocalId())
+            val idStr = targetId.toString()
+            if (idStr in activePieceTombstones || doc.id in activePieceTombstones || idStr in pendingPieceIds) continue
+            val candidate = remotePr.copy(id = targetId)
+            val existingLocal = pieceRateDao.getPieceRecordById(targetId)
+            if (existingLocal == null || candidate != existingLocal) {
+                pieceRateDao.insertPieceRecord(candidate)
+                anyRecordRestored = true
+            }
+        }
+        setCollectionWatermark(docId, "piece", maxOf(maxPieceAt, cloudSyncTime))
+
+        // 3c. Monthly Salary Settings
+        val activeMonthlyTombstones = getDeletedMonthlySalaryYms()
+        val pendingMonthlyYms = getPendingMonthlySyncYms()
+        val msColRef = userDocRef.collection("monthly_salary_settings")
+        val msQuerySnap = if (restorePlan.monthlySince == null) {
+            msColRef.get().awaitResult()
+        } else {
+            msColRef.whereGreaterThan("updatedAt", restorePlan.monthlySince).get().awaitResult()
+        }
+        var maxMonthlyAt = getCollectionWatermark(docId, "monthly")
+        for (doc in msQuerySnap.documents) {
+            val data = doc.data ?: continue
+            val remoteMs = mapToMonthlySalary(data) ?: continue
+            if (remoteMs.updatedAt > maxMonthlyAt) maxMonthlyAt = remoteMs.updatedAt
+            if (remoteMs.yearMonth in pendingMonthlyYms || remoteMs.yearMonth in activeMonthlyTombstones) continue
+            val clearedAt = clearedMonthsMap[remoteMs.yearMonth]
+            if (clearedAt != null) {
+                if (remoteMs.updatedAt <= clearedAt) {
+                    continue
+                } else {
+                    clearedMonthDao.deleteByYearMonth(remoteMs.yearMonth)
+                }
+            }
+            val existingLocal = monthlySalaryDao.getSettingsForMonthOnce(remoteMs.yearMonth)
+            if (existingLocal == null || (remoteMs.updatedAt >= existingLocal.updatedAt && remoteMs != existingLocal)) {
+                monthlySalaryDao.insertOrUpdate(remoteMs)
+                anyRecordRestored = true
+            }
+        }
+        setCollectionWatermark(docId, "monthly", maxOf(maxMonthlyAt, cloudSyncTime))
+
+        // 3d. Deductions
+        val activeDedTombstones = getDeletedDeductionIds()
+        val pendingDedIds = getPendingDeductionSyncIds()
+        val dedColRef = userDocRef.collection("deduction_records")
+        val dedMigratedToUpdatedAt = isDeductionUpdatedAtMigrated(docId)
+        val dedQuerySnap = if (restorePlan.deductionSince == null || !dedMigratedToUpdatedAt) {
+            dedColRef.get().awaitResult()
+        } else {
+            dedColRef.whereGreaterThan("updatedAt", restorePlan.deductionSince).get().awaitResult()
+        }
+        var maxDedAt = getCollectionWatermark(docId, "deduction")
+        for (doc in dedQuerySnap.documents) {
+            val data = doc.data ?: continue
+            val remoteDed = mapToDeduction(data) ?: continue
+            val docUpdated = (data["updatedAt"] as? Number)?.toLong() ?: remoteDed.createdAt
+            if (docUpdated > maxDedAt) maxDedAt = docUpdated
+            val clearedAt = clearedMonthsMap[remoteDed.yearMonth]
+            if (clearedAt != null && maxOf(docUpdated, remoteDed.createdAt) <= clearedAt) continue
+            val targetId = if (remoteDed.id > 0L) remoteDed.id else (doc.id.toLongOrNull() ?: generateUniqueLocalId())
+            val idStr = targetId.toString()
+            if (idStr in activeDedTombstones || doc.id in activeDedTombstones || idStr in pendingDedIds) continue
+            val candidate = remoteDed.copy(id = targetId)
+            val existingLocal = deductionDao.getDeductionById(targetId)
+            if (existingLocal == null || candidate != existingLocal) {
+                deductionDao.insertOrUpdate(candidate)
+                anyRecordRestored = true
+            }
+        }
+        setDeductionUpdatedAtMigrated(docId, true)
+        setCollectionWatermark(docId, "deduction", maxOf(maxDedAt, cloudSyncTime))
+
+        // 3e. Trash records + mirror remote deletes locally
+        val activeTrashTombstones = getDeletedTrashIds()
+        val pendingTrashIds = getPendingTrashSyncIds()
+        val clearTrashBefore = getClearAllTrashBefore()
+        val trColRef = userDocRef.collection("trash_records")
+        val trashQuerySnap = if (restorePlan.trashSince == null) {
+            trColRef.get().awaitResult()
+        } else {
+            trColRef.whereGreaterThan("deletedAt", restorePlan.trashSince).get().awaitResult()
+        }
+        val cutoff = now - com.example.receiver.TrashAutoDeleteScheduler.TWENTY_FOUR_HOURS_MILLIS
+        val localTrashById = trashDao.getAllTrashItemsOnce().associateBy { it.id }
+        val trashPurgeBatch = firestore.batch()
+        var anyTrashToPurgeInCloud = false
+        var maxTrashAt = getCollectionWatermark(docId, "trash")
+
+        for (doc in trashQuerySnap.documents) {
+            val data = doc.data ?: continue
+            val remoteTrash = mapToTrash(data) ?: continue
+            if (remoteTrash.deletedAt > maxTrashAt) maxTrashAt = remoteTrash.deletedAt
+            val targetId = if (remoteTrash.id > 0L) remoteTrash.id else (doc.id.toLongOrNull() ?: generateUniqueLocalId())
+            val idStr = targetId.toString()
+            val isTombstoned = (idStr in activeTrashTombstones) ||
+                (doc.id in activeTrashTombstones) ||
+                (clearTrashBefore > 0L && remoteTrash.deletedAt <= clearTrashBefore)
+            if (remoteTrash.deletedAt <= cutoff || isTombstoned || clearedMonthsMap.any { (ym, clearedAt) -> remoteTrash.matchesYearMonth(ym) && remoteTrash.deletedAt <= clearedAt }) {
+                trashPurgeBatch.delete(doc.reference)
+                anyTrashToPurgeInCloud = true
+            } else if (idStr !in pendingTrashIds) {
+                val candidate = remoteTrash.copy(id = targetId)
+                val existingTrash = localTrashById[targetId]
+                if (existingTrash == null || candidate != existingTrash) {
+                    trashDao.insertTrashItem(candidate)
+                    anyRecordRestored = true
+                }
+                when (remoteTrash.itemType) {
+                    "OT" -> if (remoteTrash.date.isNotBlank() && remoteTrash.date !in pendingOtDates) {
+                        val existingOt = overtimeDao.getRecordByDate(remoteTrash.date)
+                        if (existingOt != null && existingOt.createdAt <= remoteTrash.deletedAt) {
+                            overtimeDao.deleteRecordById(existingOt.id)
+                            anyRecordRestored = true
+                        }
+                    }
+                    "PIECE" -> if (remoteTrash.originalId > 0L && remoteTrash.originalId.toString() !in pendingPieceIds) {
+                        val existingPiece = pieceRateDao.getPieceRecordById(remoteTrash.originalId)
+                        if (existingPiece != null && existingPiece.createdAt <= remoteTrash.deletedAt) {
+                            pieceRateDao.deletePieceRecordById(existingPiece.id)
+                            anyRecordRestored = true
+                        }
+                    }
+                    "ADVANCE", "APON_BAZAR", "DEDUCTION" -> if (remoteTrash.originalId > 0L && remoteTrash.originalId.toString() !in pendingDedIds) {
+                        val existingDed = deductionDao.getDeductionById(remoteTrash.originalId)
+                        if (existingDed != null && existingDed.createdAt <= remoteTrash.deletedAt) {
+                            deductionDao.deleteById(existingDed.id)
+                            anyRecordRestored = true
+                        }
+                    }
+                }
+            }
+        }
+        if (anyTrashToPurgeInCloud) {
+            try {
+                trashPurgeBatch.commit().awaitResult()
+            } catch (e: Exception) {
+                Log.w("OvertimeRepository", "Purge expired/deleted trash batch failed: ${e.message}")
+            }
+        }
+        setCollectionWatermark(docId, "trash", maxOf(maxTrashAt, cloudSyncTime))
+
+        // 3f. Festival Bonus records
+        val activeBonusTombstones = getDeletedFestivalBonusYms()
+        val pendingBonusYms = getPendingFestivalBonusSyncYms()
+        val fbColRef = userDocRef.collection("festival_bonuses")
+        val fbQuerySnap = if (restorePlan.festivalBonusSince == null) {
+            fbColRef.get().awaitResult()
+        } else {
+            fbColRef.whereGreaterThan("updatedAt", restorePlan.festivalBonusSince).get().awaitResult()
+        }
+        var maxBonusAt = getCollectionWatermark(docId, "festival_bonus")
+        for (doc in fbQuerySnap.documents) {
+            val data = doc.data ?: continue
+            val remoteFb = mapToFestivalBonus(data) ?: continue
+            if (remoteFb.updatedAt > maxBonusAt) maxBonusAt = remoteFb.updatedAt
+            val clearedAt = clearedMonthsMap[remoteFb.yearMonth]
+            if (clearedAt != null && remoteFb.updatedAt <= clearedAt) continue
+            if (remoteFb.yearMonth in activeBonusTombstones || remoteFb.yearMonth in pendingBonusYms) continue
+            val existingLocal = festivalBonusDao.getBonusForMonthOnce(remoteFb.yearMonth)
+            if (existingLocal == null || (remoteFb.updatedAt >= existingLocal.updatedAt && remoteFb != existingLocal)) {
+                festivalBonusDao.insertOrUpdate(remoteFb)
+                anyRecordRestored = true
+            }
+        }
+        setCollectionWatermark(docId, "festival_bonus", maxOf(maxBonusAt, cloudSyncTime))
+
+        // 3g. Cross-device deleted_records tombstones
+        if (applyDeletedRecordsTombstonesLocked(
+                docId = docId,
+                userDocRef = userDocRef,
+                tombstoneSince = restorePlan.tombstoneSince,
+                cloudSyncTime = cloudSyncTime,
+                now = now,
+                pendingOtDates = pendingOtDates,
+                pendingPieceIds = pendingPieceIds,
+                pendingDedIds = pendingDedIds,
+                pendingBonusYms = pendingBonusYms,
+                pendingTrashIds = pendingTrashIds,
+                pendingMonthlyYms = pendingMonthlyYms
+            )
+        ) {
+            anyRecordRestored = true
+        }
+
+        // 3h. Personal Expenses & Remittances
+        val activeExpTombstones = getDeletedPersonalExpenseIds()
+        val pendingExpIds = getPendingPersonalExpenseSyncIds()
+        val expColRef = userDocRef.collection("personal_expenses")
+        try {
+            val expQuerySnap = if (restorePlan.personalExpenseSince == null) {
+                expColRef.get().awaitResult()
+            } else {
+                expColRef.whereGreaterThan("updatedAt", restorePlan.personalExpenseSince).get().awaitResult()
+            }
+            var maxExpAt = getCollectionWatermark(docId, "personal_expense")
+            for (doc in expQuerySnap.documents) {
+                val data = doc.data ?: continue
+                val remoteExp = mapToPersonalExpense(data) ?: continue
+                val docUpdated = maxOf(remoteExp.updatedAt, remoteExp.createdAt)
+                if (docUpdated > maxExpAt) maxExpAt = docUpdated
+                val clearedAt = clearedMonthsMap[remoteExp.yearMonth]
+                if (clearedAt != null && docUpdated <= clearedAt) continue
+                val targetId = if (remoteExp.id > 0L) remoteExp.id else (doc.id.toLongOrNull() ?: generateUniqueLocalId())
+                val idStr = targetId.toString()
+                if (idStr in activeExpTombstones || doc.id in activeExpTombstones || idStr in pendingExpIds) continue
+                val candidate = remoteExp.copy(id = targetId)
+                val existingLocal = personalExpenseDao.getExpenseById(targetId)
+                if (existingLocal == null || (candidate.updatedAt >= existingLocal.updatedAt && candidate != existingLocal)) {
+                    personalExpenseDao.insertOrUpdate(candidate)
+                    anyRecordRestored = true
+                }
+            }
+            setCollectionWatermark(docId, "personal_expense", maxOf(maxExpAt, cloudSyncTime))
+        } catch (e: FirebaseFirestoreException) {
+            if (e.code == FirebaseFirestoreException.Code.PERMISSION_DENIED) {
+                Log.w("OvertimeRepository", "Skipping personal_expenses restore until updated Firestore rules are published")
+            } else {
+                throw e
+            }
+        }
+
+        setInitialRestoreCompleted(docId, true)
+        clearRequiresFullReconcile(docId)
+        resolveContext()?.let {
+            com.example.data.auth.AuthPreferenceStore.setLastSyncedUid(it, docId)
+        }
+        scheduleTrashAutoDelete()
+        return anyRecordRestored
+    }
+
+    private suspend fun downloadClearedMonthsLocked(
+        docId: String,
+        userDocRef: DocumentReference,
+        clearedMonthSince: Long?,
+        cloudSyncTime: Long
+    ): Pair<Boolean, Map<String, Long>> {
+        var anyChanged = false
+        val deletedClearedMonthYms = getDeletedClearedMonthYms()
+        val pendingClearedMonthYms = getPendingClearedMonthYms()
+        val cmColRef = userDocRef.collection("cleared_months")
+        try {
+            val cmQuerySnap = if (clearedMonthSince == null) {
+                cmColRef.get().awaitResult()
+            } else {
+                cmColRef.whereGreaterThan("updatedAt", clearedMonthSince).get().awaitResult()
+            }
+            var maxClearedAt = getCollectionWatermark(docId, "cleared_month")
+            for (doc in cmQuerySnap.documents) {
+                val data = doc.data ?: continue
+                val remoteCm = mapToClearedMonth(data) ?: continue
+                val docUpdated = (data["updatedAt"] as? Number)?.toLong() ?: remoteCm.clearedAt
+                if (docUpdated > maxClearedAt) maxClearedAt = docUpdated
+                if (remoteCm.yearMonth in deletedClearedMonthYms || remoteCm.yearMonth in pendingClearedMonthYms) continue
+                val existingCm = clearedMonthDao.getClearedMonthOnce(remoteCm.yearMonth)
+                val existingMs = monthlySalaryDao.getSettingsForMonthOnce(remoteCm.yearMonth)
+                val localMsNewer = existingMs != null && existingMs.updatedAt > remoteCm.clearedAt
+                if (!localMsNewer && (existingCm == null || remoteCm.clearedAt > existingCm.clearedAt)) {
+                    wipeMonthDataFromLocalLocked(
+                        ym = remoteCm.yearMonth,
+                        clearedAt = remoteCm.clearedAt,
+                        insertClearedMarker = true,
+                        queueCloudTombstones = false
+                    )
+                    anyChanged = true
+                }
+            }
+            setCollectionWatermark(docId, "cleared_month", maxOf(maxClearedAt, cloudSyncTime))
+        } catch (e: FirebaseFirestoreException) {
+            if (e.code == FirebaseFirestoreException.Code.PERMISSION_DENIED) {
+                Log.w("OvertimeRepository", "Skipping cleared_months restore until updated Firestore rules are published")
+            } else {
+                throw e
+            }
+        }
+        val clearedMonthsMap = clearedMonthDao.getAllClearedMonthsOnce().associate { it.yearMonth to it.clearedAt }
+        return anyChanged to clearedMonthsMap
+    }
+
+    private suspend fun applyDeletedRecordsTombstonesLocked(
+        docId: String,
+        userDocRef: DocumentReference,
+        tombstoneSince: Long?,
+        cloudSyncTime: Long,
+        now: Long,
+        pendingOtDates: Set<String>,
+        pendingPieceIds: Set<String>,
+        pendingDedIds: Set<String>,
+        pendingBonusYms: Set<String>,
+        pendingTrashIds: Set<String>,
+        pendingMonthlyYms: Set<String>
+    ): Boolean {
+        var anyRecordRestored = false
+        val pendingClearedMonthYms = getPendingClearedMonthYms()
+        val pendingExpIds = getPendingPersonalExpenseSyncIds()
+        val tombColRef = userDocRef.collection("deleted_records")
+        val tombQuerySnap = if (tombstoneSince == null) {
+            tombColRef.get().awaitResult()
+        } else {
+            tombColRef.whereGreaterThan("updatedAt", tombstoneSince).get().awaitResult()
+        }
+        var maxTombAt = getCollectionWatermark(docId, "tombstone")
+        val tombstoneExpiryCleanup = firestore.batch()
+        var anyExpiredTombToCleanup = false
+        for (doc in tombQuerySnap.documents) {
+            val data = doc.data ?: continue
+            val colType = (data["collectionType"] as? String)?.trim() ?: continue
+            val targetId = (data["targetId"] as? String)?.trim() ?: continue
+            val deletedAt = (data["deletedAt"] as? Number)?.toLong() ?: 0L
+            val docUpdatedAt = (data["updatedAt"] as? Number)?.toLong() ?: deletedAt
+            if (docUpdatedAt > maxTombAt) maxTombAt = docUpdatedAt
+            val expireAt = (data["expireAt"] as? Number)?.toLong()
+            if (expireAt != null && expireAt in 1L..now) {
+                tombstoneExpiryCleanup.delete(doc.reference)
+                anyExpiredTombToCleanup = true
+            }
+            when (colType) {
+                "OT" -> {
+                    val existingOt = overtimeDao.getRecordByDate(targetId)
+                    if (existingOt != null && CloudSyncPolicy.shouldApplyRemoteDeleteTombstone(
+                            tombstoneDeletedAt = deletedAt,
+                            localRecordTimestamp = existingOt.createdAt,
+                            isPendingLocalUpload = targetId in pendingOtDates
+                        )
+                    ) {
+                        overtimeDao.deleteRecordById(existingOt.id)
+                        anyRecordRestored = true
+                    }
+                }
+                "PIECE" -> {
+                    val idLong = targetId.toLongOrNull()
+                    val existingPiece = if (idLong != null) pieceRateDao.getPieceRecordById(idLong) else null
+                    if (existingPiece != null && CloudSyncPolicy.shouldApplyRemoteDeleteTombstone(
+                            tombstoneDeletedAt = deletedAt,
+                            localRecordTimestamp = existingPiece.createdAt,
+                            isPendingLocalUpload = targetId in pendingPieceIds
+                        )
+                    ) {
+                        pieceRateDao.deletePieceRecordById(existingPiece.id)
+                        anyRecordRestored = true
+                    }
+                }
+                "DEDUCTION" -> {
+                    val idLong = targetId.toLongOrNull()
+                    val existingDed = if (idLong != null) deductionDao.getDeductionById(idLong) else null
+                    if (existingDed != null && CloudSyncPolicy.shouldApplyRemoteDeleteTombstone(
+                            tombstoneDeletedAt = deletedAt,
+                            localRecordTimestamp = existingDed.createdAt,
+                            isPendingLocalUpload = targetId in pendingDedIds
+                        )
+                    ) {
+                        deductionDao.deleteById(existingDed.id)
+                        anyRecordRestored = true
+                    }
+                }
+                "FESTIVAL_BONUS" -> {
+                    val existingFb = festivalBonusDao.getBonusForMonthOnce(targetId)
+                    if (existingFb != null && CloudSyncPolicy.shouldApplyRemoteDeleteTombstone(
+                            tombstoneDeletedAt = deletedAt,
+                            localRecordTimestamp = existingFb.updatedAt,
+                            isPendingLocalUpload = targetId in pendingBonusYms
+                        )
+                    ) {
+                        festivalBonusDao.deleteByYearMonth(targetId)
+                        anyRecordRestored = true
+                    }
+                }
+                "TRASH" -> {
+                    val idLong = targetId.toLongOrNull()
+                    val existingTrash = if (idLong != null) trashDao.getAllTrashItemsOnce().firstOrNull { it.id == idLong } else null
+                    if (existingTrash != null && CloudSyncPolicy.shouldApplyRemoteDeleteTombstone(
+                            tombstoneDeletedAt = deletedAt,
+                            localRecordTimestamp = existingTrash.deletedAt,
+                            isPendingLocalUpload = targetId in pendingTrashIds
+                        )
+                    ) {
+                        trashDao.deleteTrashItem(existingTrash)
+                        anyRecordRestored = true
+                    }
+                }
+                "PERSONAL_EXPENSE" -> {
+                    val idLong = targetId.toLongOrNull()
+                    val existingExp = if (idLong != null) personalExpenseDao.getExpenseById(idLong) else null
+                    if (existingExp != null && CloudSyncPolicy.shouldApplyRemoteDeleteTombstone(
+                            tombstoneDeletedAt = deletedAt,
+                            localRecordTimestamp = maxOf(existingExp.updatedAt, existingExp.createdAt),
+                            isPendingLocalUpload = targetId in pendingExpIds
+                        )
+                    ) {
+                        personalExpenseDao.deleteById(existingExp.id)
+                        anyRecordRestored = true
+                    }
+                }
+                "MONTHLY_SALARY" -> {
+                    val existingMs = monthlySalaryDao.getSettingsForMonthOnce(targetId)
+                    if (existingMs != null && CloudSyncPolicy.shouldApplyRemoteDeleteTombstone(
+                            tombstoneDeletedAt = deletedAt,
+                            localRecordTimestamp = existingMs.updatedAt,
+                            isPendingLocalUpload = targetId in pendingMonthlyYms
+                        )
+                    ) {
+                        monthlySalaryDao.deleteByYearMonth(targetId)
+                        anyRecordRestored = true
+                    }
+                }
+                "CLEARED_MONTH" -> {
+                    val existingCm = clearedMonthDao.getClearedMonthOnce(targetId)
+                    if (existingCm != null && CloudSyncPolicy.shouldApplyRemoteDeleteTombstone(
+                            tombstoneDeletedAt = deletedAt,
+                            localRecordTimestamp = existingCm.clearedAt,
+                            isPendingLocalUpload = targetId in pendingClearedMonthYms
+                        )
+                    ) {
+                        clearedMonthDao.deleteByYearMonth(targetId)
+                        anyRecordRestored = true
+                    }
+                }
+            }
+        }
+        if (anyExpiredTombToCleanup) {
+            try {
+                tombstoneExpiryCleanup.commit().awaitResult()
+            } catch (e: Exception) {
+                Log.w("OvertimeRepository", "Cleanup expired tombstones failed: ${e.message}")
+            }
+        }
+        setCollectionWatermark(docId, "tombstone", maxOf(maxTombAt, cloudSyncTime))
+        return anyRecordRestored
+    }
+
     /**
      * Reconciles un-synced pre-login Room records with an existing cloud account BEFORE the first flush,
      * preserving newer cloud records for the same date/yearMonth and remapping colliding legacy sequential IDs.
@@ -2786,7 +3279,8 @@ class OvertimeRepository(private val database: AppDatabase, private val context:
         localDeductions: List<com.example.data.model.DeductionRecord>,
         localTrash: List<TrashItem>,
         localBonuses: List<FestivalBonusRecord>,
-        localExpenses: List<PersonalExpenseRecord> = emptyList()
+        localExpenses: List<PersonalExpenseRecord> = emptyList(),
+        localClearedMonths: List<ClearedMonth> = emptyList()
     ) {
         if (localOts.isNotEmpty()) {
             val cloudOtsByDate = userDocRef.collection("overtime_records").get().awaitResult()
@@ -2926,6 +3420,24 @@ class OvertimeRepository(private val database: AppDatabase, private val context:
                     }
                 }
                 addToTombstoneSet("pending_personal_expense_sync_ids", exp.id.toString())
+            }
+        }
+
+        if (localClearedMonths.isNotEmpty()) {
+            val cloudMsByYm = userDocRef.collection("monthly_salary_settings").get().awaitResult()
+                .documents.associate { doc ->
+                    val data = doc.data.orEmpty()
+                    val ym = CloudSyncDiagnostics.normalizeCloudYearMonth(data["yearMonth"] as? String) ?: doc.id
+                    val ts = (data["updatedAt"] as? Number)?.toLong() ?: 0L
+                    ym to ts
+                }
+            for (cm in localClearedMonths) {
+                val cloudMsTs = cloudMsByYm[cm.yearMonth]
+                if (cloudMsTs != null && cloudMsTs > cm.clearedAt) {
+                    clearedMonthDao.deleteByYearMonth(cm.yearMonth)
+                } else {
+                    addToTombstoneSet("pending_cleared_month_yms", cm.yearMonth)
+                }
             }
         }
     }
@@ -3284,6 +3796,30 @@ class OvertimeRepository(private val database: AppDatabase, private val context:
         )
     }
 
+    internal fun clearedMonthToMap(
+        clearedMonth: ClearedMonth,
+        updateTime: Long = clearedMonth.clearedAt
+    ): Map<String, Any> {
+        val safeYm = CloudSyncDiagnostics.normalizeCloudYearMonth(clearedMonth.yearMonth)
+            ?: CloudSyncDiagnostics.clampBoundedString(clearedMonth.yearMonth, 10)
+        val safeClearedAt = clearedMonth.clearedAt.coerceAtLeast(0L)
+        val safeUpdatedAt = maxOf(updateTime, safeClearedAt).coerceAtLeast(0L)
+        return hashMapOf(
+            "yearMonth" to safeYm,
+            "clearedAt" to safeClearedAt,
+            "updatedAt" to safeUpdatedAt
+        )
+    }
+
+    internal fun mapToClearedMonth(map: Map<String, Any?>): ClearedMonth? {
+        val yearMonth = CloudSyncDiagnostics.normalizeCloudYearMonth(map["yearMonth"] as? String) ?: return null
+        val clearedAt = ((map["clearedAt"] as? Number)?.toLong() ?: System.currentTimeMillis()).coerceAtLeast(0L)
+        return ClearedMonth(
+            yearMonth = yearMonth,
+            clearedAt = clearedAt
+        )
+    }
+
     private fun scheduleTrashAutoDelete() {
         try {
             resolveContext()?.let {
@@ -3462,6 +3998,7 @@ internal val CLOUD_USER_SUBCOLLECTIONS = listOf(
     "trash_records",
     "festival_bonuses",
     "personal_expenses",
+    "cleared_months",
     "deleted_records"
 )
 

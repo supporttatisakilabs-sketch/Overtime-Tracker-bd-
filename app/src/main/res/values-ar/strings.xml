@@ -1290,4 +1290,36 @@
     <string name="payslip_bonus_status_set_fmt">مضاف: %1$s</string>
     <string name="payslip_bonus_status_empty">انقر للضبط</string>
     <string name="payslip_annual_goal_badge_fmt">الهدف: %1$s%%</string>
+
+    <!-- Clear Month Accounts & Restore -->
+    <string name="msg_month_cleared_blocked">تم حذف حسابات هذا الشهر. استعدها من الملف الشخصي لإضافة سجلات.</string>
+    <string name="clear_month_success_toast">تم حذف جميع سجلات شهر %1$s نهائيًا.</string>
+    <string name="clear_month_failed_toast">تعذر حذف سجلات الشهر. يرجى المحاولة مرة أخرى.</string>
+    <string name="restore_month_success_toast">تمت استعادة هيكل الراتب من الملف الشخصي لشهر %1$s.</string>
+    <string name="settings_clear_month_title">حذف حسابات الشهر</string>
+    <string name="settings_clear_month_sub">حذف سجلات شهر محدد فقط نهائيًا</string>
+    <string name="settings_clear_month_cleared_badge_fmt">%1$d محذوف</string>
+    <string name="clear_month_dialog_title">حذف حسابات الشهر</string>
+    <string name="clear_month_dialog_subtitle">اختر سنة وشهرًا للحذف أو الاستعادة من الملف الشخصي. يظل ملفك الشخصي والأشهر الأخرى بأمان.</string>
+    <string name="clear_month_year_label">اختر السنة</string>
+    <string name="clear_month_month_label">اختر الشهر</string>
+    <string name="clear_month_preview_title_fmt">معاينة سجلات %1$s</string>
+    <string name="clear_month_preview_ot_fmt">الإضافي والحضور: %1$d</string>
+    <string name="clear_month_preview_piece_fmt">نظام القطعة: %1$d</string>
+    <string name="clear_month_preview_deduction_fmt">الخصومات والسلف: %1$d</string>
+    <string name="clear_month_preview_expense_fmt">المصاريف الشخصية: %1$d</string>
+    <string name="clear_month_preview_trash_fmt">عناصر المهملات: %1$d</string>
+    <string name="clear_month_preview_snapshot_bonus_yes">تم حفظ هيكل الراتب الشهري والمكافأة</string>
+    <string name="clear_month_preview_empty">لا توجد سجلات منفصلة لهذا الشهر بعد، أو يستخدم افتراضيات الملف الشخصي.</string>
+    <string name="clear_month_already_cleared_title">تم حذف حسابات هذا الشهر</string>
+    <string name="clear_month_already_cleared_desc">جميع المبالغ صفر ولن تُؤخذ تلقائيًا من الملف الشخصي حتى تستعيدها.</string>
+    <string name="clear_month_confirm_btn">تأكيد</string>
+    <string name="clear_month_final_title_fmt">حذف جميع سجلات %1$s؟</string>
+    <string name="clear_month_final_message_fmt">سيؤدي هذا إلى حذف الإضافي والحضور والقطعة والخصومات والمكافأة والمصاريف الشخصية وسلة المهملات ولقطة الراتب لشهر %1$s نهائيًا من الجهاز والسحابة.\n\nلن يتأثر هيكل الراتب في ملفك الشخصي أو الأشهر الأخرى.</string>
+    <string name="clear_month_final_delete_btn">حذف الكل</string>
+    <string name="restore_month_from_profile_btn">استعادة الراتب من الملف الشخصي</string>
+    <string name="home_cleared_banner_title">تم حذف حسابات هذا الشهر</string>
+    <string name="home_cleared_banner_desc">جميع القيم صفر ولن تُجلب تلقائيًا من الملف الشخصي. يمكنك الاستعادة في أي وقت.</string>
+    <string name="home_cleared_restore_btn">استعادة</string>
+    <string name="clear_month_badge_cleared_short">محذوف</string>
 </resources>

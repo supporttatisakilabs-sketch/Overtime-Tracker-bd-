@@ -419,7 +419,7 @@ service cloud.firestore {
     }
 
     function hasValidDeletedRecordFields(data) {
-      return (data.collectionType in ['OT', 'PIECE', 'DEDUCTION', 'FESTIVAL_BONUS', 'TRASH', 'PERSONAL_EXPENSE'])
+      return (data.collectionType in ['OT', 'PIECE', 'DEDUCTION', 'FESTIVAL_BONUS', 'TRASH', 'PERSONAL_EXPENSE', 'MONTHLY_SALARY', 'CLEARED_MONTH'])
         && (data.targetId is string && data.targetId.size() >= 1 && data.targetId.size() <= 128)
         && reqNumOk(data.deletedAt)
         && reqNumOk(data.updatedAt)
@@ -437,6 +437,33 @@ service cloud.firestore {
       return diff.addedKeys().union(diff.changedKeys()).hasOnly(deletedRecordAllowedKeys())
         && !diff.removedKeys().hasAny(deletedRecordRequiredKeys())
         && hasValidDeletedRecordFields(data);
+    }
+
+    function clearedMonthAllowedKeys() {
+      return ['yearMonth', 'clearedAt', 'updatedAt'];
+    }
+
+    function clearedMonthRequiredKeys() {
+      return ['yearMonth', 'clearedAt'];
+    }
+
+    function hasValidClearedMonthFields(data) {
+      return (data.yearMonth is string && data.yearMonth.size() >= 7 && data.yearMonth.size() <= 10)
+        && reqNumOk(data.clearedAt)
+        && numOk(data.get('updatedAt', null));
+    }
+
+    function isValidClearedMonthCreate(data) {
+      return data.keys().hasOnly(clearedMonthAllowedKeys())
+        && data.keys().hasAll(clearedMonthRequiredKeys())
+        && hasValidClearedMonthFields(data);
+    }
+
+    function isValidClearedMonthUpdate(data, prev) {
+      let diff = data.diff(prev);
+      return diff.addedKeys().union(diff.changedKeys()).hasOnly(clearedMonthAllowedKeys())
+        && !diff.removedKeys().hasAny(clearedMonthRequiredKeys())
+        && hasValidClearedMonthFields(data);
     }
 
     match /users/{userId} {
@@ -508,6 +535,14 @@ service cloud.firestore {
         allow create: if isOwner(userId) && isValidDocId(expenseId) && isValidPersonalExpenseCreate(request.resource.data);
         allow update: if isOwner(userId) && isValidDocId(expenseId) && isValidPersonalExpenseUpdate(request.resource.data, resource.data);
         allow delete: if isOwner(userId) && isValidDocId(expenseId);
+      }
+
+      match /cleared_months/{yearMonth} {
+        allow get: if isOwner(userId) && isValidDocId(yearMonth);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidDocId(yearMonth) && isValidClearedMonthCreate(request.resource.data);
+        allow update: if isOwner(userId) && isValidDocId(yearMonth) && isValidClearedMonthUpdate(request.resource.data, resource.data);
+        allow delete: if isOwner(userId) && isValidDocId(yearMonth);
       }
     }
 

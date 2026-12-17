@@ -1311,4 +1311,36 @@
     <string name="payslip_bonus_status_set_fmt">Added: %1$s</string>
     <string name="payslip_bonus_status_empty">Tap to configure</string>
     <string name="payslip_annual_goal_badge_fmt">Goal: %1$s%%</string>
+
+    <!-- Clear Month Accounts & Restore -->
+    <string name="msg_month_cleared_blocked">This month\'s accounts were deleted. Restore from Profile to add entries.</string>
+    <string name="clear_month_success_toast">All records for %1$s have been permanently deleted.</string>
+    <string name="clear_month_failed_toast">Could not delete month records. Please check your connection and try again.</string>
+    <string name="restore_month_success_toast">Salary structure restored from Profile for %1$s.</string>
+    <string name="settings_clear_month_title">Clear Month Accounts</string>
+    <string name="settings_clear_month_sub">Delete records for a specific month only</string>
+    <string name="settings_clear_month_cleared_badge_fmt">%1$d cleared</string>
+    <string name="clear_month_dialog_title">Clear Month Accounts</string>
+    <string name="clear_month_dialog_subtitle">Select a year and month to clear or restore from Profile. Your Profile salary setup and other months stay safe.</string>
+    <string name="clear_month_year_label">Select Year</string>
+    <string name="clear_month_month_label">Select Month</string>
+    <string name="clear_month_preview_title_fmt">%1$s Records Preview</string>
+    <string name="clear_month_preview_ot_fmt">OT &amp; Attendance: %1$d</string>
+    <string name="clear_month_preview_piece_fmt">Piece Rate: %1$d</string>
+    <string name="clear_month_preview_deduction_fmt">Deductions: %1$d</string>
+    <string name="clear_month_preview_expense_fmt">Personal Expenses: %1$d</string>
+    <string name="clear_month_preview_trash_fmt">Trash Items: %1$d</string>
+    <string name="clear_month_preview_snapshot_bonus_yes">Monthly salary snapshot &amp; bonus saved</string>
+    <string name="clear_month_preview_empty">No records saved in this month yet, or uses Profile defaults.</string>
+    <string name="clear_month_already_cleared_title">This month\'s accounts were deleted</string>
+    <string name="clear_month_already_cleared_desc">All monthly totals are zero and will not auto-sync from Profile until you restore it.</string>
+    <string name="clear_month_confirm_btn">Confirm</string>
+    <string name="clear_month_final_title_fmt">Delete all %1$s records?</string>
+    <string name="clear_month_final_message_fmt">This will permanently delete OT, Attendance, Piece Rate, Deductions, Bonus, Personal Expenses, Trash records, and the monthly salary snapshot for %1$s from this device and cloud.\n\nYour Profile salary structure and all other months will NOT be affected.</string>
+    <string name="clear_month_final_delete_btn">Delete All</string>
+    <string name="restore_month_from_profile_btn">Restore Salary from Profile</string>
+    <string name="home_cleared_banner_title">This month\'s accounts were deleted</string>
+    <string name="home_cleared_banner_desc">All amounts are set to zero and won\'t auto-fill from Profile. Restore anytime from your Profile structure.</string>
+    <string name="home_cleared_restore_btn">Restore</string>
+    <string name="clear_month_badge_cleared_short">Cleared</string>
 </resources>

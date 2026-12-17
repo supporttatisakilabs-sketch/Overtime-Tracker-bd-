@@ -16,6 +16,24 @@ data class TrashItem(
     val jsonData: String,
     val deletedAt: Long = System.currentTimeMillis()
 ) {
+    fun matchesYearMonth(targetYearMonth: String): Boolean {
+        val target = targetYearMonth.trim().take(7)
+        if (target.length != 7) return false
+        if (date.trim().take(7) == target) return true
+        val jsonMatched = try {
+            val json = JSONObject(jsonData)
+            json.optString("yearMonth", "").trim().take(7) == target ||
+                json.optString("date", "").trim().take(7) == target
+        } catch (_: Exception) {
+            false
+        }
+        if (jsonMatched) return true
+        val trimmedJson = jsonData.trim()
+        if (!trimmedJson.startsWith("{") || !trimmedJson.endsWith("}")) return false
+        val regex = Regex(""""(?:yearMonth|date)"\s*:\s*"(\d{4}-\d{2})""")
+        return regex.findAll(trimmedJson).any { it.groupValues.getOrNull(1) == target }
+    }
+
     fun toOvertimeRecord(): OvertimeRecord? {
         if (itemType != "OT") return null
         return try {

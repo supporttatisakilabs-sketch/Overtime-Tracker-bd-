@@ -56,6 +56,9 @@ interface OvertimeDao {
     @Query("SELECT DISTINCT yearMonth FROM overtime_records ORDER BY yearMonth ASC")
     suspend fun getAllYearMonths(): List<String>
 
+    @Query("DELETE FROM overtime_records WHERE yearMonth = :yearMonth")
+    suspend fun deleteByYearMonth(yearMonth: String)
+
     @Query("DELETE FROM overtime_records")
     suspend fun deleteAllRecords()
 }

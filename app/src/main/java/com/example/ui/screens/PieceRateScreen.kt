@@ -93,7 +93,8 @@ fun PieceRateScreen(
     onRemoveFestivalBonus: (String) -> Unit = {},
     onSelectMonth: (String) -> Unit = {},
     onOpenShareCard: () -> Unit = {},
-    personalExpenses: List<PersonalExpenseRecord> = emptyList()
+    personalExpenses: List<PersonalExpenseRecord> = emptyList(),
+    clearedMonths: Set<String> = emptySet()
 ) {
     val context = LocalContext.current
     val spacing = ResponsiveUtils.rememberAppSpacing()
@@ -149,7 +150,7 @@ fun PieceRateScreen(
         Scaffold(
             contentWindowInsets = WindowInsets(0, 0, 0, 0),
         floatingActionButton = {
-            if (selectedTab == 0 && !summary.isLocked) {
+            if (selectedTab == 0 && !summary.isLocked && !summary.isMonthCleared) {
                 FloatingActionButton(
                     onClick = onAddPieceClick,
                     containerColor = MaterialTheme.colorScheme.primary,
@@ -433,8 +434,9 @@ fun PieceRateScreen(
                                             debugAdDiagnostic = diagMsg
                                             diagMsg?.let { AppToastManager.showInfo(it) }
 
-                                            isGeneratingPdf = true
+                                             isGeneratingPdf = true
                                             val useLiveSummary = targetMonth == selectedMonth &&
+                                                targetMonth !in clearedMonths &&
                                                 allOtRecords.isEmpty() &&
                                                 allPieceRecords.isEmpty() &&
                                                 allDeductions.isEmpty()
@@ -458,7 +460,8 @@ fun PieceRateScreen(
                                                     allOtRecords = allOtRecords.ifEmpty { if (targetMonth == selectedMonth) otRecords else emptyList() },
                                                     allPieceRecords = allPieceRecords.ifEmpty { if (targetMonth == selectedMonth) pieceRecords else emptyList() },
                                                     allDeductions = allDeductions.ifEmpty { if (targetMonth == selectedMonth) deductions else emptyList() },
-                                                    festivalBonusesByMonth = festivalBonusesByMonth
+                                                    festivalBonusesByMonth = festivalBonusesByMonth,
+                                                    clearedMonths = clearedMonths
                                                 )
                                                 PdfSlipGenerator.generateAndDownloadPdf(
                                                     context = context,
@@ -503,7 +506,8 @@ fun PieceRateScreen(
                                                 allMonthSettings = allMonthSettings,
                                                 allOtRecords = allOtRecords.ifEmpty { otRecords },
                                                 allPieceRecords = allPieceRecords.ifEmpty { pieceRecords },
-                                                allDeductions = allDeductions.ifEmpty { deductions }
+                                                allDeductions = allDeductions.ifEmpty { deductions },
+                                                clearedMonths = clearedMonths
                                             )
                                             PdfMultiScopeGenerator.generateDateRangeStatementPdf(
                                                 context = context,
@@ -543,7 +547,8 @@ fun PieceRateScreen(
                                                 allOtRecords = allOtRecords.ifEmpty { otRecords },
                                                 allPieceRecords = allPieceRecords.ifEmpty { pieceRecords },
                                                 allDeductions = allDeductions.ifEmpty { deductions },
-                                                festivalBonusesByMonth = festivalBonusesByMonth
+                                                festivalBonusesByMonth = festivalBonusesByMonth,
+                                                clearedMonths = clearedMonths
                                             )
                                             val insights = AnnualAnalyticsAggregator.computeInsights(
                                                 metrics = metrics,
@@ -637,7 +642,8 @@ fun PieceRateScreen(
                             isBnDigits = isBnDigits,
                             onOpenMonth = onSelectMonth,
                             collapsible = true,
-                            initiallyExpanded = false
+                            initiallyExpanded = false,
+                            clearedMonths = clearedMonths
                         )
                     }
                 }

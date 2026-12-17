@@ -30,6 +30,9 @@ interface PersonalExpenseDao {
     @Query("DELETE FROM personal_expenses WHERE id = :id")
     suspend fun deleteById(id: Long)
 
+    @Query("DELETE FROM personal_expenses WHERE yearMonth = :yearMonth")
+    suspend fun deleteByYearMonth(yearMonth: String)
+
     @Query("DELETE FROM personal_expenses")
     suspend fun deleteAll()
 }

@@ -905,5 +905,83 @@ test("Stage 1: personal_expenses, optional leaveCategory/customPayDayOfMonth, an
   await assertSucceeds(expRef.delete());
 });
 
+test("Cleared months subcollection and MONTHLY_SALARY/CLEARED_MONTH tombstones enforce ownership and schema validation", async () => {
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const bobDb = testEnv.authenticatedContext(BOB_UID).firestore();
+  const unauthDb = testEnv.unauthenticatedContext().firestore();
+  const userRef = aliceDb.collection("users").doc(ALICE_UID);
+  const now = Date.now();
+
+  // Valid create, delta query, merge update, and delete by owner
+  const cmRef = userRef.collection("cleared_months").doc("2026-04");
+  await assertSucceeds(
+    cmRef.set({
+      yearMonth: "2026-04",
+      clearedAt: now,
+      updatedAt: now,
+    })
+  );
+  await assertSucceeds(
+    cmRef.set({ clearedAt: now + 50, updatedAt: now + 50 }, { merge: true })
+  );
+  await assertSucceeds(
+    userRef.collection("cleared_months").where("updatedAt", ">", 0).get()
+  );
+
+  // Invalid cleared_months payloads fail
+  await assertFails(
+    userRef.collection("cleared_months").doc("2026-05").set({
+      yearMonth: "2026-05",
+    })
+  );
+  await assertFails(
+    userRef.collection("cleared_months").doc("2026-05").set({
+      yearMonth: "bad",
+      clearedAt: now,
+    })
+  );
+  await assertFails(
+    userRef.collection("cleared_months").doc("2026-05").set({
+      yearMonth: "2026-05",
+      clearedAt: -10,
+    })
+  );
+  await assertFails(
+    userRef.collection("cleared_months").doc("2026-05").set({
+      yearMonth: "2026-05",
+      clearedAt: now,
+      isAdmin: true,
+    })
+  );
+
+  // Cross-user and unauthenticated access denied
+  await assertFails(bobDb.collection("users").doc(ALICE_UID).collection("cleared_months").get());
+  await assertFails(bobDb.collection("users").doc(ALICE_UID).collection("cleared_months").doc("2026-04").delete());
+  await assertFails(unauthDb.collection("users").doc(ALICE_UID).collection("cleared_months").get());
+
+  // MONTHLY_SALARY and CLEARED_MONTH tombstones allowed in deleted_records
+  await assertSucceeds(
+    userRef.collection("deleted_records").doc("MONTHLY_SALARY_2026-04").set({
+      collectionType: "MONTHLY_SALARY",
+      targetId: "2026-04",
+      deletedAt: now,
+      updatedAt: now,
+      expireAt: now + 2592000000,
+    })
+  );
+  await assertSucceeds(
+    userRef.collection("deleted_records").doc("CLEARED_MONTH_2026-04").set({
+      collectionType: "CLEARED_MONTH",
+      targetId: "2026-04",
+      deletedAt: now + 100,
+      updatedAt: now + 100,
+      expireAt: now + 2592000000,
+    })
+  );
+
+  await assertSucceeds(cmRef.delete());
+});
+
+
 
 

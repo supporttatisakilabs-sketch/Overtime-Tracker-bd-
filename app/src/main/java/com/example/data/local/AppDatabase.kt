@@ -5,6 +5,7 @@ import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.sqlite.db.SupportSQLiteDatabase
+import com.example.data.model.ClearedMonth
 import com.example.data.model.DeductionRecord
 import com.example.data.model.FestivalBonusRecord
 import com.example.data.model.MonthlySalarySettings
@@ -26,9 +27,10 @@ import kotlinx.coroutines.launch
         TrashItem::class,
         DeductionRecord::class,
         FestivalBonusRecord::class,
-        PersonalExpenseRecord::class
+        PersonalExpenseRecord::class,
+        ClearedMonth::class
     ],
-    version = 13,
+    version = 14,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -40,6 +42,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun deductionDao(): DeductionDao
     abstract fun festivalBonusDao(): FestivalBonusDao
     abstract fun personalExpenseDao(): PersonalExpenseDao
+    abstract fun clearedMonthDao(): ClearedMonthDao
 
     companion object {
         @Volatile
@@ -358,6 +361,20 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_13_14 = object : androidx.room.migration.Migration(13, 14) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `cleared_months` (
+                        `yearMonth` TEXT NOT NULL,
+                        `clearedAt` INTEGER NOT NULL,
+                        PRIMARY KEY(`yearMonth`)
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
         fun getDatabase(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
                 val instance = Room.databaseBuilder(
@@ -377,7 +394,8 @@ abstract class AppDatabase : RoomDatabase() {
                         MIGRATION_9_10,
                         MIGRATION_10_11,
                         MIGRATION_11_12,
-                        MIGRATION_12_13
+                        MIGRATION_12_13,
+                        MIGRATION_13_14
                     )
                     .addCallback(object : Callback() {
                         override fun onCreate(db: SupportSQLiteDatabase) {

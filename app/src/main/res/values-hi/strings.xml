@@ -1290,4 +1290,36 @@
     <string name="payslip_bonus_status_set_fmt">जोड़ा गया: %1$s</string>
     <string name="payslip_bonus_status_empty">सेट करने के लिए टैप करें</string>
     <string name="payslip_annual_goal_badge_fmt">लक्ष्य: %1$s%%</string>
+
+    <!-- Clear Month Accounts & Restore -->
+    <string name="msg_month_cleared_blocked">इस महीने का हिसाब हटाया गया है। नई प्रविष्टि के लिए प्रोफ़ाइल से रीस्टोर करें।</string>
+    <string name="clear_month_success_toast">%1$s महीने के सभी रिकॉर्ड स्थायी रूप से हटा दिए गए हैं।</string>
+    <string name="clear_month_failed_toast">महीने के रिकॉर्ड हटाए नहीं जा सके। कृपया पुनः प्रयास करें।</string>
+    <string name="restore_month_success_toast">%1$s महीने के लिए प्रोफ़ाइल से वेतन संरचना रीस्टोर हो गई है।</string>
+    <string name="settings_clear_month_title">महीने का हिसाब हटाएं</string>
+    <string name="settings_clear_month_sub">केवल चुने हुए महीने के सभी रिकॉर्ड हटाएं</string>
+    <string name="settings_clear_month_cleared_badge_fmt">%1$d हटाए गए</string>
+    <string name="clear_month_dialog_title">महीने का हिसाब हटाएं</string>
+    <string name="clear_month_dialog_subtitle">हटाने या प्रोफ़ाइल से रीस्टोर करने के लिए साल और महीना चुनें। आपकी प्रोफ़ाइल और अन्य महीने सुरक्षित रहेंगे।</string>
+    <string name="clear_month_year_label">साल चुनें</string>
+    <string name="clear_month_month_label">महीना चुनें</string>
+    <string name="clear_month_preview_title_fmt">%1$s रिकॉर्ड सारांश</string>
+    <string name="clear_month_preview_ot_fmt">ओटी और हाजिरी: %1$d</string>
+    <string name="clear_month_preview_piece_fmt">पीस रेट: %1$d</string>
+    <string name="clear_month_preview_deduction_fmt">कटौती और अग्रिम: %1$d</string>
+    <string name="clear_month_preview_expense_fmt">व्यक्तिगत खर्च: %1$d</string>
+    <string name="clear_month_preview_trash_fmt">ट्रैश आइटम: %1$d</string>
+    <string name="clear_month_preview_snapshot_bonus_yes">मासिक वेतन संरचना और बोनस सहेजा गया है</string>
+    <string name="clear_month_preview_empty">इस महीने में कोई अलग रिकॉर्ड नहीं है (या प्रोफ़ाइल डिफ़ॉल्ट उपयोग हो रहा है)।</string>
+    <string name="clear_month_already_cleared_title">इस महीने का हिसाब हटाया गया है</string>
+    <string name="clear_month_already_cleared_desc">इस महीने की सभी राशि शून्य हैं और रीस्टोर करने तक प्रोफ़ाइल से स्वतः नहीं जुड़ेंगी।</string>
+    <string name="clear_month_confirm_btn">कन्फर्म</string>
+    <string name="clear_month_final_title_fmt">%1$s के सभी रिकॉर्ड हटाएं?</string>
+    <string name="clear_month_final_message_fmt">इससे %1$s का ओटी, हाजिरी, पीस रेट, कटौती, बोनस, व्यक्तिगत खर्च, ट्रैश और मासिक वेतन स्नैपशॉट डिवाइस व क्लाउड से स्थायी रूप से हट जाएगा।\n\nआपकी प्रोफ़ाइल वेतन संरचना और अन्य महीने सुरक्षित रहेंगे।</string>
+    <string name="clear_month_final_delete_btn">सब हटा दें</string>
+    <string name="restore_month_from_profile_btn">प्रोफ़ाइल से वेतन रीस्टोर करें</string>
+    <string name="home_cleared_banner_title">इस महीने का हिसाब हटाया गया है</string>
+    <string name="home_cleared_banner_desc">सभी मान शून्य हैं और प्रोफ़ाइल से स्वतः नहीं लिए जा रहे हैं। आप अभी रीस्टोर कर सकते हैं।</string>
+    <string name="home_cleared_restore_btn">रीस्टोर करें</string>
+    <string name="clear_month_badge_cleared_short">हटाया</string>
 </resources>

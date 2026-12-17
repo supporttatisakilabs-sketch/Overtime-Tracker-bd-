@@ -123,9 +123,17 @@ class OvertimeViewModel(application: Application) : AndroidViewModel(application
         return localizedStr(R.string.msg_past_month_locked)
     }
 
+    private fun clearedMonthBlockedMessage(): String {
+        return localizedStr(R.string.msg_month_cleared_blocked)
+    }
+
     private suspend fun isYearMonthLocked(ym: String): Boolean {
         val settings = repository.getMonthlySalarySettingsOnce(ym)
         return com.example.util.MonthLockPolicy.resolveIsMonthLocked(ym, settings?.isLocked)
+    }
+
+    private suspend fun isYearMonthCleared(ym: String): Boolean {
+        return repository.isMonthClearedOnce(ym)
     }
 
     init {
@@ -457,6 +465,14 @@ class OvertimeViewModel(application: Application) : AndroidViewModel(application
 
     val syncDiagnostics: StateFlow<CloudSyncDiagnosticState> = repository.syncDiagnostics
 
+    val clearedMonths: StateFlow<Set<String>> = repository.getClearedMonthsFlow()
+        .map { list -> list.map { it.yearMonth }.toSet() }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = emptySet()
+        )
+
     private val _hasDismissedModeGuide = MutableStateFlow(repository.hasDismissedModeGuidePref())
     val hasDismissedModeGuide: StateFlow<Boolean> = _hasDismissedModeGuide.asStateFlow()
 
@@ -540,7 +556,7 @@ class OvertimeViewModel(application: Application) : AndroidViewModel(application
         val bonusMap: Map<String, com.example.util.FestivalBonusEntry>
     )
 
-    // Summary calculation state - Reactively combines selectedYearMonth, userProfile, month snapshot settings, OT, piece, deduction records, and festival bonuses
+    // Summary calculation state - Reactively combines selectedYearMonth, userProfile, month snapshot settings, OT, piece, deduction records, festival bonuses, and cleared months
     val monthlySummary = combine(
         _selectedYearMonth,
         combine(
@@ -552,8 +568,9 @@ class OvertimeViewModel(application: Application) : AndroidViewModel(application
         ) { profile, monthSnapshot, otList, pieceList, deductionList ->
             MonthlyFlowBundle(profile, monthSnapshot, otList, pieceList, deductionList, emptyMap())
         },
-        festivalBonusesByMonth
-    ) { yearMonth, bundle, bonusMap ->
+        festivalBonusesByMonth,
+        clearedMonths
+    ) { yearMonth, bundle, bonusMap, clearedSet ->
         val currentCalendarYm = SimpleDateFormat("yyyy-MM", Locale.US).format(Date())
         computeMonthlySummary(
             selectedYearMonth = yearMonth,
@@ -563,7 +580,8 @@ class OvertimeViewModel(application: Application) : AndroidViewModel(application
             otList = bundle.otList,
             pieceList = bundle.pieceList,
             deductionList = bundle.deductionList,
-            festivalBonusEntry = bonusMap[yearMonth]
+            festivalBonusEntry = bonusMap[yearMonth],
+            isMonthCleared = yearMonth in clearedSet
         )
     }.stateIn(
         scope = viewModelScope,
@@ -571,8 +589,83 @@ class OvertimeViewModel(application: Application) : AndroidViewModel(application
         initialValue = MonthlySummaryState()
     )
 
+    val isSelectedMonthCleared: StateFlow<Boolean> = combine(
+        _selectedYearMonth,
+        clearedMonths
+    ) { ym, clearedSet ->
+        ym in clearedSet
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5000),
+        initialValue = false
+    )
+
+    suspend fun getMonthDataCounts(yearMonth: String): com.example.data.repository.MonthDataCounts {
+        return repository.getMonthDataCounts(yearMonth)
+    }
+
+    fun clearMonthData(yearMonth: String, onComplete: (Boolean) -> Unit = {}) {
+        viewModelScope.launch {
+            try {
+                val success = repository.clearMonthData(yearMonth)
+                val formattedYm = LanguageManager.formatYearMonth(yearMonth, userProfile.value.language)
+                if (success) {
+                    _uiMessage.tryEmit(
+                        UiToastEvent(
+                            localizedStr(R.string.clear_month_success_toast, formattedYm),
+                            AppToastType.SUCCESS
+                        )
+                    )
+                } else {
+                    _uiMessage.tryEmit(
+                        UiToastEvent(
+                            localizedStr(R.string.clear_month_failed_toast),
+                            AppToastType.ERROR
+                        )
+                    )
+                }
+                onComplete(success)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e("OvertimeViewModel", "Failed to clear month $yearMonth: ${e.message}", e)
+                _uiMessage.tryEmit(UiToastEvent(localizedStr(R.string.clear_month_failed_toast), AppToastType.ERROR))
+                onComplete(false)
+            }
+        }
+    }
+
+    fun restoreMonthFromProfile(yearMonth: String, onComplete: (Boolean) -> Unit = {}) {
+        viewModelScope.launch {
+            try {
+                val currentCalendarYm = SimpleDateFormat("yyyy-MM", Locale.US).format(Date())
+                val restored = repository.restoreMonthFromProfile(yearMonth, currentCalendarYm)
+                val success = restored != null
+                val formattedYm = LanguageManager.formatYearMonth(yearMonth, userProfile.value.language)
+                if (success) {
+                    _uiMessage.tryEmit(
+                        UiToastEvent(
+                            localizedStr(R.string.restore_month_success_toast, formattedYm),
+                            AppToastType.SUCCESS
+                        )
+                    )
+                }
+                onComplete(success)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e("OvertimeViewModel", "Failed to restore month $yearMonth: ${e.message}", e)
+                onComplete(false)
+            }
+        }
+    }
+
     fun saveFestivalBonus(entry: com.example.util.FestivalBonusEntry) {
         viewModelScope.launch {
+            if (isYearMonthCleared(entry.yearMonth)) {
+                _uiMessage.tryEmit(UiToastEvent(clearedMonthBlockedMessage(), AppToastType.ERROR))
+                return@launch
+            }
             if (isYearMonthLocked(entry.yearMonth)) {
                 _uiMessage.tryEmit(UiToastEvent(lockedMonthMessage(), AppToastType.ERROR))
                 return@launch
@@ -583,6 +676,10 @@ class OvertimeViewModel(application: Application) : AndroidViewModel(application
 
     fun removeFestivalBonus(yearMonth: String) {
         viewModelScope.launch {
+            if (isYearMonthCleared(yearMonth)) {
+                _uiMessage.tryEmit(UiToastEvent(clearedMonthBlockedMessage(), AppToastType.ERROR))
+                return@launch
+            }
             if (isYearMonthLocked(yearMonth)) {
                 _uiMessage.tryEmit(UiToastEvent(lockedMonthMessage(), AppToastType.ERROR))
                 return@launch
@@ -605,6 +702,10 @@ class OvertimeViewModel(application: Application) : AndroidViewModel(application
     fun addDeduction(type: String, date: String, amount: Double, description: String = "") {
         viewModelScope.launch {
             val ym = if (date.length >= 7) date.substring(0, 7) else _selectedYearMonth.value
+            if (isYearMonthCleared(ym)) {
+                _uiMessage.tryEmit(UiToastEvent(clearedMonthBlockedMessage(), AppToastType.ERROR))
+                return@launch
+            }
             if (isYearMonthLocked(ym)) {
                 _uiMessage.tryEmit(UiToastEvent(lockedMonthMessage(), AppToastType.ERROR))
                 return@launch
@@ -625,6 +726,10 @@ class OvertimeViewModel(application: Application) : AndroidViewModel(application
     fun deleteDeduction(id: Long) {
         viewModelScope.launch {
             val existing = repository.getDeductionById(id)
+            if (existing != null && isYearMonthCleared(existing.yearMonth)) {
+                _uiMessage.tryEmit(UiToastEvent(clearedMonthBlockedMessage(), AppToastType.ERROR))
+                return@launch
+            }
             if (existing != null && isYearMonthLocked(existing.yearMonth)) {
                 _uiMessage.tryEmit(UiToastEvent(lockedMonthMessage(), AppToastType.ERROR))
                 return@launch
@@ -635,6 +740,10 @@ class OvertimeViewModel(application: Application) : AndroidViewModel(application
 
     fun moveDeductionToTrash(record: com.example.data.model.DeductionRecord) {
         viewModelScope.launch {
+            if (isYearMonthCleared(record.yearMonth)) {
+                _uiMessage.tryEmit(UiToastEvent(clearedMonthBlockedMessage(), AppToastType.ERROR))
+                return@launch
+            }
             if (isYearMonthLocked(record.yearMonth)) {
                 _uiMessage.tryEmit(UiToastEvent(lockedMonthMessage(), AppToastType.ERROR))
                 return@launch
@@ -655,6 +764,10 @@ class OvertimeViewModel(application: Application) : AndroidViewModel(application
             if (safeAmount <= 0.0) return@launch
             val cleanDate = date.trim()
             val ym = if (cleanDate.length >= 7) cleanDate.substring(0, 7) else _selectedYearMonth.value
+            if (isYearMonthCleared(ym)) {
+                _uiMessage.tryEmit(UiToastEvent(clearedMonthBlockedMessage(), AppToastType.ERROR))
+                return@launch
+            }
             val existing = if (id > 0L) repository.getPersonalExpenseById(id) else null
             val now = System.currentTimeMillis()
             val record = PersonalExpenseRecord(
@@ -673,6 +786,11 @@ class OvertimeViewModel(application: Application) : AndroidViewModel(application
 
     fun deletePersonalExpense(id: Long) {
         viewModelScope.launch {
+            val existing = repository.getPersonalExpenseById(id)
+            if (existing != null && isYearMonthCleared(existing.yearMonth)) {
+                _uiMessage.tryEmit(UiToastEvent(clearedMonthBlockedMessage(), AppToastType.ERROR))
+                return@launch
+            }
             repository.deletePersonalExpense(id)
         }
     }
@@ -768,7 +886,7 @@ class OvertimeViewModel(application: Application) : AndroidViewModel(application
             // Freeze past months (and immediate previous month) using previous baseline BEFORE updating UserProfile
             repository.autoFinalizePastMonthSnapshots(currentCalendarYm, autoSync = false)
             val prevYm = com.example.util.MonthLockPolicy.getPreviousCalendarYearMonth()
-            if (prevYm < currentCalendarYm) {
+            if (prevYm < currentCalendarYm && !repository.isMonthClearedOnce(prevYm)) {
                 val shouldLockPrev = com.example.util.MonthLockPolicy.resolveIsMonthLocked(prevYm, null)
                 repository.freezeMonthSnapshotIfMissing(
                     ym = prevYm,
@@ -785,24 +903,30 @@ class OvertimeViewModel(application: Application) : AndroidViewModel(application
             }
 
             // Profile edits apply strictly to the running calendar month (and future default template),
-            // leaving all past months and already-customized future months untouched.
-            val existingRunningYm = repository.getMonthlySalarySettingsOnce(currentCalendarYm)
-            val now = System.currentTimeMillis()
-            val otRate = LaborLawCalculator.getHourlyOtRate(updated)
-            val snapshot = buildRunningMonthProfileUpdatedSnapshot(
-                currentCalendarYm = currentCalendarYm,
-                updatedProfile = updated,
-                existingRunningSnapshot = existingRunningYm,
-                nowMillis = now
-            )
-            repository.saveMonthlySalarySettings(snapshot, autoSync = false)
-            repository.updateRunningMonthOvertimeRates(currentCalendarYm, otRate, autoSync = false)
+            // leaving all past months, already-customized future months, and cleared months untouched.
+            if (!repository.isMonthClearedOnce(currentCalendarYm)) {
+                val existingRunningYm = repository.getMonthlySalarySettingsOnce(currentCalendarYm)
+                val now = System.currentTimeMillis()
+                val otRate = LaborLawCalculator.getHourlyOtRate(updated)
+                val snapshot = buildRunningMonthProfileUpdatedSnapshot(
+                    currentCalendarYm = currentCalendarYm,
+                    updatedProfile = updated,
+                    existingRunningSnapshot = existingRunningYm,
+                    nowMillis = now
+                )
+                repository.saveMonthlySalarySettings(snapshot, autoSync = false)
+                repository.updateRunningMonthOvertimeRates(currentCalendarYm, otRate, autoSync = false)
+            }
             repository.triggerPendingSync()
         }
     }
 
     fun setMonthLockStatus(yearMonth: String, isLocked: Boolean) {
         viewModelScope.launch {
+            if (isYearMonthCleared(yearMonth)) {
+                _uiMessage.tryEmit(UiToastEvent(clearedMonthBlockedMessage(), AppToastType.ERROR))
+                return@launch
+            }
             repository.setMonthLockStatus(yearMonth, isLocked)
             val msg = if (isLocked) {
                 localizedStr(R.string.msg_month_locked_toast)
@@ -831,12 +955,20 @@ class OvertimeViewModel(application: Application) : AndroidViewModel(application
     ) {
         viewModelScope.launch {
             val ym = if (date.length >= 7) date.substring(0, 7) else _selectedYearMonth.value
+            if (isYearMonthCleared(ym)) {
+                _uiMessage.tryEmit(UiToastEvent(clearedMonthBlockedMessage(), AppToastType.ERROR))
+                return@launch
+            }
             if (isYearMonthLocked(ym)) {
                 _uiMessage.tryEmit(UiToastEvent(lockedMonthMessage(), AppToastType.ERROR))
                 return@launch
             }
             if (id != 0L) {
                 val existingRecord = repository.getOvertimeById(id)
+                if (existingRecord != null && isYearMonthCleared(existingRecord.yearMonth)) {
+                    _uiMessage.tryEmit(UiToastEvent(clearedMonthBlockedMessage(), AppToastType.ERROR))
+                    return@launch
+                }
                 if (existingRecord != null && isYearMonthLocked(existingRecord.yearMonth)) {
                     _uiMessage.tryEmit(UiToastEvent(lockedMonthMessage(), AppToastType.ERROR))
                     return@launch
@@ -882,6 +1014,10 @@ class OvertimeViewModel(application: Application) : AndroidViewModel(application
     fun deleteOvertime(id: Long) {
         viewModelScope.launch {
             val existing = repository.getOvertimeById(id)
+            if (existing != null && isYearMonthCleared(existing.yearMonth)) {
+                _uiMessage.tryEmit(UiToastEvent(clearedMonthBlockedMessage(), AppToastType.ERROR))
+                return@launch
+            }
             if (existing != null && isYearMonthLocked(existing.yearMonth)) {
                 _uiMessage.tryEmit(UiToastEvent(lockedMonthMessage(), AppToastType.ERROR))
                 return@launch
@@ -899,6 +1035,10 @@ class OvertimeViewModel(application: Application) : AndroidViewModel(application
     ) {
         viewModelScope.launch {
             val ym = if (date.length >= 7) date.substring(0, 7) else _selectedYearMonth.value
+            if (isYearMonthCleared(ym)) {
+                _uiMessage.tryEmit(UiToastEvent(clearedMonthBlockedMessage(), AppToastType.ERROR))
+                return@launch
+            }
             if (isYearMonthLocked(ym)) {
                 _uiMessage.tryEmit(UiToastEvent(lockedMonthMessage(), AppToastType.ERROR))
                 return@launch
@@ -922,6 +1062,10 @@ class OvertimeViewModel(application: Application) : AndroidViewModel(application
     fun deletePieceRate(id: Long) {
         viewModelScope.launch {
             val existing = repository.getPieceRateById(id)
+            if (existing != null && isYearMonthCleared(existing.yearMonth)) {
+                _uiMessage.tryEmit(UiToastEvent(clearedMonthBlockedMessage(), AppToastType.ERROR))
+                return@launch
+            }
             if (existing != null && isYearMonthLocked(existing.yearMonth)) {
                 _uiMessage.tryEmit(UiToastEvent(lockedMonthMessage(), AppToastType.ERROR))
                 return@launch
@@ -932,6 +1076,10 @@ class OvertimeViewModel(application: Application) : AndroidViewModel(application
 
     fun moveOtToTrash(record: OvertimeRecord) {
         viewModelScope.launch {
+            if (isYearMonthCleared(record.yearMonth)) {
+                _uiMessage.tryEmit(UiToastEvent(clearedMonthBlockedMessage(), AppToastType.ERROR))
+                return@launch
+            }
             if (isYearMonthLocked(record.yearMonth)) {
                 _uiMessage.tryEmit(UiToastEvent(lockedMonthMessage(), AppToastType.ERROR))
                 return@launch
@@ -942,6 +1090,10 @@ class OvertimeViewModel(application: Application) : AndroidViewModel(application
 
     fun movePieceToTrash(record: PieceRateRecord) {
         viewModelScope.launch {
+            if (isYearMonthCleared(record.yearMonth)) {
+                _uiMessage.tryEmit(UiToastEvent(clearedMonthBlockedMessage(), AppToastType.ERROR))
+                return@launch
+            }
             if (isYearMonthLocked(record.yearMonth)) {
                 _uiMessage.tryEmit(UiToastEvent(lockedMonthMessage(), AppToastType.ERROR))
                 return@launch
@@ -958,6 +1110,10 @@ class OvertimeViewModel(application: Application) : AndroidViewModel(application
                 "ADVANCE", "APON_BAZAR", "DEDUCTION" -> item.toDeductionRecord()?.yearMonth
                 else -> null
             } ?: if (item.date.length >= 7) item.date.substring(0, 7) else null
+            if (ym != null && isYearMonthCleared(ym)) {
+                _uiMessage.tryEmit(UiToastEvent(clearedMonthBlockedMessage(), AppToastType.ERROR))
+                return@launch
+            }
             if (ym != null && isYearMonthLocked(ym)) {
                 _uiMessage.tryEmit(UiToastEvent(lockedMonthMessage(), AppToastType.ERROR))
                 return@launch
@@ -991,6 +1147,10 @@ class OvertimeViewModel(application: Application) : AndroidViewModel(application
     fun updateTargetHours(target: Double) {
         viewModelScope.launch {
             val targetYm = _selectedYearMonth.value
+            if (isYearMonthCleared(targetYm)) {
+                _uiMessage.tryEmit(UiToastEvent(clearedMonthBlockedMessage(), AppToastType.ERROR))
+                return@launch
+            }
             if (isYearMonthLocked(targetYm)) {
                 _uiMessage.tryEmit(UiToastEvent(lockedMonthMessage(), AppToastType.ERROR))
                 return@launch
@@ -1387,8 +1547,24 @@ class OvertimeViewModel(application: Application) : AndroidViewModel(application
 
 internal fun resolveEffectiveMonthProfile(
     profile: UserProfile,
-    monthSnapshot: MonthlySalarySettings?
+    monthSnapshot: MonthlySalarySettings?,
+    isMonthCleared: Boolean = false
 ): UserProfile {
+    if (isMonthCleared) {
+        return profile.copy(
+            isCustomSalary = false,
+            basicSalary = 0.0,
+            houseRent = 0.0,
+            medicalAllowance = 0.0,
+            conveyanceAllowance = 0.0,
+            foodAllowance = 0.0,
+            attendanceBonus = 0.0,
+            nightBillRate = 0.0,
+            tiffinBillRate = 0.0,
+            customOtRate = 0.0,
+            monthlyOtTargetHours = 0.0
+        )
+    }
     if (monthSnapshot == null) return profile
     val snapshotHasAnyIdentity = monthSnapshot.userName.isNotBlank() ||
         monthSnapshot.companyName.isNotBlank() ||
@@ -1533,8 +1709,16 @@ internal fun computeMonthlySummary(
     otList: List<OvertimeRecord>,
     pieceList: List<PieceRateRecord>,
     deductionList: List<DeductionRecord>,
-    festivalBonusEntry: com.example.util.FestivalBonusEntry? = null
+    festivalBonusEntry: com.example.util.FestivalBonusEntry? = null,
+    isMonthCleared: Boolean = false
 ): MonthlySummaryState {
+    if (isMonthCleared) {
+        val isLocked = com.example.util.MonthLockPolicy.resolveIsMonthLocked(selectedYearMonth, monthSnapshot?.isLocked)
+        return MonthlySummaryState(
+            isLocked = isLocked,
+            isMonthCleared = true
+        )
+    }
     val isRunningOrFutureMonth = selectedYearMonth >= currentCalendarYm
     val hasSnapshot = monthSnapshot != null
 
@@ -1732,7 +1916,8 @@ internal fun computeMonthlySummary(
         foodAllowance = effFood,
         isCustomSalary = isCustom,
         customOtRate = effCustomOtRate,
-        isLocked = isLocked
+        isLocked = isLocked,
+        isMonthCleared = false
     )
 }
 
@@ -1789,7 +1974,8 @@ data class MonthlySummaryState(
     val foodAllowance: Double = 0.0,
     val isCustomSalary: Boolean = false,
     val customOtRate: Double = 0.0,
-    val isLocked: Boolean = false
+    val isLocked: Boolean = false,
+    val isMonthCleared: Boolean = false
 )
 
 data class TargetBreakdown(

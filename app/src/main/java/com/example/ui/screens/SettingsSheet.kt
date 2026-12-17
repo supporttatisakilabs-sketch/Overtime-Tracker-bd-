@@ -43,6 +43,7 @@ import androidx.compose.material.icons.filled.CloudDone
 import androidx.compose.material.icons.filled.DeleteForever
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.ErrorOutline
+import androidx.compose.material.icons.filled.EventBusy
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Shield
@@ -87,6 +88,7 @@ import coil.compose.AsyncImage
 import com.example.BuildConfig
 import com.example.R
 import com.example.data.model.UserProfile
+import com.example.data.repository.MonthDataCounts
 import com.example.ui.components.AutoFitSingleLineText
 import com.example.ui.theme.SuccessGreen
 import com.example.util.AppCustomizeManager
@@ -102,6 +104,9 @@ import com.example.util.PrivacySecurityManager
 import com.example.util.StealthCoverType
 import com.example.util.SyncFailureCategory
 import com.google.firebase.auth.FirebaseUser
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 @Composable
 fun SettingsSheet(
@@ -124,6 +129,11 @@ fun SettingsSheet(
     onOpenTrash: () -> Unit,
     onRequestDeleteAll: () -> Unit,
     onTestStealthCover: () -> Unit = {},
+    selectedYearMonth: String = SimpleDateFormat("yyyy-MM", Locale.US).format(Date()),
+    clearedMonths: Set<String> = emptySet(),
+    onLoadMonthDataCounts: suspend (String) -> MonthDataCounts = { MonthDataCounts(it) },
+    onClearMonthData: (yearMonth: String, onResult: (Boolean) -> Unit) -> Unit = { _, cb -> cb(true) },
+    onRestoreMonthFromProfile: (yearMonth: String, onResult: (Boolean) -> Unit) -> Unit = { _, cb -> cb(true) },
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
@@ -139,17 +149,20 @@ fun SettingsSheet(
     var showPrivacySecurityDialog by remember { mutableStateOf(false) }
     var showAppCustomizeScreen by remember { mutableStateOf(false) }
     var isAppCustomizeDialogOpen by remember { mutableStateOf(false) }
+    var showClearMonthDialog by remember { mutableStateOf(false) }
 
-    LaunchedEffect(showPrivacySecurityDialog, showAppCustomizeScreen, isAppCustomizeDialogOpen) {
+    LaunchedEffect(showPrivacySecurityDialog, showAppCustomizeScreen, isAppCustomizeDialogOpen, showClearMonthDialog) {
         onWindowDialogVisibilityChanged(
-            showPrivacySecurityDialog || (showAppCustomizeScreen && isAppCustomizeDialogOpen)
+            showPrivacySecurityDialog ||
+                showClearMonthDialog ||
+                (showAppCustomizeScreen && isAppCustomizeDialogOpen)
         )
     }
     DisposableEffect(Unit) {
         onDispose { onWindowDialogVisibilityChanged(false) }
     }
 
-    BackHandler(enabled = !hasBlockingDialogOpen && !showPrivacySecurityDialog && !showAppCustomizeScreen) {
+    BackHandler(enabled = !hasBlockingDialogOpen && !showPrivacySecurityDialog && !showAppCustomizeScreen && !showClearMonthDialog) {
         onDismiss()
     }
 
@@ -366,7 +379,101 @@ fun SettingsSheet(
                             border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.35f)),
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Box(modifier = Modifier.padding(10.dp)) {
+                            Column(
+                                modifier = Modifier.padding(10.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Surface(
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.65f),
+                                    border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.35f)),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(min = 52.dp)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .testTag("settings_clear_month_button")
+                                        .clickable { showClearMonthDialog = true }
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 12.dp, vertical = 9.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .padding(end = 8.dp)
+                                        ) {
+                                            Surface(
+                                                shape = RoundedCornerShape(8.dp),
+                                                color = MaterialTheme.colorScheme.error.copy(alpha = 0.12f),
+                                                modifier = Modifier.size(32.dp)
+                                            ) {
+                                                Box(contentAlignment = Alignment.Center) {
+                                                    Icon(
+                                                        imageVector = Icons.Default.EventBusy,
+                                                        contentDescription = null,
+                                                        tint = MaterialTheme.colorScheme.error,
+                                                        modifier = Modifier.size(17.dp)
+                                                    )
+                                                }
+                                            }
+                                            Spacer(modifier = Modifier.width(10.dp))
+                                            Column(
+                                                modifier = Modifier.weight(1f),
+                                                verticalArrangement = Arrangement.spacedBy(1.5.dp)
+                                            ) {
+                                                AutoFitSingleLineText(
+                                                    text = stringResource(R.string.settings_clear_month_title),
+                                                    color = MaterialTheme.colorScheme.error,
+                                                    fontWeight = FontWeight.Bold,
+                                                    maxFontSize = 13.sp,
+                                                    minFontSize = 10.sp
+                                                )
+                                                Text(
+                                                    text = stringResource(R.string.settings_clear_month_sub),
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    fontSize = 11.sp,
+                                                    lineHeight = 14.sp,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                            }
+                                        }
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            if (clearedMonths.isNotEmpty()) {
+                                                Surface(
+                                                    shape = RoundedCornerShape(5.dp),
+                                                    color = MaterialTheme.colorScheme.error
+                                                ) {
+                                                    AutoFitSingleLineText(
+                                                        text = stringResource(R.string.settings_clear_month_cleared_badge_fmt, clearedMonths.size),
+                                                        color = MaterialTheme.colorScheme.onError,
+                                                        maxFontSize = 9.5.sp,
+                                                        minFontSize = 8.sp,
+                                                        fontWeight = FontWeight.Bold,
+                                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.5.dp)
+                                                    )
+                                                }
+                                                Spacer(modifier = Modifier.width(6.dp))
+                                            }
+                                            Icon(
+                                                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                                contentDescription = null,
+                                                tint = MaterialTheme.colorScheme.error.copy(alpha = 0.8f),
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        }
+                                    }
+                                }
+
+                                HorizontalDivider(
+                                    thickness = 0.6.dp,
+                                    color = MaterialTheme.colorScheme.error.copy(alpha = 0.22f)
+                                )
+
                                 OutlinedButton(
                                     onClick = onRequestDeleteAll,
                                     modifier = Modifier
@@ -791,6 +898,22 @@ fun SettingsSheet(
                 onUpdateCustomPayDay = onUpdateCustomPayDay,
                 onWindowDialogVisibilityChanged = { isAppCustomizeDialogOpen = it },
                 onBack = { showAppCustomizeScreen = false }
+            )
+        }
+
+        if (showClearMonthDialog) {
+            ClearMonthAccountDialog(
+                initialYearMonth = selectedYearMonth,
+                effectiveLang = effectiveLang,
+                clearedMonths = clearedMonths,
+                onLoadMonthDataCounts = onLoadMonthDataCounts,
+                onClearMonthData = { ym, cb ->
+                    onClearMonthData(ym) { ok ->
+                        cb(ok)
+                    }
+                },
+                onRestoreMonthFromProfile = onRestoreMonthFromProfile,
+                onDismiss = { showClearMonthDialog = false }
             )
         }
     }

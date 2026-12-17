@@ -33,6 +33,7 @@ import coil.compose.AsyncImage
 import com.example.R
 import com.example.data.model.TrashItem
 import com.example.data.model.UserProfile
+import com.example.data.repository.MonthDataCounts
 import com.example.ui.components.AutoFitSingleLineText
 import com.example.ui.theme.SuccessGreen
 import com.example.util.AppToastManager
@@ -44,6 +45,9 @@ import com.example.util.PaydayCountdownResult
 import com.example.util.ResponsiveUtils
 import com.example.util.SalaryOnboardingPolicy
 import com.google.firebase.auth.FirebaseUser
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 @Composable
 fun ProfileScreen(
@@ -76,7 +80,12 @@ fun ProfileScreen(
     onConsumeNavigationAction: () -> Unit = {},
     paydayCountdown: PaydayCountdownResult? = null,
     onStealthTestCover: () -> Unit = {},
-    signInRestoreCompletedTick: Int = 0
+    signInRestoreCompletedTick: Int = 0,
+    selectedYearMonth: String = SimpleDateFormat("yyyy-MM", Locale.US).format(Date()),
+    clearedMonths: Set<String> = emptySet(),
+    onLoadMonthDataCounts: suspend (String) -> MonthDataCounts = { MonthDataCounts(it) },
+    onClearMonthData: (yearMonth: String, onResult: (Boolean) -> Unit) -> Unit = { _, cb -> cb(true) },
+    onRestoreMonthFromProfile: (yearMonth: String, onResult: (Boolean) -> Unit) -> Unit = { _, cb -> cb(true) }
 ) {
     val context = LocalContext.current
     val localizedCtx = remember(context, effectiveLang) {
@@ -738,6 +747,11 @@ fun ProfileScreen(
                 onOpenTrash = { showTrashDialog = true },
                 onRequestDeleteAll = { showDeleteAllConfirmDialog = true },
                 onTestStealthCover = onStealthTestCover,
+                selectedYearMonth = selectedYearMonth,
+                clearedMonths = clearedMonths,
+                onLoadMonthDataCounts = onLoadMonthDataCounts,
+                onClearMonthData = onClearMonthData,
+                onRestoreMonthFromProfile = onRestoreMonthFromProfile,
                 onDismiss = { showSettingsDialog = false }
             )
         }

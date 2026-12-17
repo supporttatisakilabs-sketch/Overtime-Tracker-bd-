@@ -103,7 +103,8 @@ fun AnnualAnalyticsChartCard(
     onOpenMonth: (String) -> Unit,
     modifier: Modifier = Modifier,
     collapsible: Boolean = false,
-    initiallyExpanded: Boolean = true
+    initiallyExpanded: Boolean = true,
+    clearedMonths: Set<String> = emptySet()
 ) {
     val context = LocalContext.current
     val spacing = ResponsiveUtils.rememberAppSpacing()
@@ -137,7 +138,8 @@ fun AnnualAnalyticsChartCard(
         allOtRecords,
         allPieceRecords,
         allDeductions,
-        festivalBonusesByMonth
+        festivalBonusesByMonth,
+        clearedMonths
     ) {
         AnnualAnalyticsAggregator.aggregateYear(
             targetYear = yearStr,
@@ -147,7 +149,8 @@ fun AnnualAnalyticsChartCard(
             allOtRecords = allOtRecords,
             allPieceRecords = allPieceRecords,
             allDeductions = allDeductions,
-            festivalBonusesByMonth = festivalBonusesByMonth
+            festivalBonusesByMonth = festivalBonusesByMonth,
+            clearedMonths = clearedMonths
         )
     }
 

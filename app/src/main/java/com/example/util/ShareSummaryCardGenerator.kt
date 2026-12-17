@@ -175,13 +175,35 @@ object ShareSummaryCardGenerator {
         todayDateStr: String = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()),
         customStartDate: String? = null,
         customEndDate: String? = null,
-        allMonthSettings: List<com.example.data.model.MonthlySalarySettings> = emptyList()
+        allMonthSettings: List<com.example.data.model.MonthlySalarySettings> = emptyList(),
+        clearedMonths: Set<String> = emptySet()
     ): ShareSummaryCardData {
         val company = summary.companyName.ifBlank { profile.companyName }.ifBlank { defaultCompanyName }
         val worker = summary.userName.ifBlank { profile.userName }
         val designation = summary.designation.ifBlank { profile.designation }
 
         if (period == ShareCardPeriod.MONTHLY) {
+            val isMonthCleared = selectedMonth in clearedMonths || summary.isMonthCleared
+            if (isMonthCleared) {
+                return ShareSummaryCardData(
+                    period = period,
+                    companyName = company,
+                    workerName = worker,
+                    designation = designation,
+                    periodLabel = LanguageManager.formatYearMonth(selectedMonth, langTag),
+                    workDays = 0,
+                    otHours = 0.0,
+                    otAmount = 0.0,
+                    nightCount = 0,
+                    tiffinCount = 0,
+                    allowancesAndExtras = 0.0,
+                    pieceAmount = 0.0,
+                    bonusAmount = 0.0,
+                    deductionAmount = 0.0,
+                    headlineAmount = 0.0,
+                    hasEntries = false
+                )
+            }
             val workDays = otRecords.count { it.shiftType != "ABSENT" && it.shiftType != "LEAVE" }
             val extras = summary.nightBillTotal + summary.tiffinBillTotal
             val bonuses = summary.attendanceBonus + summary.festivalBonus
@@ -218,15 +240,18 @@ object ShareSummaryCardGenerator {
 
         val weeklyOt = otRecords.filter { rec ->
             val key = LeaveBalanceAndHolidayCalculator.normalizeDateKey(rec.date)
-            key.isNotEmpty() && key in startStr..endStr
+            val recYm = key.take(7).ifBlank { rec.yearMonth }
+            key.isNotEmpty() && key in startStr..endStr && recYm !in clearedMonths
         }
         val weeklyPiece = pieceRecords.filter { rec ->
             val key = LeaveBalanceAndHolidayCalculator.normalizeDateKey(rec.date)
-            key.isNotEmpty() && key in startStr..endStr
+            val recYm = key.take(7).ifBlank { rec.yearMonth }
+            key.isNotEmpty() && key in startStr..endStr && recYm !in clearedMonths
         }
         val weeklyDed = deductions.filter { rec ->
             val key = LeaveBalanceAndHolidayCalculator.normalizeDateKey(rec.date)
-            key.isNotEmpty() && key in startStr..endStr
+            val recYm = key.take(7).ifBlank { rec.yearMonth }
+            key.isNotEmpty() && key in startStr..endStr && recYm !in clearedMonths
         }
 
         val settingsByYm = allMonthSettings.associateBy { it.yearMonth }

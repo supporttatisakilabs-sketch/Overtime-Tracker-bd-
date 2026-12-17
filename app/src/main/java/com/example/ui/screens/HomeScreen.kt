@@ -103,9 +103,13 @@ fun HomeScreen(
     personalExpenses: List<PersonalExpenseRecord> = emptyList(),
     onUpdateCustomPayDay: (Int) -> Unit = {},
     onSavePersonalExpense: (id: Long, category: String, date: String, amount: Double, note: String) -> Unit = { _, _, _, _, _ -> },
-    onDeletePersonalExpense: (Long) -> Unit = {}
+    onDeletePersonalExpense: (Long) -> Unit = {},
+    onRestoreMonthFromProfile: () -> Unit = {}
 ) {
     val context = LocalContext.current
+    val localizedCtx = remember(context, effectiveLang) {
+        LanguageManager.getLocalizedContext(context, effectiveLang)
+    }
     val isBnDigits = LanguageManager.isBengaliDigits(effectiveLang)
 
     val initialShowPayday = remember { AppCustomizeManager.getShowPaydayCountdown(context) }
@@ -279,9 +283,93 @@ fun HomeScreen(
                 }
             }
 
+            // Cleared Month Warning Banner (Explicit Restore from Profile)
+            if (summary.isMonthCleared) {
+                item(key = "home_cleared_month_banner") {
+                    Surface(
+                        shape = RoundedCornerShape(spacing.cardRadius),
+                        color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.55f),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.45f)),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("home_cleared_month_banner")
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(spacing.cardPadding),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.Top,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Surface(
+                                    shape = RoundedCornerShape(9.dp),
+                                    color = MaterialTheme.colorScheme.error.copy(alpha = 0.14f),
+                                    modifier = Modifier.size(34.dp)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            imageVector = Icons.Default.EventBusy,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.error,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                }
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.home_cleared_banner_title),
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onErrorContainer
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.home_cleared_banner_desc),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.88f),
+                                        lineHeight = 16.sp
+                                    )
+                                }
+                            }
+                            Button(
+                                onClick = onRestoreMonthFromProfile,
+                                shape = RoundedCornerShape(10.dp),
+                                contentPadding = spacing.compactButtonContentPadding,
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = MaterialTheme.colorScheme.error,
+                                    contentColor = MaterialTheme.colorScheme.onError
+                                ),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
+                                    .testTag("home_restore_month_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Restore,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(17.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                AutoFitSingleLineText(
+                                    text = stringResource(R.string.home_cleared_restore_btn),
+                                    fontWeight = FontWeight.Bold,
+                                    maxFontSize = 13.sp,
+                                    minFontSize = 10.sp
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
             // Lock Status / Grace Period Banner for Past Months
             val currentCalendarYm = SimpleDateFormat("yyyy-MM", Locale.US).format(Date())
-            if (selectedMonth < currentCalendarYm) {
+            if (selectedMonth < currentCalendarYm && !summary.isMonthCleared) {
                 item {
                     PastMonthLockBanner(
                         selectedMonth = selectedMonth,
@@ -481,7 +569,7 @@ fun HomeScreen(
                                 )
                             }
 
-                            if (!summary.isLocked) {
+                            if (!summary.isLocked && !summary.isMonthCleared) {
                                 TextButton(
                                     onClick = onEditTargetClick,
                                     contentPadding = spacing.compactButtonContentPadding,
@@ -1144,7 +1232,11 @@ fun HomeScreen(
                                 .heightIn(min = spacing.minTouchTarget)
                                 .clip(RoundedCornerShape(spacing.subCardRadius))
                                 .clickable {
-                                    if (summary.isLocked) showLockedInfoDialog = true else onQuickAddOtClick()
+                                    when {
+                                        summary.isMonthCleared -> AppToastManager.showError(localizedCtx.getString(R.string.msg_month_cleared_blocked))
+                                        summary.isLocked -> showLockedInfoDialog = true
+                                        else -> onQuickAddOtClick()
+                                    }
                                 }
                                 .testTag("quick_add_ot_button")
                         ) {
@@ -1199,7 +1291,11 @@ fun HomeScreen(
                                 .heightIn(min = spacing.minTouchTarget)
                                 .clip(RoundedCornerShape(spacing.subCardRadius))
                                 .clickable {
-                                    if (summary.isLocked) showLockedInfoDialog = true else showAdvanceDialog = true
+                                    when {
+                                        summary.isMonthCleared -> AppToastManager.showError(localizedCtx.getString(R.string.msg_month_cleared_blocked))
+                                        summary.isLocked -> showLockedInfoDialog = true
+                                        else -> showAdvanceDialog = true
+                                    }
                                 }
                                 .testTag("add_advance_button")
                         ) {
@@ -1254,7 +1350,11 @@ fun HomeScreen(
                                 .heightIn(min = spacing.minTouchTarget)
                                 .clip(RoundedCornerShape(spacing.subCardRadius))
                                 .clickable {
-                                    if (summary.isLocked) showLockedInfoDialog = true else showAponBazarDialog = true
+                                    when {
+                                        summary.isMonthCleared -> AppToastManager.showError(localizedCtx.getString(R.string.msg_month_cleared_blocked))
+                                        summary.isLocked -> showLockedInfoDialog = true
+                                        else -> showAponBazarDialog = true
+                                    }
                                 }
                                 .testTag("add_apon_bazar_button")
                         ) {
@@ -1980,8 +2080,12 @@ fun HomeScreen(
                         expenses = personalExpenses,
                         isBnDigits = isBnDigits,
                         onAddClick = {
-                            editingPersonalExpense = null
-                            showPersonalExpenseSheet = true
+                            if (summary.isMonthCleared) {
+                                AppToastManager.showError(localizedCtx.getString(R.string.msg_month_cleared_blocked))
+                            } else {
+                                editingPersonalExpense = null
+                                showPersonalExpenseSheet = true
+                            }
                         },
                         onEditClick = { item ->
                             editingPersonalExpense = item

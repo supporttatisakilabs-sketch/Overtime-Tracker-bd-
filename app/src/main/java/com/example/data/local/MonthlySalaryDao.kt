@@ -27,6 +27,9 @@ interface MonthlySalaryDao {
     @Query("UPDATE monthly_salary_settings SET isLocked = :isLocked, lockedAt = :lockedAt, updatedAt = :updatedAt WHERE yearMonth = :yearMonth")
     suspend fun updateLockStatus(yearMonth: String, isLocked: Boolean, lockedAt: Long, updatedAt: Long)
 
+    @Query("DELETE FROM monthly_salary_settings WHERE yearMonth = :yearMonth")
+    suspend fun deleteByYearMonth(yearMonth: String)
+
     @Query("DELETE FROM monthly_salary_settings")
     suspend fun deleteAll()
 }

@@ -17,6 +17,9 @@ interface PieceRateDao {
     @Query("SELECT * FROM piece_rate_records WHERE yearMonth = :yearMonth ORDER BY date DESC, id DESC")
     fun getPieceRecordsByMonth(yearMonth: String): Flow<List<PieceRateRecord>>
 
+    @Query("SELECT * FROM piece_rate_records WHERE yearMonth = :yearMonth ORDER BY date DESC, id DESC")
+    suspend fun getPieceRecordsByMonthOnce(yearMonth: String): List<PieceRateRecord>
+
     @Query("SELECT * FROM piece_rate_records WHERE id = :id LIMIT 1")
     suspend fun getPieceRecordById(id: Long): PieceRateRecord?
 
@@ -46,6 +49,9 @@ interface PieceRateDao {
 
     @Query("SELECT DISTINCT yearMonth FROM piece_rate_records ORDER BY yearMonth ASC")
     suspend fun getAllYearMonths(): List<String>
+
+    @Query("DELETE FROM piece_rate_records WHERE yearMonth = :yearMonth")
+    suspend fun deleteByYearMonth(yearMonth: String)
 
     @Query("DELETE FROM piece_rate_records")
     suspend fun deleteAllPieceRecords()

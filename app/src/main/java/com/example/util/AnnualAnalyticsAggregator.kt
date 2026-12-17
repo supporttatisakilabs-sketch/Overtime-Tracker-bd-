@@ -57,7 +57,8 @@ object AnnualAnalyticsAggregator {
         allOtRecords: List<OvertimeRecord>,
         allPieceRecords: List<PieceRateRecord>,
         allDeductions: List<DeductionRecord>,
-        festivalBonusesByMonth: Map<String, FestivalBonusEntry>
+        festivalBonusesByMonth: Map<String, FestivalBonusEntry>,
+        clearedMonths: Set<String> = emptySet()
     ): List<AnnualMonthMetric> {
         val settingsByYm = allMonthSettings.associateBy { it.yearMonth }
         val otByYm = allOtRecords.groupBy { it.yearMonth }
@@ -66,6 +67,18 @@ object AnnualAnalyticsAggregator {
 
         return (1..12).map { monthNum ->
             val ym = String.format(Locale.US, "%s-%02d", targetYear, monthNum)
+            if (ym in clearedMonths) {
+                return@map AnnualMonthMetric(
+                    monthNumber = monthNum,
+                    yearMonth = ym,
+                    otHours = 0.0,
+                    otAmount = 0.0,
+                    totalIncome = 0.0,
+                    festivalBonus = 0.0,
+                    workDays = 0,
+                    hasActivity = false
+                )
+            }
             val otList = otByYm[ym].orEmpty()
             val pieceList = pieceByYm[ym].orEmpty()
             val dedList = dedByYm[ym].orEmpty()
@@ -99,7 +112,8 @@ object AnnualAnalyticsAggregator {
                     otList = otList,
                     pieceList = pieceList,
                     deductionList = dedList,
-                    festivalBonusEntry = bonusEntry
+                    festivalBonusEntry = bonusEntry,
+                    isMonthCleared = false
                 )
                 val workDays = otList.count {
                     it.shiftType != "ABSENT" && it.shiftType != "LEAVE"

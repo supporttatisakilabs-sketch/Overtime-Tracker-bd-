@@ -103,7 +103,8 @@ fun ShareSummaryCardBottomSheet(
     allOtRecords: List<OvertimeRecord> = otRecords,
     allPieceRecords: List<PieceRateRecord> = pieceRecords,
     allDeductions: List<DeductionRecord> = deductions,
-    allMonthSettings: List<MonthlySalarySettings> = emptyList()
+    allMonthSettings: List<MonthlySalarySettings> = emptyList(),
+    clearedMonths: Set<String> = emptySet()
 ) {
     val context = LocalContext.current
     val spacing = ResponsiveUtils.rememberAppSpacing()
@@ -154,7 +155,8 @@ fun ShareSummaryCardBottomSheet(
         resolvedRange.startDate,
         resolvedRange.endDate,
         langTag,
-        defaultCompanyName
+        defaultCompanyName,
+        clearedMonths
     ) {
         val activeOt = if (period == ShareCardPeriod.MONTHLY) otRecords else allOtRecords
         val activePiece = if (period == ShareCardPeriod.MONTHLY) pieceRecords else allPieceRecords
@@ -171,7 +173,8 @@ fun ShareSummaryCardBottomSheet(
             defaultCompanyName = defaultCompanyName,
             customStartDate = resolvedRange.startDate,
             customEndDate = resolvedRange.endDate,
-            allMonthSettings = allMonthSettings
+            allMonthSettings = allMonthSettings,
+            clearedMonths = clearedMonths
         )
     }
 

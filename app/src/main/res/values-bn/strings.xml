@@ -1310,4 +1310,36 @@
     <string name="payslip_bonus_status_set_fmt">যুক্ত: %1$s</string>
     <string name="payslip_bonus_status_empty">সেট করতে ট্যাপ করুন</string>
     <string name="payslip_annual_goal_badge_fmt">লক্ষ্য: %1$s%%</string>
+
+    <!-- Clear Month Accounts & Restore -->
+    <string name="msg_month_cleared_blocked">এই মাসের হিসাব মুছে ফেলা হয়েছে। নতুন ডাটা যোগ করতে প্রোফাইল থেকে রিস্টোর করুন।</string>
+    <string name="clear_month_success_toast">%1$s মাসের সকল হিসাব স্থায়ীভাবে মুছে ফেলা হয়েছে।</string>
+    <string name="clear_month_failed_toast">মাসের হিসাব মুছে ফেলা যায়নি। ইন্টারনেট সংযোগ দেখে আবার চেষ্টা করুন।</string>
+    <string name="restore_month_success_toast">%1$s মাসে প্রোফাইল থেকে বেতনের হিসাব ফিরিয়ে আনা হয়েছে।</string>
+    <string name="settings_clear_month_title">হিসাব মুছুন</string>
+    <string name="settings_clear_month_sub">নির্দিষ্ট একটি মাসের সব হিসাব স্থায়ীভাবে মুছুন</string>
+    <string name="settings_clear_month_cleared_badge_fmt">%1$d মাস মোছা</string>
+    <string name="clear_month_dialog_title">নির্দিষ্ট মাসের হিসাব মুছুন</string>
+    <string name="clear_month_dialog_subtitle">সাল ও মাস বেছে হিসাব মুছুন বা প্রোফাইল থেকে ফিরিয়ে আনুন। প্রোফাইলের মূল কাঠামো ও অন্য মাসের তথ্য সুরক্ষিত থাকবে।</string>
+    <string name="clear_month_year_label">সাল নির্বাচন করুন</string>
+    <string name="clear_month_month_label">মাস নির্বাচন করুন</string>
+    <string name="clear_month_preview_title_fmt">%1$s মাসের হিসাবের সারসংক্ষেপ</string>
+    <string name="clear_month_preview_ot_fmt">ওটি ও হাজিরা: %1$dটি</string>
+    <string name="clear_month_preview_piece_fmt">পিস রেট: %1$dটি</string>
+    <string name="clear_month_preview_deduction_fmt">কর্তন ও অগ্রিম: %1$dটি</string>
+    <string name="clear_month_preview_expense_fmt">ব্যক্তিগত খরচ: %1$dটি</string>
+    <string name="clear_month_preview_trash_fmt">ট্র্যাশ আইটেম: %1$dটি</string>
+    <string name="clear_month_preview_snapshot_bonus_yes">মাসিক বেতন কাঠামো ও বোনাস সংরক্ষিত আছে</string>
+    <string name="clear_month_preview_empty">এই মাসে এখনো আলাদা কোনো রেকর্ড নেই (বা প্রোফাইল কাঠামো ব্যবহার হচ্ছে)।</string>
+    <string name="clear_month_already_cleared_title">এই মাসের হিসাব মুছে ফেলা হয়েছে</string>
+    <string name="clear_month_already_cleared_desc">এই মাসের সব আয় শূন্য আছে এবং রিস্টোর না করা পর্যন্ত প্রোফাইল থেকে স্বয়ংক্রিয়ভাবে হিসাব নেবে না।</string>
+    <string name="clear_month_confirm_btn">কনফার্ম</string>
+    <string name="clear_month_final_title_fmt">%1$s মাসের সব হিসাব মুছবেন?</string>
+    <string name="clear_month_final_message_fmt">এতে %1$s মাসের ওটি, হাজিরা, পিস রেট, কর্তন, বোনাস, ব্যক্তিগত খরচ, ওই মাসের ট্র্যাশ ও মাসিক বেতন স্ন্যাপশট ডিভাইস ও ক্লাউড থেকে স্থায়ীভাবে মুছে যাবে।\n\nপ্রোফাইলের মূল বেতন কাঠামো ও অন্য কোনো মাসের তথ্য নষ্ট হবে না।</string>
+    <string name="clear_month_final_delete_btn">সব মুছে ফেলুন</string>
+    <string name="restore_month_from_profile_btn">প্রোফাইল থেকে হিসাব ফিরিয়ে আনুন</string>
+    <string name="home_cleared_banner_title">এই মাসের হিসাব মুছে ফেলা হয়েছে</string>
+    <string name="home_cleared_banner_desc">এই মাসের সব হিসাব শূন্য করা আছে এবং প্রোফাইল থেকে স্বয়ংক্রিয়ভাবে নেওয়া হচ্ছে না। চাইলে এখনই ফিরিয়ে আনতে পারেন।</string>
+    <string name="home_cleared_restore_btn">হিসাব ফিরিয়ে আনুন</string>
+    <string name="clear_month_badge_cleared_short">মোছা</string>
 </resources>

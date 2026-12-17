@@ -110,6 +110,27 @@ object PdfReportAggregator {
         }
     }
 
+    internal fun isDateRangeEntirelyCleared(
+        startDate: String,
+        endDate: String,
+        clearedMonths: Set<String>
+    ): Boolean {
+        if (clearedMonths.isEmpty()) return false
+        val startYm = startDate.take(7)
+        val endYm = endDate.take(7)
+        if (startYm.length != 7 || endYm.length != 7 || startYm > endYm) return false
+        var cursor = startYm
+        var steps = 0
+        while (cursor <= endYm && steps < 240) {
+            if (cursor !in clearedMonths) return false
+            val next = stepYearMonth(cursor, 1)
+            if (next == cursor) break
+            cursor = next
+            steps++
+        }
+        return true
+    }
+
     fun buildMonthlyPayload(
         targetYearMonth: String,
         currentCalendarYm: String,
@@ -118,13 +139,15 @@ object PdfReportAggregator {
         allOtRecords: List<OvertimeRecord>,
         allPieceRecords: List<PieceRateRecord>,
         allDeductions: List<DeductionRecord>,
-        festivalBonusesByMonth: Map<String, FestivalBonusEntry>
+        festivalBonusesByMonth: Map<String, FestivalBonusEntry>,
+        clearedMonths: Set<String> = emptySet()
     ): MonthlyPdfPayload {
-        val monthOt = allOtRecords.filter { it.yearMonth == targetYearMonth }
-        val monthPiece = allPieceRecords.filter { it.yearMonth == targetYearMonth }
-        val monthDed = allDeductions.filter { it.yearMonth == targetYearMonth }
-        val snapshot = allMonthSettings.firstOrNull { it.yearMonth == targetYearMonth }
-        val bonus = festivalBonusesByMonth[targetYearMonth]
+        val isCleared = targetYearMonth in clearedMonths
+        val monthOt = if (isCleared) emptyList() else allOtRecords.filter { it.yearMonth == targetYearMonth }
+        val monthPiece = if (isCleared) emptyList() else allPieceRecords.filter { it.yearMonth == targetYearMonth }
+        val monthDed = if (isCleared) emptyList() else allDeductions.filter { it.yearMonth == targetYearMonth }
+        val snapshot = if (isCleared) null else allMonthSettings.firstOrNull { it.yearMonth == targetYearMonth }
+        val bonus = if (isCleared) null else festivalBonusesByMonth[targetYearMonth]
 
         val summary = computeMonthlySummary(
             selectedYearMonth = targetYearMonth,
@@ -134,7 +157,8 @@ object PdfReportAggregator {
             otList = monthOt,
             pieceList = monthPiece,
             deductionList = monthDed,
-            festivalBonusEntry = bonus
+            festivalBonusEntry = bonus,
+            isMonthCleared = isCleared
         )
         return MonthlyPdfPayload(
             yearMonth = targetYearMonth,
@@ -154,7 +178,8 @@ object PdfReportAggregator {
         allMonthSettings: List<MonthlySalarySettings>,
         allOtRecords: List<OvertimeRecord>,
         allPieceRecords: List<PieceRateRecord>,
-        allDeductions: List<DeductionRecord>
+        allDeductions: List<DeductionRecord>,
+        clearedMonths: Set<String> = emptySet()
     ): DateRangeStatementPayload {
         val resolved = ShareSummaryCardGenerator.resolveCustomOrWeeklyDateRange(
             selectedMonth = selectedMonthFallback,
@@ -164,20 +189,24 @@ object PdfReportAggregator {
         val normStart = resolved.startDate
         val normEnd = resolved.endDate
         val dayCount = countInclusiveDays(normStart, normEnd)
+        val rangeEntirelyCleared = isDateRangeEntirelyCleared(normStart, normEnd, clearedMonths)
 
         val rangeOt = allOtRecords.filter { rec ->
             val key = LeaveBalanceAndHolidayCalculator.normalizeDateKey(rec.date)
-            key.isNotEmpty() && key in normStart..normEnd
+            val recYm = key.take(7).ifBlank { rec.yearMonth }
+            key.isNotEmpty() && key in normStart..normEnd && recYm !in clearedMonths
         }.sortedWith(compareBy<OvertimeRecord> { it.date }.thenBy { it.createdAt })
 
         val rangePiece = allPieceRecords.filter { rec ->
             val key = LeaveBalanceAndHolidayCalculator.normalizeDateKey(rec.date)
-            key.isNotEmpty() && key in normStart..normEnd
+            val recYm = key.take(7).ifBlank { rec.yearMonth }
+            key.isNotEmpty() && key in normStart..normEnd && recYm !in clearedMonths
         }.sortedWith(compareBy<PieceRateRecord> { it.date }.thenBy { it.createdAt })
 
         val rangeDed = allDeductions.filter { rec ->
             val key = LeaveBalanceAndHolidayCalculator.normalizeDateKey(rec.date)
-            key.isNotEmpty() && key in normStart..normEnd
+            val recYm = key.take(7).ifBlank { rec.yearMonth }
+            key.isNotEmpty() && key in normStart..normEnd && recYm !in clearedMonths
         }.sortedWith(compareBy<DeductionRecord> { it.date }.thenBy { it.createdAt })
 
         val settingsByYm = allMonthSettings.associateBy { it.yearMonth }
@@ -198,26 +227,43 @@ object PdfReportAggregator {
         var absentDays = 0
         var absentDeduction = 0.0
 
+        val effectiveFallbackSummary = if (rangeEntirelyCleared || selectedMonthFallback in clearedMonths) {
+            MonthlySummaryState(isMonthCleared = rangeEntirelyCleared)
+        } else {
+            fallbackSummary
+        }
+        val effectiveProfile = if (rangeEntirelyCleared) {
+            profile.copy(
+                basicSalary = 0.0,
+                customOtRate = 0.0,
+                nightBillRate = 0.0,
+                tiffinBillRate = 0.0,
+                isCustomSalary = false
+            )
+        } else {
+            profile
+        }
+
         val profileFallbackOtRate = when {
-            fallbackSummary.hourlyOtRate > 0.0 -> fallbackSummary.hourlyOtRate
-            profile.isCustomSalary && profile.customOtRate > 0.0 -> profile.customOtRate
-            profile.basicSalary > 0.0 -> (profile.basicSalary / LaborLawCalculator.STANDARD_MONTHLY_HOURS) * 2.0
+            effectiveFallbackSummary.hourlyOtRate > 0.0 -> effectiveFallbackSummary.hourlyOtRate
+            effectiveProfile.isCustomSalary && effectiveProfile.customOtRate > 0.0 -> effectiveProfile.customOtRate
+            effectiveProfile.basicSalary > 0.0 -> (effectiveProfile.basicSalary / LaborLawCalculator.STANDARD_MONTHLY_HOURS) * 2.0
             else -> 0.0
         }
-        val profileFallbackNightRate = if (fallbackSummary.effectiveNightRate > 0.0) {
-            fallbackSummary.effectiveNightRate
+        val profileFallbackNightRate = if (effectiveFallbackSummary.effectiveNightRate > 0.0) {
+            effectiveFallbackSummary.effectiveNightRate
         } else {
-            profile.nightBillRate.coerceAtLeast(0.0)
+            effectiveProfile.nightBillRate.coerceAtLeast(0.0)
         }
-        val profileFallbackTiffinRate = if (fallbackSummary.effectiveTiffinRate > 0.0) {
-            fallbackSummary.effectiveTiffinRate
+        val profileFallbackTiffinRate = if (effectiveFallbackSummary.effectiveTiffinRate > 0.0) {
+            effectiveFallbackSummary.effectiveTiffinRate
         } else {
-            profile.tiffinBillRate.coerceAtLeast(0.0)
+            effectiveProfile.tiffinBillRate.coerceAtLeast(0.0)
         }
-        val profileFallbackAbsentRate = if (fallbackSummary.dailyAbsentRate > 0.0) {
-            fallbackSummary.dailyAbsentRate
-        } else if (profile.basicSalary > 0.0) {
-            profile.basicSalary / 30.0
+        val profileFallbackAbsentRate = if (effectiveFallbackSummary.dailyAbsentRate > 0.0) {
+            effectiveFallbackSummary.dailyAbsentRate
+        } else if (effectiveProfile.basicSalary > 0.0) {
+            effectiveProfile.basicSalary / 30.0
         } else {
             0.0
         }
@@ -312,8 +358,9 @@ object PdfReportAggregator {
             holidayOffDays = holidayOffDays,
             leaveDays = leaveDays,
             absentDays = absentDays,
-            isCustomSalary = profile.isCustomSalary,
-            isLocked = false
+            isCustomSalary = effectiveProfile.isCustomSalary,
+            isLocked = false,
+            isMonthCleared = rangeEntirelyCleared
         )
 
         return DateRangeStatementPayload(

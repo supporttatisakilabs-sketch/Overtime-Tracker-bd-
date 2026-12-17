@@ -240,12 +240,13 @@ fun OvertimeApp(
     val currentMonthSettings by viewModel.currentMonthSettings.collectAsStateWithLifecycle()
     val allMonthSettings by viewModel.allMonthlySalarySettings.collectAsStateWithLifecycle()
     val festivalBonusesByMonth by viewModel.festivalBonusesByMonth.collectAsStateWithLifecycle()
-    val effectiveMonthProfile = remember(profile, currentMonthSettings) {
-        com.example.ui.viewmodel.resolveEffectiveMonthProfile(profile, currentMonthSettings)
-    }
+    val clearedMonths by viewModel.clearedMonths.collectAsStateWithLifecycle()
     val pieceRecords by viewModel.monthlyPieceRecords.collectAsStateWithLifecycle()
     val allPieceRecords by viewModel.allPieceRecords.collectAsStateWithLifecycle()
     val summary by viewModel.monthlySummary.collectAsStateWithLifecycle()
+    val effectiveMonthProfile = remember(profile, currentMonthSettings, summary.isMonthCleared) {
+        com.example.ui.viewmodel.resolveEffectiveMonthProfile(profile, currentMonthSettings, summary.isMonthCleared)
+    }
     val annualEarnedLeave by viewModel.annualEarnedLeave.collectAsStateWithLifecycle()
     val annualLeaveBalance by viewModel.annualLeaveBalance.collectAsStateWithLifecycle()
     val paydayCountdown by viewModel.paydayCountdown.collectAsStateWithLifecycle()
@@ -1157,7 +1158,8 @@ fun OvertimeApp(
                                         note = note
                                     )
                                 },
-                                onDeletePersonalExpense = { id -> viewModel.deletePersonalExpense(id) }
+                                onDeletePersonalExpense = { id -> viewModel.deletePersonalExpense(id) },
+                                onRestoreMonthFromProfile = { viewModel.restoreMonthFromProfile(selectedMonth) }
                             )
 
                             1 -> OtListScreen(
@@ -1227,7 +1229,8 @@ fun OvertimeApp(
                                     shareCardInitialPeriod = ShareCardPeriod.MONTHLY
                                     showShareCardSheet = true
                                 },
-                                personalExpenses = monthlyPersonalExpenses
+                                personalExpenses = monthlyPersonalExpenses,
+                                clearedMonths = clearedMonths
                             )
 
                             3 -> InfoHubScreen(
@@ -1311,7 +1314,12 @@ fun OvertimeApp(
                                 onConsumeNavigationAction = { profileNavAction = null },
                                 paydayCountdown = paydayCountdown,
                                 onStealthTestCover = { isStealthSessionUnlocked = false },
-                                signInRestoreCompletedTick = signInRestoreCompletedTick
+                                signInRestoreCompletedTick = signInRestoreCompletedTick,
+                                selectedYearMonth = selectedMonth,
+                                clearedMonths = clearedMonths,
+                                onLoadMonthDataCounts = { ym -> viewModel.getMonthDataCounts(ym) },
+                                onClearMonthData = { ym, cb -> viewModel.clearMonthData(ym, cb) },
+                                onRestoreMonthFromProfile = { ym, cb -> viewModel.restoreMonthFromProfile(ym, cb) }
                             )
                         }
 
@@ -1606,6 +1614,7 @@ fun OvertimeApp(
                 allPieceRecords = allPieceRecords,
                 allDeductions = allDeductions,
                 allMonthSettings = allMonthSettings,
+                clearedMonths = clearedMonths,
                 onDismiss = { showShareCardSheet = false }
             )
         }
