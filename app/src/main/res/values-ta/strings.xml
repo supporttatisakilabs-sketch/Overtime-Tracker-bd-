@@ -158,7 +158,7 @@
 
     <!-- Piece Rate & Pay Slip Screen -->
     <string name="tab_piece_rate_ledger">பீஸ் ரேட் கணக்கு</string>
-    <string name="tab_pay_slip">சம்பள சிலிப்</string>
+    <string name="tab_pay_slip">PDF பதிவிறக்கம்</string>
     <string name="piece_rate_summary_fmt">பீஸ் ரேட் சுருக்கம் • %1$s</string>
     <string name="total_produced_pieces">மொத்த தயாரிப்பு பீஸ்</string>
     <string name="total_piece_income">மொத்த பீஸ் வருமானம்</string>
@@ -1253,4 +1253,41 @@
     <string name="payslip_section_annual_analytics">ஆண்டு செயல்திறன் &amp; பகுப்பாய்வு</string>
     <string name="payslip_budget_collapsed_fmt">மீதம்: %1$s</string>
     <string name="payslip_annual_collapsed_fmt">%1$s • மொத்தம்: %2$s</string>
+
+    <!-- Zero-Preview PDF Download Hub & Multi-Scope Reports -->
+    <string name="pdf_hub_title">அதிகாரப்பூர்வ PDF அறிக்கைகள்</string>
+    <string name="pdf_hub_subtitle">முழு விவரங்களைப் பார்க்க கால அளவைத் தேர்ந்தெடுத்து PDF பதிவிறக்கவும்</string>
+    <string name="pdf_scope_label">அறிக்கை கால அளவைத் தேர்ந்தெடுக்கவும்</string>
+    <string name="pdf_scope_monthly">மாதாந்திரம்</string>
+    <string name="pdf_scope_date_range">தேதி வரம்பு</string>
+    <string name="pdf_scope_full_year">முழு ஆண்டு</string>
+    <string name="pdf_month_select_hint">முழு சம்பளம், படிகள், OT, பீஸ் ரேட், பில் &amp; பிடித்தங்கள்</string>
+    <string name="pdf_range_select_hint">தேர்ந்தெடுத்த தேதிகளுக்கான OT, பீஸ் ரேட், பில் &amp; பிடித்தங்கள்</string>
+    <string name="pdf_year_select_hint">%1$s ஆம் ஆண்டின் 12 மாத வருமானம், OT, பீஸ் ரேட் &amp; பிடித்த அறிக்கை</string>
+    <string name="pdf_preset_this_month">1 ஆம் தேதி – இன்று</string>
+    <string name="pdf_info_note_v2">உங்கள் சுயவிவரம், முழு சம்பள விவரம் மற்றும் தினசரி லெட்ஜர் அட்டவணை பதிவிறக்கம் செய்யப்பட்ட A4 PDF கோப்பில் இருக்கும்.</string>
+    <string name="pdf_range_statement_subtitle_fmt">பணி &amp; OT அறிக்கை • %1$s</string>
+    <string name="pdf_range_kpi_variable_earnings">பணி &amp; பில்</string>
+    <string name="pdf_range_kpi_net_statement">நிகர அறிக்கை</string>
+    <string name="pdf_range_days_badge_fmt">காலம்: %1$s (%2$d நாட்கள்)</string>
+    <string name="pdf_range_partial_note">குறிப்பு: தனிப்பயன் தேதி அறிக்கையில் தேர்ந்தெடுத்த தேதிகளின் OT, பீஸ் ரேட், நைட்/டிபன் பில் மற்றும் பிடித்தங்கள் மட்டுமே இடம்பெறும்.</string>
+    <string name="pdf_annual_report_subtitle_fmt">ஆண்டு சம்பளம் &amp; OT அறிக்கை • %1$s</string>
+    <string name="pdf_annual_meta_summary_fmt">செயலில் உள்ள மாதங்கள்: %1$d | பணி நாட்கள்: %2$d நாட்கள்</string>
+    <string name="pdf_annual_kpi_total_income">ஆண்டு மொத்த வருமானம்</string>
+    <string name="pdf_annual_kpi_total_ot">மொத்த OT மணி</string>
+    <string name="pdf_annual_table_title">12 மாத விவரம் (%1$s)</string>
+    <string name="pdf_annual_col_month">மாதம்</string>
+    <string name="pdf_annual_col_days">நாள்</string>
+    <string name="pdf_annual_col_base">அடிப்படை</string>
+    <string name="pdf_annual_col_ot">OT (மணி/ரூ)</string>
+    <string name="pdf_annual_col_extras">பீஸ்/போனஸ்</string>
+    <string name="pdf_annual_col_deduction">பிடித்தம்</string>
+    <string name="pdf_annual_col_net">நிகர ஊதியம்</string>
+    <string name="pdf_annual_total_row">ஆண்டு மொத்தம்</string>
+    <string name="pdf_annual_best_goal_fmt">சிறந்த மாதம்: %1$s (%2$s)  |  இலக்கு: %3$s</string>
+    <string name="pdf_annual_best_only_fmt">சிறந்த மாதம்: %1$s (%2$s)</string>
+    <string name="payslip_dashboard_addons_title">போனஸ், பட்ஜெட் &amp; ஆண்டு இலக்கு</string>
+    <string name="payslip_bonus_status_set_fmt">சேர்க்கப்பட்டது: %1$s</string>
+    <string name="payslip_bonus_status_empty">அமைக்க தட்டவும்</string>
+    <string name="payslip_annual_goal_badge_fmt">இலக்கு: %1$s%%</string>
 </resources>

@@ -172,11 +172,15 @@ fun AnnualAnalyticsChartCard(
         if (isBnDigits) LaborLawCalculator.toBengaliDigits(yearStr) else yearStr
     }
 
+    val isDark = androidx.compose.foundation.isSystemInDarkTheme()
+    val cardBg = if (isDark) com.example.ui.theme.SlateCardDark else com.example.ui.theme.SlateCardLight
+    val borderColor = if (isDark) com.example.ui.theme.SlateBorderDark else com.example.ui.theme.SlateBorderLight
+
     Card(
         shape = RoundedCornerShape(spacing.cardRadius),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+        colors = CardDefaults.cardColors(containerColor = cardBg),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+        border = BorderStroke(1.dp, borderColor),
         modifier = modifier
             .fillMaxWidth()
             .testTag("annual_analytics_card")
@@ -207,15 +211,24 @@ fun AnnualAnalyticsChartCard(
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                     modifier = Modifier.weight(1f)
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.BarChart,
-                        contentDescription = stringResource(R.string.annual_chart_title),
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(20.dp)
-                    )
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = NightBlue.copy(alpha = if (isDark) 0.22f else 0.12f),
+                        border = BorderStroke(1.dp, NightBlue.copy(alpha = 0.28f)),
+                        modifier = Modifier.size(40.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Default.BarChart,
+                                contentDescription = stringResource(R.string.annual_chart_title),
+                                tint = NightBlue,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
                     Column(modifier = Modifier.weight(1f)) {
                         AutoFitSingleLineText(
                             text = stringResource(R.string.annual_chart_title),
@@ -281,12 +294,34 @@ fun AnnualAnalyticsChartCard(
                         }
                     }
                 } else {
-                    Icon(
-                        imageVector = Icons.Default.KeyboardArrowDown,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(20.dp)
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        if (insights.goalAmount > 0.0) {
+                            Surface(
+                                shape = RoundedCornerShape(50),
+                                color = SuccessGreen.copy(alpha = if (isDark) 0.2f else 0.12f)
+                            ) {
+                                Text(
+                                    text = stringResource(
+                                        R.string.payslip_annual_goal_badge_fmt,
+                                        LaborLawCalculator.formatNumber(insights.goalPercent, isBnDigits, 0)
+                                    ),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = SuccessGreen,
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                                )
+                            }
+                        }
+                        Icon(
+                            imageVector = Icons.Default.KeyboardArrowDown,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
                 }
             }
 

@@ -608,33 +608,7 @@ object PdfSlipGenerator {
                 // Save to Phone Downloads off the Main Thread
                 val cleanWorkerId = if (displayWorkerId.isNotBlank()) displayWorkerId.replace("/", "_").replace("\\", "_") else "Worker"
                 fileName = "Salary_Slip_${cleanWorkerId}_${selectedMonth}.pdf"
-
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    val contentValues = ContentValues().apply {
-                        put(MediaStore.MediaColumns.DISPLAY_NAME, fileName)
-                        put(MediaStore.MediaColumns.MIME_TYPE, "application/pdf")
-                        put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
-                    }
-                    val uri = context.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, contentValues)
-                    if (uri != null) {
-                        context.contentResolver.openOutputStream(uri)?.use { outStream ->
-                            pdfDocument.writeTo(outStream)
-                        }
-                        savedUri = uri
-                    }
-                } else {
-                    val targetDir = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: context.filesDir
-                    if (!targetDir.exists()) targetDir.mkdirs()
-                    val file = File(targetDir, fileName)
-                    FileOutputStream(file).use { outStream ->
-                        pdfDocument.writeTo(outStream)
-                    }
-                    savedUri = androidx.core.content.FileProvider.getUriForFile(
-                        context,
-                        "${context.packageName}.fileprovider",
-                        file
-                    )
-                }
+                savedUri = writePdfToDownloads(context, pdfDocument, fileName)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -645,6 +619,50 @@ object PdfSlipGenerator {
             }
         }
 
+        notifyAndOpenPdf(context, lctx, savedUri, fileName, errorMessage)
+        return savedUri
+    }
+
+    internal fun writePdfToDownloads(
+        context: Context,
+        pdfDocument: PdfDocument,
+        fileName: String
+    ): Uri? {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val contentValues = ContentValues().apply {
+                put(MediaStore.MediaColumns.DISPLAY_NAME, fileName)
+                put(MediaStore.MediaColumns.MIME_TYPE, "application/pdf")
+                put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
+            }
+            val uri = context.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, contentValues)
+            if (uri != null) {
+                context.contentResolver.openOutputStream(uri)?.use { outStream ->
+                    pdfDocument.writeTo(outStream)
+                }
+            }
+            uri
+        } else {
+            val targetDir = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: context.filesDir
+            if (!targetDir.exists()) targetDir.mkdirs()
+            val file = File(targetDir, fileName)
+            FileOutputStream(file).use { outStream ->
+                pdfDocument.writeTo(outStream)
+            }
+            androidx.core.content.FileProvider.getUriForFile(
+                context,
+                "${context.packageName}.fileprovider",
+                file
+            )
+        }
+    }
+
+    internal suspend fun notifyAndOpenPdf(
+        context: Context,
+        lctx: Context,
+        savedUri: Uri?,
+        fileName: String,
+        errorMessage: String?
+    ) {
         withContext(Dispatchers.Main) {
             if (errorMessage != null) {
                 AppToastManager.showError(lctx.getString(R.string.pdf_save_error_fmt, errorMessage))
@@ -665,7 +683,5 @@ object PdfSlipGenerator {
                 }
             }
         }
-
-        return savedUri
     }
 }

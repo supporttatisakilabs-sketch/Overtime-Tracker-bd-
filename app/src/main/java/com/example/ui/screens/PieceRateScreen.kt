@@ -48,12 +48,11 @@ import com.example.data.model.UserProfile
 import com.example.ui.components.AnnualAnalyticsChartCard
 import com.example.ui.components.AutoFitSingleLineText
 import com.example.ui.components.FestivalBonusPaySlipCard
-import com.example.ui.components.PaySlipActionDock
-import com.example.ui.components.PaySlipExecutiveCard
 import com.example.ui.components.PaySlipPersonalBudgetCard
 import com.example.ui.components.PaySlipSectionHeader
-import com.example.ui.theme.SuccessGreen
+import com.example.ui.components.PdfDownloadHubCard
 import com.example.ui.viewmodel.MonthlySummaryState
+import com.example.util.AnnualAnalyticsAggregator
 import com.example.util.AppCustomizeManager
 import com.example.util.AppToastManager
 import com.example.util.FestivalBonusEntry
@@ -61,6 +60,9 @@ import com.example.util.GeneralInterstitialAdManager
 import com.example.util.InterstitialAdGatePolicy
 import com.example.util.LaborLawCalculator
 import com.example.util.LanguageManager
+import com.example.util.PdfMultiScopeGenerator
+import com.example.util.PdfReportAggregator
+import com.example.util.PdfSlipGenerator
 import com.example.util.ResponsiveUtils
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -400,17 +402,6 @@ fun PieceRateScreen(
                     }
                 }
             } else {
-                val effHouseRent = summary.houseRent
-                val effMedical = summary.medicalAllowance
-                val effFood = summary.foodAllowance
-
-                val defaultCompanyName = stringResource(R.string.default_company_name)
-                val displayCompany = summary.companyName.ifBlank { defaultCompanyName }
-                val displayUserName = summary.userName
-                val displayDesignation = summary.designation
-                val displayWorkerId = summary.workerId
-                val displayGrade = summary.grade
-
                 LazyColumn(
                     modifier = Modifier
                         .fillMaxSize()
@@ -419,177 +410,179 @@ fun PieceRateScreen(
                     verticalArrangement = Arrangement.spacedBy(spacing.sectionGap)
                 ) {
                     item(key = "pay_slip_executive_hero") {
-                        PaySlipExecutiveCard(
+                        PdfDownloadHubCard(
                             selectedMonth = selectedMonth,
-                            summary = summary,
+                            isMonthLocked = summary.isLocked,
+                            isPastMonth = isPastMonth,
                             lang = lang,
                             isBnDigits = isBnDigits,
-                            isPastMonth = isPastMonth,
+                            isGeneratingPdf = isGeneratingPdf,
+                            isPreparingPdfAd = isPreparingPdfAd,
+                            onSelectMonth = onSelectMonth,
                             onUnlockClick = { showUnlockConfirmDialog = true },
                             onLockClick = { onSetMonthLock(true) },
-                            actionDockContent = {
-                                PaySlipActionDock(
-                                    isGeneratingPdf = isGeneratingPdf,
-                                    isPreparingPdfAd = isPreparingPdfAd,
-                                    onDownloadPdfClick = {
-                                        if (!isGeneratingPdf && !isPreparingPdfAd) {
-                                            activePdfDownloadJob = coroutineScope.launch {
-                                                try {
-                                                    val outcome = GeneralInterstitialAdManager.showIfEligibleAndAwaitDismiss(
-                                                        context = context,
-                                                        onPreparingChanged = { preparing -> isPreparingPdfAd = preparing }
-                                                    )
-                                                    val diagMsg = InterstitialAdGatePolicy.formatDebugDiagnostic(outcome)
-                                                    debugAdDiagnostic = diagMsg
-                                                    diagMsg?.let {
-                                                        AppToastManager.showInfo(it)
-                                                    }
-                                                    isGeneratingPdf = true
-                                                    com.example.util.PdfSlipGenerator.generateAndDownloadPdf(
-                                                        context = context,
-                                                        profile = profile,
-                                                        summary = summary,
-                                                        selectedMonth = selectedMonth,
-                                                        langTag = lang,
-                                                        otRecords = otRecords,
-                                                        pieceRecords = pieceRecords,
-                                                        deductions = deductions
-                                                    )
-                                                } catch (_: CancellationException) {
-                                                    // Cancelled via Back press or navigation while loading ad
-                                                } finally {
-                                                    isPreparingPdfAd = false
-                                                    isGeneratingPdf = false
-                                                    activePdfDownloadJob = null
-                                                }
-                                            }
-                                        }
-                                    },
-                                    onShareSlipClick = {
-                                        val lctx = LanguageManager.getLocalizedContext(context, lang)
-                                        val gradePart = LanguageManager.formatDisplayGrade(context, displayGrade, lang)
-                                            .let { if (it.isNotBlank()) " ($it)" else "" }
-                                        val metaIdDesignation = if (displayWorkerId.isNotBlank()) {
-                                            lctx.getString(R.string.slip_share_id_designation_fmt, displayWorkerId, displayDesignation, gradePart)
-                                        } else {
-                                            lctx.getString(R.string.slip_share_designation_fmt, displayDesignation, gradePart)
-                                        }
-                                        val salarySection = if (summary.isCustomSalary) {
-                                            lctx.getString(
-                                                R.string.slip_share_total_salary_fmt,
-                                                LaborLawCalculator.formatCurrency(summary.basicSalary, isBnDigits)
+                            onDownloadMonthlyPdf = { targetMonth ->
+                                if (!isGeneratingPdf && !isPreparingPdfAd) {
+                                    activePdfDownloadJob = coroutineScope.launch {
+                                        try {
+                                            val outcome = GeneralInterstitialAdManager.showIfEligibleAndAwaitDismiss(
+                                                context = context,
+                                                onPreparingChanged = { preparing -> isPreparingPdfAd = preparing }
                                             )
-                                        } else {
-                                            listOf(
-                                                lctx.getString(
-                                                    R.string.slip_share_basic_salary_fmt,
-                                                    LaborLawCalculator.formatCurrency(summary.basicSalary, isBnDigits)
-                                                ),
-                                                lctx.getString(
-                                                    R.string.slip_share_house_rent_fmt,
-                                                    LaborLawCalculator.formatCurrency(effHouseRent, isBnDigits)
-                                                ),
-                                                lctx.getString(
-                                                    R.string.slip_share_medical_food_fmt,
-                                                    LaborLawCalculator.formatCurrency(effMedical + effFood, isBnDigits)
-                                                )
-                                            ).joinToString("\n")
-                                        }
+                                            val diagMsg = InterstitialAdGatePolicy.formatDebugDiagnostic(outcome)
+                                            debugAdDiagnostic = diagMsg
+                                            diagMsg?.let { AppToastManager.showInfo(it) }
 
-                                        val lines = mutableListOf(
-                                            "📄 *$displayCompany*",
-                                            lctx.getString(R.string.slip_share_subtitle_fmt, selectedMonth),
-                                            "-------------------------------",
-                                            lctx.getString(R.string.slip_share_worker_fmt, displayUserName),
-                                            metaIdDesignation,
-                                            "-------------------------------",
-                                            salarySection,
-                                            lctx.getString(
-                                                R.string.slip_share_ot_fmt,
-                                                LaborLawCalculator.formatNumber(summary.totalOtHours, isBnDigits),
-                                                LaborLawCalculator.formatCurrency(summary.totalOtAmount, isBnDigits)
-                                            ),
-                                            lctx.getString(
-                                                R.string.slip_share_piece_fmt,
-                                                LaborLawCalculator.formatCurrency(summary.totalPieceAmount, isBnDigits)
-                                            ),
-                                            lctx.getString(
-                                                R.string.slip_share_night_tiffin_fmt,
-                                                LaborLawCalculator.formatCurrency(summary.nightBillTotal + summary.tiffinBillTotal, isBnDigits)
-                                            ),
-                                            lctx.getString(
-                                                R.string.slip_share_bonus_fmt,
-                                                LaborLawCalculator.formatCurrency(summary.attendanceBonus, isBnDigits)
-                                            )
-                                        )
-                                        if (summary.festivalBonus > 0.0) {
-                                            lines.add(
-                                                "${lctx.getString(R.string.pdf_festival_bonus_row)}: ${LaborLawCalculator.formatCurrency(summary.festivalBonus, isBnDigits)}"
-                                            )
-                                        }
-                                        if (summary.absentDeduction > 0) {
-                                            lines.add(
-                                                lctx.getString(
-                                                    R.string.slip_share_absent_deduction_fmt,
-                                                    summary.absentDays,
-                                                    LaborLawCalculator.formatCurrency(summary.absentDeduction, isBnDigits)
+                                            isGeneratingPdf = true
+                                            val useLiveSummary = targetMonth == selectedMonth &&
+                                                allOtRecords.isEmpty() &&
+                                                allPieceRecords.isEmpty() &&
+                                                allDeductions.isEmpty()
+                                            if (useLiveSummary) {
+                                                PdfSlipGenerator.generateAndDownloadPdf(
+                                                    context = context,
+                                                    profile = profile,
+                                                    summary = summary,
+                                                    selectedMonth = targetMonth,
+                                                    langTag = lang,
+                                                    otRecords = otRecords,
+                                                    pieceRecords = pieceRecords,
+                                                    deductions = deductions
                                                 )
-                                            )
-                                        }
-                                        if (summary.advanceDeduction > 0) {
-                                            lines.add(
-                                                lctx.getString(
-                                                    R.string.slip_share_advance_deduction_fmt,
-                                                    LaborLawCalculator.formatCurrency(summary.advanceDeduction, isBnDigits)
+                                            } else {
+                                                val payload = PdfReportAggregator.buildMonthlyPayload(
+                                                    targetYearMonth = targetMonth,
+                                                    currentCalendarYm = currentCalendarYm,
+                                                    profile = profile,
+                                                    allMonthSettings = allMonthSettings,
+                                                    allOtRecords = allOtRecords.ifEmpty { if (targetMonth == selectedMonth) otRecords else emptyList() },
+                                                    allPieceRecords = allPieceRecords.ifEmpty { if (targetMonth == selectedMonth) pieceRecords else emptyList() },
+                                                    allDeductions = allDeductions.ifEmpty { if (targetMonth == selectedMonth) deductions else emptyList() },
+                                                    festivalBonusesByMonth = festivalBonusesByMonth
                                                 )
-                                            )
-                                        }
-                                        if (summary.aponBazarDeduction > 0) {
-                                            lines.add(
-                                                lctx.getString(
-                                                    R.string.slip_share_apon_deduction_fmt,
-                                                    LaborLawCalculator.formatCurrency(summary.aponBazarDeduction, isBnDigits)
+                                                PdfSlipGenerator.generateAndDownloadPdf(
+                                                    context = context,
+                                                    profile = profile,
+                                                    summary = payload.summary,
+                                                    selectedMonth = payload.yearMonth,
+                                                    langTag = lang,
+                                                    otRecords = payload.otRecords,
+                                                    pieceRecords = payload.pieceRecords,
+                                                    deductions = payload.deductions
                                                 )
-                                            )
-                                        }
-                                        lines.add("-------------------------------")
-                                        lines.add(
-                                            lctx.getString(
-                                                R.string.slip_share_net_payable_fmt,
-                                                LaborLawCalculator.formatCurrency(summary.totalEstimatedEarnings, isBnDigits)
-                                            )
-                                        )
-                                        lines.add(lctx.getString(R.string.slip_share_footer))
-
-                                        val sendIntent = Intent().apply {
-                                            action = Intent.ACTION_SEND
-                                            putExtra(Intent.EXTRA_TEXT, lines.joinToString("\n"))
-                                            type = "text/plain"
-                                        }
-                                        val shareIntent = Intent.createChooser(
-                                            sendIntent,
-                                            lctx.getString(R.string.share_slip_chooser)
-                                        )
-                                        context.startActivity(shareIntent)
-                                    },
-                                    onOpenShareCard = onOpenShareCard,
-                                    debugAdDiagnostic = debugAdDiagnostic,
-                                    onOpenAdInspector = {
-                                        GeneralInterstitialAdManager.openAdInspector(context) { errorMsg ->
-                                            if (!errorMsg.isNullOrBlank()) {
-                                                debugAdDiagnostic = "Debug AdInspector: $errorMsg"
                                             }
+                                        } catch (_: CancellationException) {
+                                            // Cancelled via Back press or navigation while loading ad
+                                        } finally {
+                                            isPreparingPdfAd = false
+                                            isGeneratingPdf = false
+                                            activePdfDownloadJob = null
                                         }
                                     }
-                                )
+                                }
+                            },
+                            onDownloadDateRangePdf = { startDate, endDate ->
+                                if (!isGeneratingPdf && !isPreparingPdfAd) {
+                                    activePdfDownloadJob = coroutineScope.launch {
+                                        try {
+                                            val outcome = GeneralInterstitialAdManager.showIfEligibleAndAwaitDismiss(
+                                                context = context,
+                                                onPreparingChanged = { preparing -> isPreparingPdfAd = preparing }
+                                            )
+                                            val diagMsg = InterstitialAdGatePolicy.formatDebugDiagnostic(outcome)
+                                            debugAdDiagnostic = diagMsg
+                                            diagMsg?.let { AppToastManager.showInfo(it) }
+
+                                            isGeneratingPdf = true
+                                            val payload = PdfReportAggregator.buildDateRangeStatementPayload(
+                                                startDate = startDate,
+                                                endDate = endDate,
+                                                selectedMonthFallback = selectedMonth,
+                                                profile = profile,
+                                                fallbackSummary = summary,
+                                                allMonthSettings = allMonthSettings,
+                                                allOtRecords = allOtRecords.ifEmpty { otRecords },
+                                                allPieceRecords = allPieceRecords.ifEmpty { pieceRecords },
+                                                allDeductions = allDeductions.ifEmpty { deductions }
+                                            )
+                                            PdfMultiScopeGenerator.generateDateRangeStatementPdf(
+                                                context = context,
+                                                profile = profile,
+                                                payload = payload,
+                                                langTag = lang
+                                            )
+                                        } catch (_: CancellationException) {
+                                            // Cancelled cleanly
+                                        } finally {
+                                            isPreparingPdfAd = false
+                                            isGeneratingPdf = false
+                                            activePdfDownloadJob = null
+                                        }
+                                    }
+                                }
+                            },
+                            onDownloadAnnualPdf = { targetYear ->
+                                if (!isGeneratingPdf && !isPreparingPdfAd) {
+                                    activePdfDownloadJob = coroutineScope.launch {
+                                        try {
+                                            val outcome = GeneralInterstitialAdManager.showIfEligibleAndAwaitDismiss(
+                                                context = context,
+                                                onPreparingChanged = { preparing -> isPreparingPdfAd = preparing }
+                                            )
+                                            val diagMsg = InterstitialAdGatePolicy.formatDebugDiagnostic(outcome)
+                                            debugAdDiagnostic = diagMsg
+                                            diagMsg?.let { AppToastManager.showInfo(it) }
+
+                                            isGeneratingPdf = true
+                                            val goalAmount = AppCustomizeManager.getAnnualIncomeGoal(context, targetYear)
+                                            val metrics = AnnualAnalyticsAggregator.aggregateYear(
+                                                targetYear = targetYear,
+                                                currentCalendarYm = currentCalendarYm,
+                                                profile = profile,
+                                                allMonthSettings = allMonthSettings,
+                                                allOtRecords = allOtRecords.ifEmpty { otRecords },
+                                                allPieceRecords = allPieceRecords.ifEmpty { pieceRecords },
+                                                allDeductions = allDeductions.ifEmpty { deductions },
+                                                festivalBonusesByMonth = festivalBonusesByMonth
+                                            )
+                                            val insights = AnnualAnalyticsAggregator.computeInsights(
+                                                metrics = metrics,
+                                                annualGoalAmount = goalAmount
+                                            )
+                                            PdfMultiScopeGenerator.generateAnnualReportPdf(
+                                                context = context,
+                                                targetYear = targetYear,
+                                                profile = profile,
+                                                metrics = metrics,
+                                                insights = insights,
+                                                langTag = lang
+                                            )
+                                        } catch (_: CancellationException) {
+                                            // Cancelled cleanly
+                                        } finally {
+                                            isPreparingPdfAd = false
+                                            isGeneratingPdf = false
+                                            activePdfDownloadJob = null
+                                        }
+                                    }
+                                }
+                            },
+                            onOpenShareCard = onOpenShareCard,
+                            debugAdDiagnostic = debugAdDiagnostic,
+                            onOpenAdInspector = {
+                                GeneralInterstitialAdManager.openAdInspector(context) { errorMsg ->
+                                    if (!errorMsg.isNullOrBlank()) {
+                                        debugAdDiagnostic = "Debug AdInspector: $errorMsg"
+                                    }
+                                }
                             }
                         )
                     }
 
                     item(key = "pay_slip_section_addons_header") {
                         PaySlipSectionHeader(
-                            title = stringResource(R.string.payslip_section_monthly_addons),
-                            icon = Icons.Default.Tune,
+                            title = stringResource(R.string.payslip_dashboard_addons_title),
+                            icon = Icons.Default.DashboardCustomize,
                             modifier = Modifier.testTag("payslip_section_addons_header")
                         )
                     }

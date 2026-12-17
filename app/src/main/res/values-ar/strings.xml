@@ -158,7 +158,7 @@
 
     <!-- Piece Rate & Pay Slip Screen -->
     <string name="tab_piece_rate_ledger">سجل القطعة</string>
-    <string name="tab_pay_slip">قسيمة الراتب</string>
+    <string name="tab_pay_slip">تنزيل PDF</string>
     <string name="piece_rate_summary_fmt">ملخص العمل بالقطعة • %1$s</string>
     <string name="total_produced_pieces">إجمالي القطع المنتجة</string>
     <string name="total_piece_income">إجمالي دخل القطعة</string>
@@ -1253,4 +1253,41 @@
     <string name="payslip_section_annual_analytics">الأداء السنوي والتحليلات</string>
     <string name="payslip_budget_collapsed_fmt">المتبقي: %1$s</string>
     <string name="payslip_annual_collapsed_fmt">%1$s • الإجمالي: %2$s</string>
+
+    <!-- Zero-Preview PDF Download Hub & Multi-Scope Reports -->
+    <string name="pdf_hub_title">تقارير PDF الرسمية</string>
+    <string name="pdf_hub_subtitle">اختر الفترة أدناه وقم بتنزيل ملف PDF لعرض التفاصيل الكاملة</string>
+    <string name="pdf_scope_label">اختر فترة التقرير</string>
+    <string name="pdf_scope_monthly">شهري</string>
+    <string name="pdf_scope_date_range">نطاق تاريخ</string>
+    <string name="pdf_scope_full_year">سنة كاملة</string>
+    <string name="pdf_month_select_hint">تفاصيل الراتب والبدلات والإضافي والقطعة والخصومات بالكامل</string>
+    <string name="pdf_range_select_hint">كشف الإضافي والقطعة والبدلات والخصومات للتواريخ المحددة</string>
+    <string name="pdf_year_select_hint">تقرير 12 شهرًا للراتب والإضافي والقطعة والخصومات لعام %1$s</string>
+    <string name="pdf_preset_this_month">1 – اليوم</string>
+    <string name="pdf_info_note_v2">يتم إنشاء ملفك الشخصي وتفاصيل الراتب الكاملة وجداول السجل اليومي داخل ملف PDF المحمل.</string>
+    <string name="pdf_range_statement_subtitle_fmt">كشف العمل والإضافي • %1$s</string>
+    <string name="pdf_range_kpi_variable_earnings">العمل والبدلات</string>
+    <string name="pdf_range_kpi_net_statement">صافي الكشف</string>
+    <string name="pdf_range_days_badge_fmt">الفترة: %1$s (%2$d يوم)</string>
+    <string name="pdf_range_partial_note">ملاحظة: كشوفات النطاق الزمني تشمل الإضافي والقطعة وبدلات الليل والطعام والخصومات لتلك التواريخ فقط.</string>
+    <string name="pdf_annual_report_subtitle_fmt">تقرير الراتب والإضافي السنوي • %1$s</string>
+    <string name="pdf_annual_meta_summary_fmt">الأشهر النشطة: %1$d | أيام العمل: %2$d يوم</string>
+    <string name="pdf_annual_kpi_total_income">الدخل السنوي</string>
+    <string name="pdf_annual_kpi_total_ot">إجمالي ساعات الإضافي</string>
+    <string name="pdf_annual_table_title">تفصيل 12 شهرًا (%1$s)</string>
+    <string name="pdf_annual_col_month">الشهر</string>
+    <string name="pdf_annual_col_days">الأيام</string>
+    <string name="pdf_annual_col_base">الأساسي</string>
+    <string name="pdf_annual_col_ot">الإضافي (س/ت)</string>
+    <string name="pdf_annual_col_extras">القطعة/مكافأة</string>
+    <string name="pdf_annual_col_deduction">الخصم</string>
+    <string name="pdf_annual_col_net">الصافي</string>
+    <string name="pdf_annual_total_row">الإجمالي السنوي</string>
+    <string name="pdf_annual_best_goal_fmt">أفضل شهر: %1$s (%2$s)  |  الهدف: %3$s</string>
+    <string name="pdf_annual_best_only_fmt">أفضل شهر: %1$s (%2$s)</string>
+    <string name="payslip_dashboard_addons_title">المكافأة والميزانية والهدف السنوي</string>
+    <string name="payslip_bonus_status_set_fmt">مضاف: %1$s</string>
+    <string name="payslip_bonus_status_empty">انقر للضبط</string>
+    <string name="payslip_annual_goal_badge_fmt">الهدف: %1$s%%</string>
 </resources>

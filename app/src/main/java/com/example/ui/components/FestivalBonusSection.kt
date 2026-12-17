@@ -105,13 +105,17 @@ fun FestivalBonusPaySlipCard(
     }
     val isActive = existingEntry != null && existingEntry.isEnabled && calculatedAmount > 0.0
 
+    val isDark = androidx.compose.foundation.isSystemInDarkTheme()
+    val cardBg = if (isDark) com.example.ui.theme.SlateCardDark else com.example.ui.theme.SlateCardLight
+    val borderColor = if (isDark) com.example.ui.theme.SlateBorderDark else com.example.ui.theme.SlateBorderLight
+
     Card(
         shape = RoundedCornerShape(spacing.cardRadius),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+        colors = CardDefaults.cardColors(containerColor = cardBg),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
         border = BorderStroke(
             width = 1.dp,
-            color = if (isActive) SuccessGreen.copy(alpha = 0.45f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+            color = if (isActive) SuccessGreen.copy(alpha = 0.55f) else borderColor
         ),
         modifier = modifier
             .fillMaxWidth()
@@ -146,9 +150,17 @@ fun FestivalBonusPaySlipCard(
                     modifier = Modifier.weight(1f)
                 ) {
                     Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = if (isActive) SuccessGreen.copy(alpha = 0.14f) else MaterialTheme.colorScheme.primaryContainer,
-                        modifier = Modifier.size(38.dp)
+                        shape = RoundedCornerShape(12.dp),
+                        color = if (isActive) {
+                            SuccessGreen.copy(alpha = if (isDark) 0.22f else 0.14f)
+                        } else {
+                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f)
+                        },
+                        border = BorderStroke(
+                            1.dp,
+                            if (isActive) SuccessGreen.copy(alpha = 0.4f) else MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)
+                        ),
+                        modifier = Modifier.size(40.dp)
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -202,20 +214,37 @@ fun FestivalBonusPaySlipCard(
                 ) {
                     if (isActive) {
                         Surface(
-                            shape = RoundedCornerShape(spacing.badgeRadius),
-                            color = SuccessGreen.copy(alpha = 0.14f)
+                            shape = RoundedCornerShape(50),
+                            color = SuccessGreen.copy(alpha = if (isDark) 0.22f else 0.14f)
                         ) {
                             AutoFitSingleLineText(
                                 text = if (collapsible && !expanded) {
-                                    "+${LaborLawCalculator.formatCurrency(calculatedAmount, isBnDigits)}"
+                                    stringResource(
+                                        R.string.payslip_bonus_status_set_fmt,
+                                        LaborLawCalculator.formatCurrency(calculatedAmount, isBnDigits)
+                                    )
                                 } else {
                                     stringResource(R.string.festival_active_badge)
                                 },
-                                maxFontSize = 11.sp,
-                                minFontSize = 8.5.sp,
+                                maxFontSize = 10.5.sp,
+                                minFontSize = 8.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = SuccessGreen,
-                                modifier = Modifier.padding(horizontal = spacing.badgeH, vertical = spacing.badgeV)
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                            )
+                        }
+                    } else if (collapsible && !expanded) {
+                        Surface(
+                            shape = RoundedCornerShape(50),
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)
+                        ) {
+                            AutoFitSingleLineText(
+                                text = stringResource(R.string.payslip_bonus_status_empty),
+                                maxFontSize = 10.sp,
+                                minFontSize = 8.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
                             )
                         }
                     }

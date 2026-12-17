@@ -8,6 +8,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -156,7 +157,7 @@ class PaySlipUiPhasedTest {
     }
 
     @Test
-    fun phase1_pieceRateScreen_rendersExecutiveCardInsidePaySlipTab() {
+    fun phase1_pieceRateScreen_rendersZeroPreviewPdfHubInsidePdfTab() {
         composeTestRule.setContent {
             MaterialTheme {
                 com.example.ui.screens.PieceRateScreen(
@@ -177,9 +178,90 @@ class PaySlipUiPhasedTest {
             }
         }
 
-        composeTestRule.onNodeWithTag("payslip_executive_card").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("payslip_kpi_net_payable").assertIsDisplayed()
+        // Zero-preview PDF Download Hub and 3 scopes are visible
+        composeTestRule.onNodeWithTag("pdf_download_hub_card").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("pdf_scope_monthly").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("pdf_scope_date_range").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("pdf_scope_full_year").assertIsDisplayed()
         composeTestRule.onNodeWithTag("payslip_lock_status_chip").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("download_pdf_button").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("share_summary_card_button").assertIsDisplayed()
+
+        // Zero disclosure invariants: NO salary, profile, KPI, or ledger text on screen
+        assertTrue(composeTestRule.onAllNodesWithTag("payslip_executive_card").fetchSemanticsNodes().isEmpty())
+        assertTrue(composeTestRule.onAllNodesWithTag("payslip_kpi_net_payable").fetchSemanticsNodes().isEmpty())
+        assertTrue(composeTestRule.onAllNodesWithTag("payslip_ledger_toggle_row").fetchSemanticsNodes().isEmpty())
+        assertTrue(composeTestRule.onAllNodesWithTag("share_slip_button").fetchSemanticsNodes().isEmpty())
+        assertTrue(composeTestRule.onAllNodesWithText("Delta Apparel Ltd", substring = true).fetchSemanticsNodes().isEmpty())
+        assertTrue(composeTestRule.onAllNodesWithText("Karim Mia", substring = true).fetchSemanticsNodes().isEmpty())
+        assertTrue(composeTestRule.onAllNodesWithText("22400", substring = true).fetchSemanticsNodes().isEmpty())
+    }
+
+    @Test
+    fun zeroPreviewHub_switchesScopesAndDispatchesDownloads() {
+        var steppedMonth: String? = null
+        var downloadedMonthly: String? = null
+        var downloadedRange: Pair<String, String>? = null
+        var downloadedYear: String? = null
+        var shareCardOpened = false
+
+        composeTestRule.setContent {
+            MaterialTheme {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState())
+                ) {
+                    com.example.ui.components.PdfDownloadHubCard(
+                        selectedMonth = "2026-04",
+                        isMonthLocked = false,
+                        isPastMonth = true,
+                        lang = "en",
+                        isBnDigits = false,
+                        isGeneratingPdf = false,
+                        isPreparingPdfAd = false,
+                        onSelectMonth = { steppedMonth = it },
+                        onUnlockClick = {},
+                        onLockClick = {},
+                        onDownloadMonthlyPdf = { downloadedMonthly = it },
+                        onDownloadDateRangePdf = { s, e -> downloadedRange = s to e },
+                        onDownloadAnnualPdf = { downloadedYear = it },
+                        onOpenShareCard = { shareCardOpened = true }
+                    )
+                }
+            }
+        }
+
+        // Monthly scope: step previous month & download
+        composeTestRule.onNodeWithTag("pdf_month_prev").performClick()
+        assertEquals("2026-03", steppedMonth)
+        composeTestRule.onNodeWithTag("download_pdf_button").performScrollTo().performClick()
+        assertEquals("2026-04", downloadedMonthly)
+
+        // Date range scope: start/end selectors + presets + download
+        composeTestRule.onNodeWithTag("pdf_scope_date_range").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("pdf_range_start_btn").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("pdf_range_end_btn").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("pdf_preset_7_days").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("pdf_preset_this_month").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("download_pdf_button").performScrollTo().performClick()
+        assertEquals("2026-04-01", downloadedRange?.first)
+        assertTrue((downloadedRange?.second ?: "").startsWith("2026-04-"))
+
+        // Full year scope: step previous year & download
+        composeTestRule.onNodeWithTag("pdf_scope_full_year").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("pdf_year_prev").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("download_pdf_button").performScrollTo().performClick()
+        assertEquals("2025", downloadedYear)
+
+        // Info toggle & secondary share card
+        composeTestRule.onNodeWithTag("payslip_pdf_info_toggle").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("payslip_pdf_info_note").performScrollTo().assertIsDisplayed()
+        composeTestRule.onNodeWithTag("share_summary_card_button").performScrollTo().performClick()
+        assertTrue(shareCardOpened)
     }
 
     @Test

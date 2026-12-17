@@ -176,7 +176,8 @@ internal object PdfStatementRenderer {
         deductions: List<DeductionRecord>,
         startPageNumber: Int = 2,
         pageWidth: Int = 595,
-        pageHeight: Int = 842
+        pageHeight: Int = 842,
+        periodDisplayLabel: String? = null
     ): Int {
         return renderBankStatementPages(
             session = AndroidPdfPageSession(pdfDocument),
@@ -190,7 +191,8 @@ internal object PdfStatementRenderer {
             deductions = deductions,
             startPageNumber = startPageNumber,
             pageWidth = pageWidth,
-            pageHeight = pageHeight
+            pageHeight = pageHeight,
+            periodDisplayLabel = periodDisplayLabel
         )
     }
 
@@ -206,7 +208,8 @@ internal object PdfStatementRenderer {
         deductions: List<DeductionRecord>,
         startPageNumber: Int = 2,
         pageWidth: Int = 595,
-        pageHeight: Int = 842
+        pageHeight: Int = 842,
+        periodDisplayLabel: String? = null
     ): Int {
         val paint = Paint().apply { isAntiAlias = true }
         val textPaint = TextPaint(paint)
@@ -218,7 +221,7 @@ internal object PdfStatementRenderer {
         val sortedPiece = pieceRecords.sortedWith(compareBy<PieceRateRecord> { it.date }.thenBy { it.createdAt })
         val sortedDeductions = deductions.sortedWith(compareBy<DeductionRecord> { it.date }.thenBy { it.createdAt })
 
-        val formattedMonth = LanguageManager.formatYearMonth(selectedMonth, resolvedTag)
+        val formattedMonth = periodDisplayLabel ?: LanguageManager.formatYearMonth(selectedMonth, resolvedTag)
         val companyName = summary.companyName.ifBlank { lctx.getString(R.string.default_company_name) }
         val formattedGrade = LanguageManager.formatDisplayGrade(lctx, summary.grade, resolvedTag)
         val designationPart = if (formattedGrade.isNotBlank()) {
