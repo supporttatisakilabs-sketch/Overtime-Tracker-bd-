@@ -600,6 +600,25 @@ fun OvertimeApp(
         }
     }
 
+    val currentCalendarYm = remember {
+        SimpleDateFormat("yyyy-MM", Locale.US).format(Date())
+    }
+    val isRunningMonthCleared = currentCalendarYm in clearedMonths
+
+    LaunchedEffect(isRunningMonthCleared) {
+        if (isRunningMonthCleared) {
+            showMissingOtDialog = false
+        }
+    }
+
+    LaunchedEffect(viewModel) {
+        viewModel.openSalarySetupForRestoreEvent.collect {
+            pendingProfileHighlightField = "SALARY"
+            profileHighlightTriggerId += 1
+            currentTab = SalaryOnboardingPolicy.PROFILE_TAB_INDEX
+        }
+    }
+
     val isCloudRestoreReady = SalaryOnboardingPolicy.isCloudRestoreReadyForPopups(
         isSilentAuthCheckComplete = isSilentAuthCheckComplete,
         isSilentAuthInFlight = isSilentAuthInFlight,
@@ -669,7 +688,8 @@ fun OvertimeApp(
         hasCheckedMissingOtThisSession,
         otRecords,
         allOtRecords,
-        previousMonthSettings
+        previousMonthSettings,
+        isRunningMonthCleared
     ) {
         if (isCoverActive) return@LaunchedEffect
         val action = SalaryOnboardingPolicy.evaluateStartupPopupAction(
@@ -688,7 +708,8 @@ fun OvertimeApp(
                 hasCheckedMissingSalaryThisSession = hasCheckedMissingSalaryThisSession,
                 hasCheckedMissingOtThisSession = hasCheckedMissingOtThisSession,
                 isCloudRestoreReady = isCloudRestoreReady,
-                isPostSignInRestoring = isPostSignInRestoring
+                isPostSignInRestoring = isPostSignInRestoring,
+                isRunningMonthCleared = isRunningMonthCleared
             )
         )
 
@@ -704,18 +725,22 @@ fun OvertimeApp(
             }
             StartupPopupAction.CHECK_MISSING_OT -> {
                 delay(350)
-                val prevYm = MonthLockPolicy.getPreviousCalendarYearMonth()
-                val isPrevUnlocked = !MonthLockPolicy.resolveIsMonthLocked(prevYm, previousMonthSettings?.isLocked)
-                val missing = MissingOtDetector.getMissingDatesForReminder(
-                    currentMonthRecords = otRecords,
-                    allRecords = allOtRecords,
-                    isPreviousMonthUnlocked = isPrevUnlocked
-                )
-                if (missing.isNotEmpty()) {
-                    missingOtDates = missing
-                    showMissingOtDialog = true
+                if (!isRunningMonthCleared) {
+                    val prevYm = MonthLockPolicy.getPreviousCalendarYearMonth()
+                    val isPrevCleared = prevYm in clearedMonths
+                    val isPrevUnlocked = !isPrevCleared &&
+                        !MonthLockPolicy.resolveIsMonthLocked(prevYm, previousMonthSettings?.isLocked)
+                    val missing = MissingOtDetector.getMissingDatesForReminder(
+                        currentMonthRecords = otRecords,
+                        allRecords = allOtRecords,
+                        isPreviousMonthUnlocked = isPrevUnlocked
+                    )
+                    if (missing.isNotEmpty()) {
+                        missingOtDates = missing
+                        showMissingOtDialog = true
+                    }
+                    hasCheckedMissingOtThisSession = true
                 }
-                hasCheckedMissingOtThisSession = true
             }
             StartupPopupAction.NONE -> Unit
         }
@@ -1170,6 +1195,7 @@ fun OvertimeApp(
                                 attendanceBonus = summary.attendanceBonus,
                                 isBonusCancelled = summary.isBonusCancelledDueToAbsent || summary.isBonusCancelledDueToLeave,
                                 isLocked = summary.isLocked,
+                                isMonthCleared = summary.isMonthCleared,
                                 lang = effectiveLangTag,
                                 onPreviousMonth = { viewModel.previousMonth() },
                                 onNextMonth = { viewModel.nextMonth() },
@@ -1196,7 +1222,8 @@ fun OvertimeApp(
                                     editingRecordId = null
                                     editingRecordDate = clickedDate
                                     showQuickOtDialog = true
-                                }
+                                },
+                                onRestoreMonthFromProfile = { viewModel.restoreMonthFromProfile(selectedMonth) }
                             )
 
                             2 -> PieceRateScreen(
@@ -1230,7 +1257,8 @@ fun OvertimeApp(
                                     showShareCardSheet = true
                                 },
                                 personalExpenses = monthlyPersonalExpenses,
-                                clearedMonths = clearedMonths
+                                clearedMonths = clearedMonths,
+                                onRestoreMonthFromProfile = { viewModel.restoreMonthFromProfile(selectedMonth) }
                             )
 
                             3 -> InfoHubScreen(
@@ -1342,8 +1370,8 @@ fun OvertimeApp(
                             )
                         }
 
-                        // Missing Overtime Entry Reminder In-Screen Panel (Strictly suppressed when salary not configured)
-                        if (showMissingOtDialog && !showQuickOtDialog && !showMissingSalaryDialog && isSalaryConfigured) {
+                        // Missing Overtime Entry Reminder In-Screen Panel (Strictly suppressed when salary not configured or running month cleared)
+                        if (showMissingOtDialog && !showQuickOtDialog && !showMissingSalaryDialog && isSalaryConfigured && !isRunningMonthCleared) {
                             MissingOtReminderDialog(
                                 missingDates = missingOtDates,
                                 lang = effectiveLangTag,

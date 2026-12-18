@@ -1322,4 +1322,7 @@
     <string name="home_cleared_banner_desc">அனைத்து மதிப்புகளும் பூஜ்ஜியமாக உள்ளன; சுயவிவரத்திலிருந்து தானாக எடுக்கப்படவில்லை. எப்போது வேண்டுமானாலும் மீட்டமைக்கலாம்.</string>
     <string name="home_cleared_restore_btn">மீட்டமை</string>
     <string name="clear_month_badge_cleared_short">நீக்கப்பட்டது</string>
+    <string name="restore_month_needs_profile_setup_toast">%1$s மாதம் மீட்டமைக்கப்பட்டது. கணக்கிட சுயவிவரத்தில் சம்பளத்தை அமைக்கவும்.</string>
+    <string name="pdf_cleared_month_badge">நீக்கப்பட்ட மாதம் (பூஜ்ஜிய அறிக்கை)</string>
+    <string name="festival_bonus_cleared_month_note">இந்த மாதக் கணக்கு நீக்கப்பட்டுள்ளது. போனஸ் சேர்க்க அல்லது மாற்ற முதலில் மாதத்தை மீட்டமைக்கவும்.</string>
 </resources>

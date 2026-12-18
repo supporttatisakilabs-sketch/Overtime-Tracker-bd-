@@ -85,6 +85,12 @@ data class MonthDataCounts(
     val hasAnyData: Boolean get() = totalRecordsCount > 0
 }
 
+data class RestoreMonthOutcome(
+    val unCleared: Boolean,
+    val snapshot: com.example.data.model.MonthlySalarySettings? = null,
+    val needsProfileSetup: Boolean = false
+)
+
 private suspend fun <T> Task<T>.awaitResult(): T =
     suspendCancellableCoroutine { cont ->
         addOnSuccessListener { result -> cont.resumeWith(Result.success(result)) }
@@ -763,12 +769,22 @@ class OvertimeRepository(private val database: AppDatabase, private val context:
         yearMonth: String,
         currentCalendarYm: String = SimpleDateFormat("yyyy-MM", Locale.US).format(Date()),
         autoSync: Boolean = true
-    ): com.example.data.model.MonthlySalarySettings? = withContext(Dispatchers.IO) {
-        val ym = CloudSyncDiagnostics.normalizeCloudYearMonth(yearMonth) ?: return@withContext null
+    ): com.example.data.model.MonthlySalarySettings? =
+        restoreMonthFromProfileWithOutcome(yearMonth, currentCalendarYm, autoSync).snapshot
+
+    suspend fun restoreMonthFromProfileWithOutcome(
+        yearMonth: String,
+        currentCalendarYm: String = SimpleDateFormat("yyyy-MM", Locale.US).format(Date()),
+        autoSync: Boolean = true
+    ): RestoreMonthOutcome = withContext(Dispatchers.IO) {
+        val ym = CloudSyncDiagnostics.normalizeCloudYearMonth(yearMonth)
+            ?: return@withContext RestoreMonthOutcome(unCleared = false)
         var restoredSnapshot: com.example.data.model.MonthlySalarySettings? = null
+        var needsProfileSetup = false
         syncMutex.withLock {
             val now = System.currentTimeMillis()
             val profile = getProfileOnce()
+            needsProfileSetup = !com.example.util.SalaryOnboardingPolicy.isSalaryConfigured(profile)
             val isPastLocked = ym < currentCalendarYm &&
                 com.example.util.MonthLockPolicy.resolveIsMonthLocked(ym, null)
             val snapshot = if (hasSnapshotWorthyProfile(profile)) {
@@ -801,7 +817,11 @@ class OvertimeRepository(private val database: AppDatabase, private val context:
         if (autoSync) {
             triggerPendingSync()
         }
-        restoredSnapshot
+        RestoreMonthOutcome(
+            unCleared = true,
+            snapshot = restoredSnapshot,
+            needsProfileSetup = needsProfileSetup
+        )
     }
 
     fun hasSnapshotWorthyProfile(profile: UserProfile): Boolean {
@@ -1653,7 +1673,14 @@ class OvertimeRepository(private val database: AppDatabase, private val context:
     private data class FlushBatchResult(
         val wroteAny: Boolean,
         val failedCount: Int = 0,
-        val firstError: Throwable? = null
+        val firstError: Throwable? = null,
+        val abortedStaleClearYms: Set<String> = emptySet()
+    )
+
+    private data class ClearedMonthDownloadResult(
+        val anyChanged: Boolean,
+        val clearedMonthsMap: Map<String, Long>,
+        val permissionDeniedError: FirebaseFirestoreException? = null
     )
 
     private fun shouldAbortIsolationOnGlobalError(e: Throwable): Boolean {
@@ -2036,8 +2063,127 @@ class OvertimeRepository(private val database: AppDatabase, private val context:
             }
         }
 
+        // Pre-evaluate pending cleared months with timestamp guards BEFORE queuing deleted_festival_bonus_yms
+        // and deleted_monthly_salary_yms so newer remote restores or post-clear writes on another device win cleanly.
+        val abortedStaleClearYms = mutableSetOf<String>()
+        val deferredClearedMonthMarkerOps = mutableListOf<PendingBatchOp>()
+        for (ym in getPendingClearedMonthYms()) {
+            val cm = clearedMonthDao.getClearedMonthOnce(ym)
+            if (cm != null) {
+                val safeYm = CloudSyncDiagnostics.normalizeCloudYearMonth(cm.yearMonth)
+                if (safeYm != null) {
+                    var maxNewerCloudTs = 0L
+                    try {
+                        val msSnap = userDocRef.collection("monthly_salary_settings").document(safeYm).get().awaitResult()
+                        if (msSnap.exists()) {
+                            val msTs = CloudSyncPolicy.extractCloudDocTimestampMillis(msSnap.data.orEmpty())
+                            if (msTs > maxNewerCloudTs) maxNewerCloudTs = msTs
+                        }
+                    } catch (e: FirebaseFirestoreException) {
+                        if (e.code != FirebaseFirestoreException.Code.PERMISSION_DENIED) throw e
+                    }
+                    try {
+                        val fbSnap = userDocRef.collection("festival_bonuses").document(safeYm).get().awaitResult()
+                        if (fbSnap.exists()) {
+                            val fbTs = CloudSyncPolicy.extractCloudDocTimestampMillis(fbSnap.data.orEmpty())
+                            if (fbTs > maxNewerCloudTs) maxNewerCloudTs = fbTs
+                        }
+                    } catch (e: FirebaseFirestoreException) {
+                        if (e.code != FirebaseFirestoreException.Code.PERMISSION_DENIED) throw e
+                    }
+
+                    // Delete ONLY cloud subcollection documents for this cleared month created/updated <= cm.clearedAt
+                    suspend fun queueCloudMonthDeletes(collectionName: String, tombstoneType: String?, ignorePermDenied: Boolean = false) {
+                        try {
+                            val snap = userDocRef.collection(collectionName).whereEqualTo("yearMonth", safeYm).get().awaitResult()
+                            for (doc in snap.documents) {
+                                val docTs = CloudSyncPolicy.extractCloudDocTimestampMillis(doc.data.orEmpty())
+                                if (docTs > maxNewerCloudTs) maxNewerCloudTs = docTs
+                                if (CloudSyncPolicy.shouldDeleteCloudDocForLocalClear(docTs, cm.clearedAt)) {
+                                    ops.add(
+                                        PendingBatchOp.DeleteDoc(
+                                            label = "clear_month_${collectionName}:${doc.id}",
+                                            docRef = doc.reference,
+                                            onCommitted = {}
+                                        )
+                                    )
+                                    if (tombstoneType != null) {
+                                        addTombstoneWrite(tombstoneType, doc.id, "clear_${collectionName}")
+                                    }
+                                }
+                            }
+                        } catch (e: FirebaseFirestoreException) {
+                            if (!ignorePermDenied || e.code != FirebaseFirestoreException.Code.PERMISSION_DENIED) {
+                                throw e
+                            }
+                        }
+                    }
+                    queueCloudMonthDeletes("overtime_records", "OT")
+                    queueCloudMonthDeletes("piece_rate_records", "PIECE")
+                    queueCloudMonthDeletes("deduction_records", "DEDUCTION")
+                    queueCloudMonthDeletes("personal_expenses", "PERSONAL_EXPENSE", ignorePermDenied = true)
+                    // Delete only cloud trash_records matching this month created/deleted <= cm.clearedAt
+                    try {
+                        val trashSnap = userDocRef.collection("trash_records").get().awaitResult()
+                        for (doc in trashSnap.documents) {
+                            val data = doc.data.orEmpty()
+                            val mappedTrash = mapToTrash(data)
+                            if (mappedTrash != null && mappedTrash.matchesYearMonth(safeYm)) {
+                                val trashTs = CloudSyncPolicy.extractCloudDocTimestampMillis(data, mappedTrash.deletedAt)
+                                if (CloudSyncPolicy.shouldDeleteCloudDocForLocalClear(trashTs, cm.clearedAt)) {
+                                    ops.add(
+                                        PendingBatchOp.DeleteDoc(
+                                            label = "clear_month_trash:${doc.id}",
+                                            docRef = doc.reference,
+                                            onCommitted = {}
+                                        )
+                                    )
+                                    addTombstoneWrite("TRASH", doc.id, "clear_trash")
+                                }
+                            }
+                        }
+                    } catch (e: Exception) {
+                        if (e is CancellationException && e !is TimeoutCancellationException) throw e
+                    }
+
+                    if (CloudSyncPolicy.shouldAbortStaleLocalClearForCloudActivity(cm.clearedAt, maxNewerCloudTs)) {
+                        Log.i("OvertimeRepository", "Aborting stale offline clear for $safeYm; newer remote activity exists ($maxNewerCloudTs > ${cm.clearedAt})")
+                        abortedStaleClearYms.add(safeYm)
+                        clearedMonthDao.deleteByYearMonth(safeYm)
+                        removeFromTombstoneSet("pending_cleared_month_yms", ym)
+                        removeFromTombstoneSet("deleted_monthly_salary_yms", ym)
+                        removeFromTombstoneSet("deleted_festival_bonus_yms", ym)
+                    } else {
+                        deferredClearedMonthMarkerOps.add(
+                            PendingBatchOp.SetMerge(
+                                label = "cleared_month:$safeYm",
+                                docRef = userDocRef.collection("cleared_months").document(safeYm),
+                                data = clearedMonthToMap(cm.copy(yearMonth = safeYm), updateTime = maxOf(writeSyncTime, cm.clearedAt)),
+                                onCommitted = { removeFromTombstoneSet("pending_cleared_month_yms", ym) }
+                            )
+                        )
+                        deferredClearedMonthMarkerOps.add(
+                            PendingBatchOp.DeleteDoc(
+                                label = "clear_cleared_month_tomb:$safeYm",
+                                docRef = userDocRef.collection("deleted_records").document(tombstoneDocId("CLEARED_MONTH", safeYm)),
+                                onCommitted = {}
+                            )
+                        )
+                    }
+                } else {
+                    removeFromTombstoneSet("pending_cleared_month_yms", ym)
+                }
+            } else {
+                removeFromTombstoneSet("pending_cleared_month_yms", ym)
+            }
+        }
+
         val festivalOps = mutableListOf<PendingBatchOp>()
         for (ym in getDeletedFestivalBonusYms()) {
+            if (ym in abortedStaleClearYms) {
+                removeFromTombstoneSet("deleted_festival_bonus_yms", ym)
+                continue
+            }
             festivalOps.add(
                 PendingBatchOp.DeleteDoc(
                     label = "del_festival:$ym",
@@ -2096,6 +2242,10 @@ class OvertimeRepository(private val database: AppDatabase, private val context:
 
         val clearedMonthOps = mutableListOf<PendingBatchOp>()
         for (ym in getDeletedMonthlySalaryYms()) {
+            if (ym in abortedStaleClearYms) {
+                removeFromTombstoneSet("deleted_monthly_salary_yms", ym)
+                continue
+            }
             clearedMonthOps.add(
                 PendingBatchOp.DeleteDoc(
                     label = "del_monthly:$ym",
@@ -2147,79 +2297,7 @@ class OvertimeRepository(private val database: AppDatabase, private val context:
                 )
             }
         }
-        for (ym in getPendingClearedMonthYms()) {
-            val cm = clearedMonthDao.getClearedMonthOnce(ym)
-            if (cm != null) {
-                val safeYm = CloudSyncDiagnostics.normalizeCloudYearMonth(cm.yearMonth)
-                if (safeYm != null) {
-                    // Delete any cloud subcollection documents for this cleared month even if never downloaded locally
-                    suspend fun queueCloudMonthDeletes(collectionName: String, tombstoneType: String?, ignorePermDenied: Boolean = false) {
-                        try {
-                            val snap = userDocRef.collection(collectionName).whereEqualTo("yearMonth", safeYm).get().awaitResult()
-                            for (doc in snap.documents) {
-                                ops.add(
-                                    PendingBatchOp.DeleteDoc(
-                                        label = "clear_month_${collectionName}:${doc.id}",
-                                        docRef = doc.reference,
-                                        onCommitted = {}
-                                    )
-                                )
-                                if (tombstoneType != null) {
-                                    addTombstoneWrite(tombstoneType, doc.id, "clear_${collectionName}")
-                                }
-                            }
-                        } catch (e: FirebaseFirestoreException) {
-                            if (!ignorePermDenied || e.code != FirebaseFirestoreException.Code.PERMISSION_DENIED) {
-                                throw e
-                            }
-                        }
-                    }
-                    queueCloudMonthDeletes("overtime_records", "OT")
-                    queueCloudMonthDeletes("piece_rate_records", "PIECE")
-                    queueCloudMonthDeletes("deduction_records", "DEDUCTION")
-                    queueCloudMonthDeletes("personal_expenses", "PERSONAL_EXPENSE", ignorePermDenied = true)
-                    // Also delete any cloud trash_records matching this month
-                    try {
-                        val trashSnap = userDocRef.collection("trash_records").get().awaitResult()
-                        for (doc in trashSnap.documents) {
-                            val mappedTrash = mapToTrash(doc.data.orEmpty())
-                            if (mappedTrash != null && mappedTrash.matchesYearMonth(safeYm)) {
-                                ops.add(
-                                    PendingBatchOp.DeleteDoc(
-                                        label = "clear_month_trash:${doc.id}",
-                                        docRef = doc.reference,
-                                        onCommitted = {}
-                                    )
-                                )
-                                addTombstoneWrite("TRASH", doc.id, "clear_trash")
-                            }
-                        }
-                    } catch (e: Exception) {
-                        if (e is CancellationException && e !is TimeoutCancellationException) throw e
-                    }
-
-                    clearedMonthOps.add(
-                        PendingBatchOp.SetMerge(
-                            label = "cleared_month:$safeYm",
-                            docRef = userDocRef.collection("cleared_months").document(safeYm),
-                            data = clearedMonthToMap(cm.copy(yearMonth = safeYm), updateTime = maxOf(writeSyncTime, cm.clearedAt)),
-                            onCommitted = { removeFromTombstoneSet("pending_cleared_month_yms", ym) }
-                        )
-                    )
-                    clearedMonthOps.add(
-                        PendingBatchOp.DeleteDoc(
-                            label = "clear_cleared_month_tomb:$safeYm",
-                            docRef = userDocRef.collection("deleted_records").document(tombstoneDocId("CLEARED_MONTH", safeYm)),
-                            onCommitted = {}
-                        )
-                    )
-                } else {
-                    removeFromTombstoneSet("pending_cleared_month_yms", ym)
-                }
-            } else {
-                removeFromTombstoneSet("pending_cleared_month_yms", ym)
-            }
-        }
+        clearedMonthOps.addAll(deferredClearedMonthMarkerOps)
 
         var coreOutcome = ChunkCommitOutcome(0, 0, null)
         if (ops.isNotEmpty()) {
@@ -2241,6 +2319,7 @@ class OvertimeRepository(private val database: AppDatabase, private val context:
         }
 
         var clearedMonthOutcome = ChunkCommitOutcome(0, 0, null)
+        var clearedMonthPermError: FirebaseFirestoreException? = null
         if (clearedMonthOps.isNotEmpty()) {
             try {
                 clearedMonthOutcome = commitOpsWithFaultIsolation(clearedMonthOps)
@@ -2249,7 +2328,8 @@ class OvertimeRepository(private val database: AppDatabase, private val context:
                 }
             } catch (e: FirebaseFirestoreException) {
                 if (e.code == FirebaseFirestoreException.Code.PERMISSION_DENIED) {
-                    Log.w("OvertimeRepository", "Skipping cleared_months flush until updated Firestore rules are published")
+                    Log.w("OvertimeRepository", "cleared_months flush denied until updated Firestore rules are published")
+                    clearedMonthPermError = e
                 } else {
                     throw e
                 }
@@ -2258,8 +2338,9 @@ class OvertimeRepository(private val database: AppDatabase, private val context:
 
         val totalAttempted = ops.size + festivalOps.size + clearedMonthOps.size
         val totalSucceeded = coreOutcome.succeededCount + festivalOutcome.succeededCount + clearedMonthOutcome.succeededCount
-        val totalFailed = coreOutcome.failedCount + festivalOutcome.failedCount + clearedMonthOutcome.failedCount
-        val firstErr = coreOutcome.firstError ?: festivalOutcome.firstError ?: clearedMonthOutcome.firstError
+        val totalFailed = coreOutcome.failedCount + festivalOutcome.failedCount + clearedMonthOutcome.failedCount +
+            (if (clearedMonthPermError != null && clearedMonthOutcome.failedCount == 0) 1 else 0)
+        val firstErr = coreOutcome.firstError ?: festivalOutcome.firstError ?: clearedMonthOutcome.firstError ?: clearedMonthPermError
 
         if (totalSucceeded == 0 && totalAttempted > 0 && firstErr != null) {
             throw firstErr
@@ -2268,7 +2349,8 @@ class OvertimeRepository(private val database: AppDatabase, private val context:
         return FlushBatchResult(
             wroteAny = totalSucceeded > 0,
             failedCount = totalFailed,
-            firstError = firstErr
+            firstError = firstErr,
+            abortedStaleClearYms = abortedStaleClearYms
         )
     }
 
@@ -2352,6 +2434,11 @@ class OvertimeRepository(private val database: AppDatabase, private val context:
                             cloudSyncStatus = localizedString(R.string.sync_status_active, "Auto Backup Active (Synced)")
                         )
                     )
+                }
+                if (flushResult.abortedStaleClearYms.isNotEmpty()) {
+                    // Pull newer remote restore / records written after the local offline clear
+                    val res = fullAutoSyncAndRestoreLocked(forceFullSync = false)
+                    return@withLock res.first && flushResult.firstError == null
                 }
                 if (flushResult.firstError != null) {
                     recordAndFormatSyncError(
@@ -2688,7 +2775,7 @@ class OvertimeRepository(private val database: AppDatabase, private val context:
             }
 
             // 3. Download FULL (initial/legacy safety) or DELTA (only records changed since watermark)
-            val anyRecordRestored = if (restorePlan.shouldDownloadAny) {
+            val downloadOutcome = if (restorePlan.shouldDownloadAny) {
                 downloadAndReconcileCloudCollectionsLocked(
                     docId = docId,
                     userDocRef = userDocRef,
@@ -2697,8 +2784,10 @@ class OvertimeRepository(private val database: AppDatabase, private val context:
                     now = now
                 )
             } else {
-                false
+                Pair(false, null)
             }
+            val anyRecordRestored = downloadOutcome.first
+            val clearedDownloadPermErr = downloadOutcome.second
 
             // 4. Advance known server watermark
             val latestServerSyncTime = maxOf(
@@ -2736,11 +2825,12 @@ class OvertimeRepository(private val database: AppDatabase, private val context:
                 refreshSmartReminders()
             }
 
-            if (flushResult.firstError != null) {
+            val effectiveSyncError = flushResult.firstError ?: clearedDownloadPermErr
+            if (effectiveSyncError != null) {
                 val (_, _, partialMsg) = recordAndFormatSyncError(
-                    throwable = flushResult.firstError,
+                    throwable = effectiveSyncError,
                     forSignOut = false,
-                    quarantinedCount = flushResult.failedCount
+                    quarantinedCount = maxOf(flushResult.failedCount, if (clearedDownloadPermErr != null) 1 else 0)
                 )
                 Pair(false, partialMsg)
             } else {
@@ -2771,16 +2861,18 @@ class OvertimeRepository(private val database: AppDatabase, private val context:
         restorePlan: com.example.util.CollectionRestorePlan,
         cloudSyncTime: Long,
         now: Long
-    ): Boolean {
+    ): Pair<Boolean, FirebaseFirestoreException?> {
         var anyRecordRestored = false
 
-        val (clearedRestored, clearedMonthsMap) = downloadClearedMonthsLocked(
+        val clearedResult = downloadClearedMonthsLocked(
             docId = docId,
             userDocRef = userDocRef,
             clearedMonthSince = restorePlan.clearedMonthSince,
             cloudSyncTime = cloudSyncTime
         )
-        if (clearedRestored) anyRecordRestored = true
+        val clearedMonthsMap = clearedResult.clearedMonthsMap
+        val clearedDownloadPermErr = clearedResult.permissionDeniedError
+        if (clearedResult.anyChanged) anyRecordRestored = true
 
         // 3a. Overtime records
         val activeOtTombstones = getDeletedOtDates()
@@ -3065,7 +3157,7 @@ class OvertimeRepository(private val database: AppDatabase, private val context:
             com.example.data.auth.AuthPreferenceStore.setLastSyncedUid(it, docId)
         }
         scheduleTrashAutoDelete()
-        return anyRecordRestored
+        return anyRecordRestored to clearedDownloadPermErr
     }
 
     private suspend fun downloadClearedMonthsLocked(
@@ -3073,8 +3165,9 @@ class OvertimeRepository(private val database: AppDatabase, private val context:
         userDocRef: DocumentReference,
         clearedMonthSince: Long?,
         cloudSyncTime: Long
-    ): Pair<Boolean, Map<String, Long>> {
+    ): ClearedMonthDownloadResult {
         var anyChanged = false
+        var permDeniedError: FirebaseFirestoreException? = null
         val deletedClearedMonthYms = getDeletedClearedMonthYms()
         val pendingClearedMonthYms = getPendingClearedMonthYms()
         val cmColRef = userDocRef.collection("cleared_months")
@@ -3107,13 +3200,18 @@ class OvertimeRepository(private val database: AppDatabase, private val context:
             setCollectionWatermark(docId, "cleared_month", maxOf(maxClearedAt, cloudSyncTime))
         } catch (e: FirebaseFirestoreException) {
             if (e.code == FirebaseFirestoreException.Code.PERMISSION_DENIED) {
-                Log.w("OvertimeRepository", "Skipping cleared_months restore until updated Firestore rules are published")
+                Log.w("OvertimeRepository", "cleared_months restore denied until updated Firestore rules are published")
+                permDeniedError = e
             } else {
                 throw e
             }
         }
         val clearedMonthsMap = clearedMonthDao.getAllClearedMonthsOnce().associate { it.yearMonth to it.clearedAt }
-        return anyChanged to clearedMonthsMap
+        return ClearedMonthDownloadResult(
+            anyChanged = anyChanged,
+            clearedMonthsMap = clearedMonthsMap,
+            permissionDeniedError = permDeniedError
+        )
     }
 
     private suspend fun applyDeletedRecordsTombstonesLocked(
@@ -3424,17 +3522,40 @@ class OvertimeRepository(private val database: AppDatabase, private val context:
         }
 
         if (localClearedMonths.isNotEmpty()) {
-            val cloudMsByYm = userDocRef.collection("monthly_salary_settings").get().awaitResult()
-                .documents.associate { doc ->
-                    val data = doc.data.orEmpty()
-                    val ym = CloudSyncDiagnostics.normalizeCloudYearMonth(data["yearMonth"] as? String) ?: doc.id
-                    val ts = (data["updatedAt"] as? Number)?.toLong() ?: 0L
-                    ym to ts
+            val latestCloudByYm = mutableMapOf<String, Long>()
+            suspend fun scanCollectionTimestamps(collectionName: String, ignorePermDenied: Boolean = false) {
+                try {
+                    val snap = userDocRef.collection(collectionName).get().awaitResult()
+                    for (doc in snap.documents) {
+                        val data = doc.data.orEmpty()
+                        val ym = CloudSyncDiagnostics.normalizeCloudYearMonth(
+                            data["yearMonth"] as? String,
+                            data["date"] as? String
+                        ) ?: doc.id.takeIf { it.length == 7 && it[4] == '-' } ?: continue
+                        val ts = CloudSyncPolicy.extractCloudDocTimestampMillis(data)
+                        val prev = latestCloudByYm[ym] ?: 0L
+                        if (ts > prev) latestCloudByYm[ym] = ts
+                    }
+                } catch (e: FirebaseFirestoreException) {
+                    if (!ignorePermDenied || e.code != FirebaseFirestoreException.Code.PERMISSION_DENIED) {
+                        throw e
+                    }
                 }
+            }
+            scanCollectionTimestamps("monthly_salary_settings")
+            scanCollectionTimestamps("festival_bonuses")
+            scanCollectionTimestamps("overtime_records")
+            scanCollectionTimestamps("piece_rate_records")
+            scanCollectionTimestamps("deduction_records")
+            scanCollectionTimestamps("personal_expenses", ignorePermDenied = true)
+
             for (cm in localClearedMonths) {
-                val cloudMsTs = cloudMsByYm[cm.yearMonth]
-                if (cloudMsTs != null && cloudMsTs > cm.clearedAt) {
+                val cloudLatestTs = latestCloudByYm[cm.yearMonth] ?: 0L
+                if (CloudSyncPolicy.shouldAbortStaleLocalClearForCloudActivity(cm.clearedAt, cloudLatestTs)) {
                     clearedMonthDao.deleteByYearMonth(cm.yearMonth)
+                    removeFromTombstoneSet("pending_cleared_month_yms", cm.yearMonth)
+                    removeFromTombstoneSet("deleted_monthly_salary_yms", cm.yearMonth)
+                    removeFromTombstoneSet("deleted_festival_bonus_yms", cm.yearMonth)
                 } else {
                     addToTombstoneSet("pending_cleared_month_yms", cm.yearMonth)
                 }

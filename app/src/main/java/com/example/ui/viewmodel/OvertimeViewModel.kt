@@ -96,6 +96,9 @@ class OvertimeViewModel(application: Application) : AndroidViewModel(application
     private val _signInRestoreCompletedEvent = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     val signInRestoreCompletedEvent: SharedFlow<Unit> = _signInRestoreCompletedEvent.asSharedFlow()
 
+    private val _openSalarySetupForRestoreEvent = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    val openSalarySetupForRestoreEvent: SharedFlow<Unit> = _openSalarySetupForRestoreEvent.asSharedFlow()
+
     private val _uiMessage = MutableSharedFlow<UiToastEvent>(extraBufferCapacity = 1)
     val uiMessage: SharedFlow<UiToastEvent> = _uiMessage.asSharedFlow()
 
@@ -113,6 +116,10 @@ class OvertimeViewModel(application: Application) : AndroidViewModel(application
 
     @Volatile
     private var lastForegroundProbeAtMs = 0L
+
+    private fun effectiveLang(): String {
+        return LanguageManager.getEffectiveLanguageTag(getApplication(), userProfile.value.language)
+    }
 
     private fun localizedStr(@StringRes resId: Int, vararg args: Any): String {
         val lctx = LanguageManager.getLocalizedContext(getApplication(), userProfile.value.language)
@@ -608,7 +615,7 @@ class OvertimeViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch {
             try {
                 val success = repository.clearMonthData(yearMonth)
-                val formattedYm = LanguageManager.formatYearMonth(yearMonth, userProfile.value.language)
+                val formattedYm = LanguageManager.formatYearMonth(yearMonth, effectiveLang())
                 if (success) {
                     _uiMessage.tryEmit(
                         UiToastEvent(
@@ -639,18 +646,27 @@ class OvertimeViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch {
             try {
                 val currentCalendarYm = SimpleDateFormat("yyyy-MM", Locale.US).format(Date())
-                val restored = repository.restoreMonthFromProfile(yearMonth, currentCalendarYm)
-                val success = restored != null
-                val formattedYm = LanguageManager.formatYearMonth(yearMonth, userProfile.value.language)
-                if (success) {
-                    _uiMessage.tryEmit(
-                        UiToastEvent(
-                            localizedStr(R.string.restore_month_success_toast, formattedYm),
-                            AppToastType.SUCCESS
+                val outcome = repository.restoreMonthFromProfileWithOutcome(yearMonth, currentCalendarYm)
+                val formattedYm = LanguageManager.formatYearMonth(yearMonth, effectiveLang())
+                if (outcome.unCleared) {
+                    if (outcome.needsProfileSetup) {
+                        _uiMessage.tryEmit(
+                            UiToastEvent(
+                                localizedStr(R.string.restore_month_needs_profile_setup_toast, formattedYm),
+                                AppToastType.INFO
+                            )
                         )
-                    )
+                        _openSalarySetupForRestoreEvent.tryEmit(Unit)
+                    } else {
+                        _uiMessage.tryEmit(
+                            UiToastEvent(
+                                localizedStr(R.string.restore_month_success_toast, formattedYm),
+                                AppToastType.SUCCESS
+                            )
+                        )
+                    }
                 }
-                onComplete(success)
+                onComplete(outcome.unCleared)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

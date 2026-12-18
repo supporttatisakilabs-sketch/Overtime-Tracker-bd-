@@ -1322,4 +1322,7 @@
     <string name="home_cleared_banner_desc">सभी मान शून्य हैं और प्रोफ़ाइल से स्वतः नहीं लिए जा रहे हैं। आप अभी रीस्टोर कर सकते हैं।</string>
     <string name="home_cleared_restore_btn">रीस्टोर करें</string>
     <string name="clear_month_badge_cleared_short">हटाया</string>
+    <string name="restore_month_needs_profile_setup_toast">%1$s माह रीस्टोर हो गया। हिसाब शुरू करने के लिए प्रोफ़ाइल में वेतन सेट करें।</string>
+    <string name="pdf_cleared_month_badge">हटाया गया माह (शून्य रिपोर्ट)</string>
+    <string name="festival_bonus_cleared_month_note">इस महीने का हिसाब हटाया गया है। त्योहार बोनस जोड़ने या बदलने के लिए पहले महीना रीस्टोर करें।</string>
 </resources>

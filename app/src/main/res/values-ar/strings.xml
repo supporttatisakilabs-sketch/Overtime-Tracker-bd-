@@ -1322,4 +1322,7 @@
     <string name="home_cleared_banner_desc">جميع القيم صفر ولن تُجلب تلقائيًا من الملف الشخصي. يمكنك الاستعادة في أي وقت.</string>
     <string name="home_cleared_restore_btn">استعادة</string>
     <string name="clear_month_badge_cleared_short">محذوف</string>
+    <string name="restore_month_needs_profile_setup_toast">تمت إتاحة شهر %1$s. يرجى إعداد هيكل الراتب في الملف الشخصي للبدء.</string>
+    <string name="pdf_cleared_month_badge">شهر محذوف (تقرير صفري)</string>
+    <string name="festival_bonus_cleared_month_note">تم حذف حسابات هذا الشهر. استعد الشهر أولاً لإضافة أو تعديل مكافأة العيد.</string>
 </resources>

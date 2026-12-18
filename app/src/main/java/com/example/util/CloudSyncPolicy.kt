@@ -274,6 +274,48 @@ object CloudSyncPolicy {
         return localRecordTimestamp <= tombstoneDeletedAt
     }
 
+    /**
+     * Extracts the canonical last-modified timestamp (in epoch millis) from a raw Firestore map.
+     * Considers `updatedAt`, `createdAt`, `lockedAt`, and `deletedAt`, falling back cleanly for legacy docs.
+     */
+    fun extractCloudDocTimestampMillis(
+        data: Map<String, Any?>,
+        fallbackTimestamp: Long = 0L
+    ): Long {
+        val updatedAt = (data["updatedAt"] as? Number)?.toLong()?.coerceAtLeast(0L) ?: 0L
+        val createdAt = (data["createdAt"] as? Number)?.toLong()?.coerceAtLeast(0L) ?: 0L
+        val lockedAt = (data["lockedAt"] as? Number)?.toLong()?.coerceAtLeast(0L) ?: 0L
+        val deletedAt = (data["deletedAt"] as? Number)?.toLong()?.coerceAtLeast(0L) ?: 0L
+        val best = maxOf(updatedAt, createdAt, lockedAt, deletedAt)
+        return if (best > 0L) best else fallbackTimestamp.coerceAtLeast(0L)
+    }
+
+    /**
+     * Ensures an offline/deferred month clear ONLY deletes cloud documents created/updated
+     * at or before `clearedAtMillis`. Any newer document written on another device after the
+     * clear timestamp is strictly preserved.
+     */
+    fun shouldDeleteCloudDocForLocalClear(
+        docTimestampMillis: Long,
+        clearedAtMillis: Long
+    ): Boolean {
+        if (clearedAtMillis <= 0L) return true
+        if (docTimestampMillis <= 0L) return true
+        return docTimestampMillis <= clearedAtMillis
+    }
+
+    /**
+     * Returns true when Firestore already holds a newer restore (`monthly_salary_settings`) or
+     * record (`updatedAt`/`createdAt`) written strictly after `localClearedAtMillis`, indicating
+     * the deferred local clear is stale and must yield without wiping newer remote work.
+     */
+    fun shouldAbortStaleLocalClearForCloudActivity(
+        localClearedAtMillis: Long,
+        cloudLatestActivityMillis: Long
+    ): Boolean {
+        return localClearedAtMillis > 0L && cloudLatestActivityMillis > localClearedAtMillis
+    }
+
     private const val LEGACY_DUMMY_NAME = "মোঃ শ্রমিক ভাই"
 
     /**

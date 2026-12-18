@@ -29,6 +29,7 @@ import com.example.R
 import com.example.data.model.OvertimeRecord
 import com.example.ui.components.AutoFitSingleLineText
 import com.example.ui.components.BdHolidayCalendarDialog
+import com.example.ui.components.ClearedMonthWarningBanner
 import com.example.ui.components.OtCalendarGridCard
 import com.example.ui.components.OtFilterChipsRow
 import com.example.ui.components.leaveCategoryLabelRes
@@ -36,6 +37,7 @@ import com.example.ui.theme.NightBlue
 import com.example.ui.theme.SuccessGreen
 import com.example.ui.theme.WarningOrange
 import com.example.util.AppCustomizeManager
+import com.example.util.AppToastManager
 import com.example.util.BdHolidayType
 import com.example.util.LaborLawCalculator
 import com.example.util.LanguageManager
@@ -54,6 +56,7 @@ fun OtListScreen(
     attendanceBonus: Double = 0.0,
     isBonusCancelled: Boolean = false,
     isLocked: Boolean = false,
+    isMonthCleared: Boolean = false,
     lang: String,
     onPreviousMonth: () -> Unit,
     onNextMonth: () -> Unit,
@@ -61,9 +64,13 @@ fun OtListScreen(
     onEditClick: (OvertimeRecord) -> Unit,
     onDeleteClick: (Long) -> Unit,
     onSetMonthLock: (Boolean) -> Unit = {},
-    onAddForDate: (String) -> Unit = { _ -> onAddClick() }
+    onAddForDate: (String) -> Unit = { _ -> onAddClick() },
+    onRestoreMonthFromProfile: () -> Unit = {}
 ) {
     val context = LocalContext.current
+    val localizedCtx = remember(context, lang) {
+        LanguageManager.getLocalizedContext(context, lang)
+    }
     val isBnDigits = LanguageManager.isBengaliDigits(lang)
     val spacing = ResponsiveUtils.rememberAppSpacing()
     var recordToDelete by remember { mutableStateOf<Long?>(null) }
@@ -102,7 +109,7 @@ fun OtListScreen(
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         floatingActionButton = {
-            if (!isLocked) {
+            if (!isLocked && !isMonthCleared) {
                 FloatingActionButton(
                     onClick = onAddClick,
                     containerColor = MaterialTheme.colorScheme.primary,
@@ -170,13 +177,14 @@ fun OtListScreen(
                             }
                         }
 
-                        if (!isRunningMonth) {
+                        if (!isRunningMonth && !isMonthCleared) {
                             Spacer(modifier = Modifier.height(spacing.rowGapSm))
                             PastMonthLockBanner(
                                 selectedMonth = selectedMonth,
                                 isLocked = isLocked,
                                 onUnlockClick = { showUnlockConfirmDialog = true },
-                                onLockClick = { onSetMonthLock(true) }
+                                onLockClick = { onSetMonthLock(true) },
+                                modifier = Modifier.testTag("ot_list_locked_banner")
                             )
                         }
 
@@ -279,6 +287,16 @@ fun OtListScreen(
                 }
             }
 
+            if (isMonthCleared) {
+                item(key = "ot_list_cleared_month_banner") {
+                    ClearedMonthWarningBanner(
+                        onRestoreMonthFromProfile = onRestoreMonthFromProfile,
+                        bannerTestTag = "ot_list_cleared_month_banner",
+                        restoreButtonTestTag = "ot_list_restore_month_button"
+                    )
+                }
+            }
+
             item(key = "ot_list_filter_chips") {
                 Column(verticalArrangement = Arrangement.spacedBy(spacing.rowGapSm)) {
                     Row(
@@ -346,7 +364,9 @@ fun OtListScreen(
                         isBnDigits = isBnDigits,
                         showBdHolidays = showBdHolidayHighlights,
                         onDayCellClick = { cell ->
-                            if (isLocked) {
+                            if (isMonthCleared) {
+                                AppToastManager.showError(localizedCtx.getString(R.string.msg_month_cleared_blocked))
+                            } else if (isLocked) {
                                 showLockedInfoDialog = true
                             } else if (cell.record != null) {
                                 onEditClick(cell.record)

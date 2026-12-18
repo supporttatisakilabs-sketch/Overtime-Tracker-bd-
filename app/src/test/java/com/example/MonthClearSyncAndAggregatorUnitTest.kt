@@ -370,4 +370,74 @@ class MonthClearSyncAndAggregatorUnitTest {
         assertFalse(shareMonthly.hasEntries)
         assertEquals(0.0, shareMonthly.headlineAmount, 0.001)
     }
+
+    @Test
+    fun cloudSyncPolicy_timestampGatedOfflineClear_protectsNewerRecordsAndRestores() {
+        val clearedAt = 1_760_000_000_000L
+
+        // Legacy/empty timestamp or <= clearedAt doc gets wiped safely
+        assertTrue(CloudSyncPolicy.shouldDeleteCloudDocForLocalClear(0L, clearedAt))
+        assertTrue(CloudSyncPolicy.shouldDeleteCloudDocForLocalClear(clearedAt - 10_000L, clearedAt))
+        assertTrue(CloudSyncPolicy.shouldDeleteCloudDocForLocalClear(clearedAt, clearedAt))
+
+        // Record created/updated strictly after clearedAt on Device B is strictly preserved
+        assertFalse(CloudSyncPolicy.shouldDeleteCloudDocForLocalClear(clearedAt + 1L, clearedAt))
+        assertFalse(CloudSyncPolicy.shouldDeleteCloudDocForLocalClear(clearedAt + 60_000L, clearedAt))
+
+        // Timestamp extractor prioritizes max across updatedAt, createdAt, lockedAt, deletedAt
+        assertEquals(
+            500L,
+            CloudSyncPolicy.extractCloudDocTimestampMillis(
+                mapOf("createdAt" to 100L, "updatedAt" to 500L, "lockedAt" to 200L)
+            )
+        )
+        assertEquals(
+            300L,
+            CloudSyncPolicy.extractCloudDocTimestampMillis(
+                mapOf("createdAt" to 300L)
+            )
+        )
+        assertEquals(
+            0L,
+            CloudSyncPolicy.extractCloudDocTimestampMillis(emptyMap())
+        )
+
+        // Remote restore / activity newer than local offline clear forces local clear abort
+        assertTrue(CloudSyncPolicy.shouldAbortStaleLocalClearForCloudActivity(clearedAt, clearedAt + 1L))
+        assertFalse(CloudSyncPolicy.shouldAbortStaleLocalClearForCloudActivity(clearedAt, clearedAt))
+        assertFalse(CloudSyncPolicy.shouldAbortStaleLocalClearForCloudActivity(clearedAt, 0L))
+    }
+
+    @Test
+    fun salaryOnboardingPolicy_suppressesMissingOtWhenRunningMonthCleared() {
+        val baseState = com.example.util.StartupPopupGateState(
+            isAppReady = true,
+            isProfileLoaded = true,
+            isInitialUpdateCheckSettled = true,
+            isAuthLoading = false,
+            isSigningOut = false,
+            hasUpdateDialog = false,
+            hasConsentDialog = false,
+            hasQuickOtTrigger = false,
+            isAnySheetOrDialogOpen = false,
+            currentTab = 0,
+            isSalaryConfigured = true,
+            hasCheckedMissingSalaryThisSession = false,
+            hasCheckedMissingOtThisSession = false,
+            isCloudRestoreReady = true,
+            isPostSignInRestoring = false,
+            isRunningMonthCleared = true
+        )
+
+        assertEquals(
+            com.example.util.StartupPopupAction.NONE,
+            com.example.util.SalaryOnboardingPolicy.evaluateStartupPopupAction(baseState)
+        )
+        assertEquals(
+            com.example.util.StartupPopupAction.CHECK_MISSING_OT,
+            com.example.util.SalaryOnboardingPolicy.evaluateStartupPopupAction(
+                baseState.copy(isRunningMonthCleared = false)
+            )
+        )
+    }
 }

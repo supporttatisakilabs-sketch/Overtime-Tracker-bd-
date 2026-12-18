@@ -47,6 +47,7 @@ import com.example.data.model.PieceRateRecord
 import com.example.data.model.UserProfile
 import com.example.ui.components.AnnualAnalyticsChartCard
 import com.example.ui.components.AutoFitSingleLineText
+import com.example.ui.components.ClearedMonthWarningBanner
 import com.example.ui.components.FestivalBonusPaySlipCard
 import com.example.ui.components.PaySlipPersonalBudgetCard
 import com.example.ui.components.PaySlipSectionHeader
@@ -94,7 +95,8 @@ fun PieceRateScreen(
     onSelectMonth: (String) -> Unit = {},
     onOpenShareCard: () -> Unit = {},
     personalExpenses: List<PersonalExpenseRecord> = emptyList(),
-    clearedMonths: Set<String> = emptySet()
+    clearedMonths: Set<String> = emptySet(),
+    onRestoreMonthFromProfile: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val spacing = ResponsiveUtils.rememberAppSpacing()
@@ -120,6 +122,7 @@ fun PieceRateScreen(
         java.text.SimpleDateFormat("yyyy-MM", java.util.Locale.US).format(java.util.Date())
     }
     val isPastMonth = selectedMonth < currentCalendarYm
+    val isCurrentSelectionCleared = summary.isMonthCleared || (selectedMonth in clearedMonths)
 
     val totalPieces = pieceRecords.sumOf { it.pieceCount }
     val totalPieceAmount = pieceRecords.sumOf { it.totalAmount }
@@ -150,7 +153,7 @@ fun PieceRateScreen(
         Scaffold(
             contentWindowInsets = WindowInsets(0, 0, 0, 0),
         floatingActionButton = {
-            if (selectedTab == 0 && !summary.isLocked && !summary.isMonthCleared) {
+            if (selectedTab == 0 && !summary.isLocked && !isCurrentSelectionCleared) {
                 FloatingActionButton(
                     onClick = onAddPieceClick,
                     containerColor = MaterialTheme.colorScheme.primary,
@@ -209,13 +212,22 @@ fun PieceRateScreen(
                     contentPadding = spacing.screenContentWithFab,
                     verticalArrangement = Arrangement.spacedBy(spacing.sectionGap)
                 ) {
-                    if (isPastMonth) {
+                    if (isCurrentSelectionCleared) {
+                        item(key = "piece_cleared_month_banner") {
+                            ClearedMonthWarningBanner(
+                                onRestoreMonthFromProfile = onRestoreMonthFromProfile,
+                                bannerTestTag = "piece_cleared_month_banner",
+                                restoreButtonTestTag = "piece_restore_month_button"
+                            )
+                        }
+                    } else if (isPastMonth) {
                         item {
                             PastMonthLockBanner(
                                 selectedMonth = selectedMonth,
                                 isLocked = summary.isLocked,
                                 onUnlockClick = { showUnlockConfirmDialog = true },
-                                onLockClick = { onSetMonthLock(true) }
+                                onLockClick = { onSetMonthLock(true) },
+                                modifier = Modifier.testTag("piece_locked_banner")
                             )
                         }
                     }
@@ -410,11 +422,22 @@ fun PieceRateScreen(
                     contentPadding = spacing.screenContentNoFab,
                     verticalArrangement = Arrangement.spacedBy(spacing.sectionGap)
                 ) {
+                    if (isCurrentSelectionCleared) {
+                        item(key = "payslip_cleared_month_banner") {
+                            ClearedMonthWarningBanner(
+                                onRestoreMonthFromProfile = onRestoreMonthFromProfile,
+                                bannerTestTag = "payslip_cleared_month_banner",
+                                restoreButtonTestTag = "payslip_restore_month_button"
+                            )
+                        }
+                    }
+
                     item(key = "pay_slip_executive_hero") {
                         PdfDownloadHubCard(
                             selectedMonth = selectedMonth,
                             isMonthLocked = summary.isLocked,
                             isPastMonth = isPastMonth,
+                            isMonthCleared = isCurrentSelectionCleared,
                             lang = lang,
                             isBnDigits = isBnDigits,
                             isGeneratingPdf = isGeneratingPdf,
@@ -422,6 +445,7 @@ fun PieceRateScreen(
                             onSelectMonth = onSelectMonth,
                             onUnlockClick = { showUnlockConfirmDialog = true },
                             onLockClick = { onSetMonthLock(true) },
+                            onRestoreMonthClick = onRestoreMonthFromProfile,
                             onDownloadMonthlyPdf = { targetMonth ->
                                 if (!isGeneratingPdf && !isPreparingPdfAd) {
                                     activePdfDownloadJob = coroutineScope.launch {
@@ -604,7 +628,9 @@ fun PieceRateScreen(
                             onSaveBonus = onSaveFestivalBonus,
                             onRemoveBonus = onRemoveFestivalBonus,
                             collapsible = true,
-                            initiallyExpanded = false
+                            initiallyExpanded = false,
+                            isMonthCleared = isCurrentSelectionCleared,
+                            onRestoreMonthClick = onRestoreMonthFromProfile
                         )
                     }
 

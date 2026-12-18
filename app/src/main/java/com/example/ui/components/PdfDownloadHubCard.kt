@@ -31,6 +31,7 @@ import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.EventBusy
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Lock
@@ -104,6 +105,7 @@ fun PdfDownloadHubCard(
     selectedMonth: String,
     isMonthLocked: Boolean,
     isPastMonth: Boolean,
+    isMonthCleared: Boolean = false,
     lang: String,
     isBnDigits: Boolean,
     isGeneratingPdf: Boolean,
@@ -111,6 +113,7 @@ fun PdfDownloadHubCard(
     onSelectMonth: (String) -> Unit,
     onUnlockClick: () -> Unit,
     onLockClick: () -> Unit,
+    onRestoreMonthClick: () -> Unit = {},
     onDownloadMonthlyPdf: (String) -> Unit,
     onDownloadDateRangePdf: (startDate: String, endDate: String) -> Unit,
     onDownloadAnnualPdf: (targetYear: String) -> Unit,
@@ -385,12 +388,16 @@ fun PdfDownloadHubCard(
                                             .weight(1f)
                                             .padding(end = 8.dp)
                                     )
-                                    PdfMonthLockChip(
-                                        isPastMonth = isPastMonth,
-                                        isLocked = isMonthLocked,
-                                        onUnlockClick = onUnlockClick,
-                                        onLockClick = onLockClick
-                                    )
+                                    if (isMonthCleared) {
+                                        PdfMonthClearedChip(onRestoreClick = onRestoreMonthClick)
+                                    } else {
+                                        PdfMonthLockChip(
+                                            isPastMonth = isPastMonth,
+                                            isLocked = isMonthLocked,
+                                            onUnlockClick = onUnlockClick,
+                                            onLockClick = onLockClick
+                                        )
+                                    }
                                 }
                             }
 
@@ -869,6 +876,45 @@ private fun PdfRangePresetChip(
             color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp)
         )
+    }
+}
+
+@Composable
+private fun PdfMonthClearedChip(
+    onRestoreClick: () -> Unit
+) {
+    Surface(
+        shape = RoundedCornerShape(50),
+        color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.75f),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.45f)),
+        modifier = Modifier
+            .minimumInteractiveComponentSize()
+            .clip(RoundedCornerShape(50))
+            .clickable(
+                onClickLabel = stringResource(R.string.home_cleared_restore_btn),
+                onClick = onRestoreClick
+            )
+            .testTag("payslip_cleared_status_chip")
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Default.EventBusy,
+                contentDescription = stringResource(R.string.pdf_cleared_month_badge),
+                tint = MaterialTheme.colorScheme.error,
+                modifier = Modifier.size(13.dp)
+            )
+            AutoFitSingleLineText(
+                text = stringResource(R.string.pdf_cleared_month_badge),
+                maxFontSize = 10.5.sp,
+                minFontSize = 8.sp,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onErrorContainer
+            )
+        }
     }
 }
 

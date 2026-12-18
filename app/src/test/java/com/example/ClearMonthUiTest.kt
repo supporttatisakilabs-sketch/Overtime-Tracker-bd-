@@ -8,6 +8,7 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToKey
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.data.model.UserProfile
 import com.example.data.repository.MonthDataCounts
@@ -83,7 +84,9 @@ class ClearMonthUiTest {
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithTag("clear_month_dialog").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("clear_month_preview_card").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("clear_month_preview_card")
+            .performScrollTo()
+            .assertIsDisplayed()
 
         // Switch from March (03) to February (02)
         composeTestRule.onNodeWithTag("clear_month_tile_02")
@@ -188,5 +191,120 @@ class ClearMonthUiTest {
         composeTestRule.onNodeWithTag("home_restore_month_button").performClick()
         composeTestRule.waitForIdle()
         assertTrue(restoreClicked)
+    }
+
+    @Test
+    fun otListScreen_clearedPastMonth_hidesFabAndLockBanner_showsWarningAndRestoreButton() {
+        var restoreClicked = false
+
+        composeTestRule.setContent {
+            MaterialTheme {
+                com.example.ui.screens.OtListScreen(
+                    selectedMonth = "2026-02",
+                    records = emptyList(),
+                    hourlyRate = 0.0,
+                    isLocked = false,
+                    isMonthCleared = true,
+                    lang = "en",
+                    onPreviousMonth = {},
+                    onNextMonth = {},
+                    onAddClick = {},
+                    onEditClick = {},
+                    onDeleteClick = {},
+                    onRestoreMonthFromProfile = { restoreClicked = true }
+                )
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithTag("ot_list_cleared_month_banner").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("ot_list_restore_month_button").assertIsDisplayed()
+        assertTrue(
+            "Add OT FAB must be hidden on cleared months",
+            composeTestRule.onAllNodesWithTag("add_ot_fab").fetchSemanticsNodes().isEmpty()
+        )
+        assertTrue(
+            "PastMonthLockBanner must not render on cleared months",
+            composeTestRule.onAllNodesWithTag("ot_list_locked_banner").fetchSemanticsNodes().isEmpty()
+        )
+
+        composeTestRule.onNodeWithTag("ot_list_restore_month_button").performClick()
+        composeTestRule.waitForIdle()
+        assertTrue(restoreClicked)
+    }
+
+    @Test
+    fun pieceRateScreen_clearedPastMonth_showsBannersOnBothTabs_keepsZeroPdfEnabled_andBlocksBonusEditor() {
+        var restoreClicks = 0
+
+        composeTestRule.setContent {
+            MaterialTheme {
+                com.example.ui.screens.PieceRateScreen(
+                    selectedMonth = "2026-02",
+                    pieceRecords = emptyList(),
+                    profile = UserProfile(userName = "Worker", basicSalary = 12000.0),
+                    summary = MonthlySummaryState(
+                        isMonthCleared = true,
+                        isLocked = false,
+                        totalEstimatedEarnings = 0.0
+                    ),
+                    lang = "en",
+                    onAddPieceClick = {},
+                    onDeletePieceClick = {},
+                    clearedMonths = setOf("2026-02"),
+                    onRestoreMonthFromProfile = { restoreClicks += 1 }
+                )
+            }
+        }
+        composeTestRule.waitForIdle()
+
+        // Tab 0: Piece Rate Ledger
+        composeTestRule.onNodeWithTag("piece_cleared_month_banner").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("piece_restore_month_button").assertIsDisplayed()
+        assertTrue(
+            "Add Piece FAB must remain hidden on cleared months",
+            composeTestRule.onAllNodesWithTag("add_piece_fab").fetchSemanticsNodes().isEmpty()
+        )
+        assertTrue(
+            "Piece PastMonthLockBanner must remain hidden on cleared months",
+            composeTestRule.onAllNodesWithTag("piece_locked_banner").fetchSemanticsNodes().isEmpty()
+        )
+
+        // Switch to Tab 1: PDF Download & Pay Slip
+        composeTestRule.onNodeWithTag("slip_tab_button").performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithTag("payslip_cleared_month_banner").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("payslip_lazy_column")
+            .performScrollToKey("pay_slip_executive_hero")
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("payslip_cleared_status_chip")
+            .performScrollTo()
+            .assertIsDisplayed()
+        composeTestRule.onNodeWithTag("download_pdf_button")
+            .performScrollTo()
+            .assertIsDisplayed()
+
+        composeTestRule.onNodeWithTag("payslip_lazy_column")
+            .performScrollToKey("pay_slip_festival_bonus")
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("festival_bonus_toggle_header")
+            .performScrollTo()
+            .performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithTag("festival_bonus_cleared_notice")
+            .performScrollTo()
+            .assertIsDisplayed()
+        composeTestRule.onNodeWithTag("festival_bonus_restore_month_btn")
+            .performScrollTo()
+            .assertIsDisplayed()
+            .performClick()
+        composeTestRule.waitForIdle()
+        assertTrue(
+            "Festival bonus editor button must remain hidden on cleared months",
+            composeTestRule.onAllNodesWithTag("festival_bonus_edit_btn").fetchSemanticsNodes().isEmpty()
+        )
+        assertEquals(1, restoreClicks)
     }
 }

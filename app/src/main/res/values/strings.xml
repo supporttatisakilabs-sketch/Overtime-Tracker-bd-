@@ -1343,4 +1343,7 @@
     <string name="home_cleared_banner_desc">All amounts are set to zero and won\'t auto-fill from Profile. Restore anytime from your Profile structure.</string>
     <string name="home_cleared_restore_btn">Restore</string>
     <string name="clear_month_badge_cleared_short">Cleared</string>
+    <string name="restore_month_needs_profile_setup_toast">%1$s un-cleared. Please configure your salary structure to begin.</string>
+    <string name="pdf_cleared_month_badge">Cleared (Zero Report)</string>
+    <string name="festival_bonus_cleared_month_note">This month was cleared. Restore the month first to add or edit Festival Bonus.</string>
 </resources>

@@ -1342,4 +1342,7 @@
     <string name="home_cleared_banner_desc">এই মাসের সব হিসাব শূন্য করা আছে এবং প্রোফাইল থেকে স্বয়ংক্রিয়ভাবে নেওয়া হচ্ছে না। চাইলে এখনই ফিরিয়ে আনতে পারেন।</string>
     <string name="home_cleared_restore_btn">হিসাব ফিরিয়ে আনুন</string>
     <string name="clear_month_badge_cleared_short">মোছা</string>
+    <string name="restore_month_needs_profile_setup_toast">%1$s মাসটি সচল হয়েছে। হিসাবের জন্য অনুগ্রহ করে প্রোফাইলে মূল বেতন সেট করুন।</string>
+    <string name="pdf_cleared_month_badge">মুছে ফেলা মাস (শূন্য রিপোর্ট)</string>
+    <string name="festival_bonus_cleared_month_note">এই মাসের হিসাব মুছে ফেলা হয়েছে। উৎসব বোনাস যোগ বা পরিবর্তন করতে আগে মাসটি ফিরিয়ে আনুন।</string>
 </resources>

@@ -1135,6 +1135,21 @@ class DatabaseMigrationAndBackupTest {
             assertTrue(repo.getDeletedClearedMonthYms().contains("2026-08"))
             assertFalse(repo.getPendingClearedMonthYms().contains("2026-08"))
             assertTrue(repo.getPendingMonthlySyncYms().contains("2026-08"))
+
+            // Clearing and restoring on an empty profile un-clears and signals needsProfileSetup = true
+            repo.saveProfile(UserProfile(), autoSync = false)
+            assertTrue(repo.clearMonthData("2026-08", autoSync = false))
+            assertTrue(repo.isMonthClearedOnce("2026-08"))
+            val emptyOutcome = repo.restoreMonthFromProfileWithOutcome(
+                yearMonth = "2026-08",
+                currentCalendarYm = "2026-10",
+                autoSync = false
+            )
+            assertTrue(emptyOutcome.unCleared)
+            assertTrue(emptyOutcome.needsProfileSetup)
+            assertNull(emptyOutcome.snapshot)
+            assertFalse(repo.isMonthClearedOnce("2026-08"))
+            assertTrue(repo.getDeletedClearedMonthYms().contains("2026-08"))
         } finally {
             db.close()
         }

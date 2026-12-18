@@ -30,7 +30,8 @@ data class StartupPopupGateState(
     val hasCheckedMissingSalaryThisSession: Boolean,
     val hasCheckedMissingOtThisSession: Boolean,
     val isCloudRestoreReady: Boolean = true,
-    val isPostSignInRestoring: Boolean = false
+    val isPostSignInRestoring: Boolean = false,
+    val isRunningMonthCleared: Boolean = false
 )
 
 object SalaryOnboardingPolicy {
@@ -125,7 +126,7 @@ object SalaryOnboardingPolicy {
             }
         }
 
-        return if (!state.hasCheckedMissingOtThisSession) {
+        return if (!state.hasCheckedMissingOtThisSession && !state.isRunningMonthCleared) {
             StartupPopupAction.CHECK_MISSING_OT
         } else {
             StartupPopupAction.NONE

@@ -523,8 +523,10 @@ class ExampleUnitTest {
       tiffinBillRate = 100.0,
       monthlyOtTargetHours = 80.0
     )
+    val currentYm = java.text.SimpleDateFormat("yyyy-MM", java.util.Locale.US).format(java.util.Date())
+    val pastYm = com.example.util.PdfReportAggregator.stepYearMonth(currentYm, -2)
     val pastSnapshot = com.example.data.model.MonthlySalarySettings(
-      yearMonth = "2026-09",
+      yearMonth = pastYm,
       basicSalary = 10400.0,
       grossSalary = 17850.0,
       hourlyOtRate = 100.0,
@@ -538,8 +540,8 @@ class ExampleUnitTest {
     val otRecords = listOf(
       com.example.data.model.OvertimeRecord(
         id = 1L,
-        date = "2026-09-10",
-        yearMonth = "2026-09",
+        date = "$pastYm-10",
+        yearMonth = pastYm,
         otHours = 3.0,
         hasNightBill = true,
         hasTiffinBill = true,
@@ -548,8 +550,8 @@ class ExampleUnitTest {
     )
 
     val pastSummary = com.example.ui.viewmodel.computeMonthlySummary(
-      selectedYearMonth = "2026-09",
-      currentCalendarYm = "2026-11",
+      selectedYearMonth = pastYm,
+      currentCalendarYm = currentYm,
       profile = activeProfile,
       monthSnapshot = pastSnapshot,
       otList = otRecords,
@@ -570,8 +572,8 @@ class ExampleUnitTest {
 
     // Same compute function for running month uses live activeProfile
     val runningSummary = com.example.ui.viewmodel.computeMonthlySummary(
-      selectedYearMonth = "2026-11",
-      currentCalendarYm = "2026-11",
+      selectedYearMonth = currentYm,
+      currentCalendarYm = currentYm,
       profile = activeProfile,
       monthSnapshot = null,
       otList = emptyList(),
