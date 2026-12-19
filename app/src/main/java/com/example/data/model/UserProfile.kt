@@ -15,7 +15,7 @@ data class UserProfile(
     val isCustomSalary: Boolean = false,
     val basicSalary: Double = 0.0,
     val houseRent: Double = 0.0,
-    val medicalAllowance: Double = 750.0, // Fixed 750 as per BD RMG standard
+    val medicalAllowance: Double = 0.0,
     val conveyanceAllowance: Double = 0.0,
     val foodAllowance: Double = 0.0,
     val attendanceBonus: Double = 0.0,

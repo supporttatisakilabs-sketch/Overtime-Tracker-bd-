@@ -273,7 +273,7 @@
     <string name="auto_breakdown_locked_title">தானியங்கி பிரிவு (பூட்டப்பட்டது):</string>
     <string name="basic_salary_locked_label">அடிப்படைச் சம்பளம் (பூட்டப்பட்டது)</string>
     <string name="house_rent_label">வீட்டு வாடகை</string>
-    <string name="medical_allowance_fixed_750">மருத்துவப் படி (நிலை 750)</string>
+    <string name="medical_allowance_fixed_750">மருத்துவப் படி</string>
     <string name="conveyance_allowance_label">போக்குவரத்துப் படி</string>
     <string name="food_allowance_label">உணவுப் படி</string>
     <string name="night_bill_rate_label">இரவு பில் (ஒரு இரவு ৳)</string>
@@ -639,8 +639,8 @@
     <string name="helpline_legal_title">அரசு சட்ட உதவி</string>
     <string name="helpline_legal_dept">தேசிய சட்ட உதவி சேவை (NLASO)</string>
     <string name="helpline_legal_desc">தொழிலாளர்களுக்கு இலவச அரசு சட்ட ஆலோசனை மற்றும் வழக்கு உதவி.</string>
-    <string name="info_grades_section_title">RMG சம்பள அமைப்பு (கிரேடு 1–4)</string>
-    <string name="info_grades_section_subtitle">அரசிதழ் (டிச. 2023): அடிப்படை, 50% வீட்டு வாடகை, மருத்துவம் ৳750, போக்குவரத்து ৳450, உணவு ৳1,250</string>
+    <string name="info_grades_section_title">RMG சம்பள அமைப்பு (கிரேடு 1–4 &amp; பயிற்சியாளர்)</string>
+    <string name="info_grades_section_subtitle">வரைவு 2026: அடிப்படை, 50% வீட்டு வாடகை, மருத்துவம் ৳1,000, போக்குவரத்து ৳730, உணவு ৳1,500</string>
     <string name="rmg_grade_1_title">கிரேடு 1 (உயர்ந்தது)</string>
     <string name="rmg_grade_1_roles">சீனியர் ஆபரேட்டர், சீனியர் கட்டர், சீனியர் QC</string>
     <string name="rmg_grade_2_title">கிரேடு 2</string>
@@ -649,6 +649,9 @@
     <string name="rmg_grade_3_roles">ஜூனியர் ஆபரேட்டர், ஜூனியர் கட்டர், ஜூனியர் QC</string>
     <string name="rmg_grade_4_title">கிரேடு 4 (தொடக்க நிலை)</string>
     <string name="rmg_grade_4_roles">உதவியாளர், நூல் வெட்டுபவர், லைன் உதவியாளர்</string>
+    <string name="rmg_grade_apprentice_short">பயிற்சி</string>
+    <string name="rmg_grade_apprentice_title">பயிற்சியாளர் (அப்ரெண்டிஸ்)</string>
+    <string name="rmg_grade_apprentice_roles">புதிய பயிற்சித் தொழிலாளர்</string>
     <string name="info_grade_basic_label">அடிப்படை</string>
     <string name="info_grade_house_rent_label">வீட்டு வாடகை (50%)</string>
     <string name="info_grade_medical_label">மருத்துவம்</string>
@@ -723,7 +726,7 @@
     <string name="info_hub_no_rate_prompt">சுயவிவரத்தில் அடிப்படை அமைக்கவும்</string>
     <string name="info_hub_directory_title">RMG கருவிகள் &amp; வழிகாட்டி</string>
     <string name="info_hub_tile_calc_sub">உடனடி OT &amp; சம்பளக் கணக்கு</string>
-    <string name="info_hub_tile_grades_sub">அரசிதழ் 2023 (৳12,500 முதல்)</string>
+    <string name="info_hub_tile_grades_sub">வரைவு 2026 (৳13,505 முதல்)</string>
     <string name="info_hub_tile_law_sub">5 தொழிலாளர் சட்டங்கள்</string>
     <string name="info_hub_tile_slip_sub">சிலிப் சரிபார்ப்பு &amp; சேவை நன்மை</string>
     <string name="info_dock_hub">ஹப்</string>
@@ -733,7 +736,7 @@
     <string name="info_dock_slip">சிலிப்</string>
     <string name="info_slip_adjustments_toggle">போனஸ் &amp; பிடித்தம் (விருப்பம்)</string>
 
-    <string name="info_grade_table_title">கிரேடு 4–1 ஒப்பீட்டு சம்பள அட்டவணை</string>
+    <string name="info_grade_table_title">கிரேடு 4–1 &amp; பயிற்சியாளர் சம்பள அட்டவணை</string>
     <string name="info_grade_col_grade">கிரேடு</string>
     <string name="info_grade_col_basic">அடிப்படை</string>
     <string name="info_grade_col_gross">மொத்தம்</string>
@@ -773,7 +776,7 @@
     <string name="search_crumb_profile">சுயவிவரம்</string>
     <string name="search_crumb_settings">சுயவிவரம் › அமைப்புகள்</string>
 
-    <string name="search_item_auto_mode_sub">அடிப்படை, வீட்டு வாடகை, மருத்துவம் ৳750, உணவு &amp; போக்குவரத்து</string>
+    <string name="search_item_auto_mode_sub">அடிப்படை, வீட்டு வாடகை, மருத்துவம் ৳1,000, உணவு &amp; போக்குவரத்து</string>
     <string name="search_item_custom_mode_sub">தொழிற்சாலை சம்பளம் &amp; தனிப்பயன் OT விகிதம்</string>
     <string name="search_item_identity_sub">பெயர், தொழிற்சாலை, பதவி, ஐடி &amp; கிரேடு</string>
     <string name="search_item_ot_record_title_fmt">%1$s • %2$s</string>

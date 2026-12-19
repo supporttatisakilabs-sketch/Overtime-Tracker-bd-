@@ -580,7 +580,7 @@ fun ProfileScreen(
                                         SalaryBreakdownRow(stringResource(R.string.row_basic_salary), autoResult.basicSalary, isBnDigits)
                                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
                                         SalaryBreakdownRow(stringResource(R.string.row_house_rent), autoResult.houseRent, isBnDigits)
-                                        SalaryBreakdownRow(stringResource(R.string.row_medical_allowance), 750.0, isBnDigits)
+                                        SalaryBreakdownRow(stringResource(R.string.row_medical_allowance), autoResult.medicalAllowance, isBnDigits)
                                         SalaryBreakdownRow(stringResource(R.string.row_conveyance), autoResult.conveyanceAllowance, isBnDigits)
                                         SalaryBreakdownRow(stringResource(R.string.row_food_allowance), autoResult.foodAllowance, isBnDigits)
                                     }

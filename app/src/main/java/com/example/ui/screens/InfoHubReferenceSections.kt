@@ -327,7 +327,7 @@ fun RmgGradeStructureSection(
     modifier: Modifier = Modifier
 ) {
     var selectedGrade by rememberSaveable { mutableStateOf(4) }
-    val gradesOrder = RmgInfoCatalog.rmgGrades.sortedByDescending { it.gradeNumber } // Grade 4 -> 1
+    val gradesOrder = RmgInfoCatalog.rmgGrades.sortedByDescending { it.gradeNumber } // Grade 4 -> 1, Apprentice (0)
 
     Card(
         modifier = modifier
@@ -353,7 +353,7 @@ fun RmgGradeStructureSection(
                 accentColor = palette.brandEmerald
             )
 
-            // Comparative Salary Matrix Card (Grades 4 to 1 side-by-side)
+            // Comparative Salary Matrix Card (Grades 4 to 1 + Apprentice)
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -421,7 +421,9 @@ fun RmgGradeStructureSection(
 
                     gradesOrder.forEachIndexed { idx, grade ->
                         val isSelected = selectedGrade == grade.gradeNumber
-                        val gradeLabel = if (isBengali) {
+                        val gradeLabel = if (grade.gradeNumber == 0) {
+                            stringResource(R.string.rmg_grade_apprentice_short)
+                        } else if (isBengali) {
                             "গ্রেড ${LaborLawCalculator.toBengaliDigits(grade.gradeNumber.toString())}"
                         } else {
                             "Grade ${grade.gradeNumber}"

@@ -273,7 +273,7 @@
     <string name="auto_breakdown_locked_title">সরকারি নিয়মে স্বয়ংক্রিয় হিসাব (লকড):</string>
     <string name="basic_salary_locked_label">মূল বেতন (লকড)</string>
     <string name="house_rent_label">বাড়িভাড়া</string>
-    <string name="medical_allowance_fixed_750">চিকিৎসা ভাতা (স্থির ৭৫০)</string>
+    <string name="medical_allowance_fixed_750">চিকিৎসা ভাতা</string>
     <string name="conveyance_allowance_label">যাতায়াত ভাতা</string>
     <string name="food_allowance_label">খাদ্য ভাতা</string>
     <string name="night_bill_rate_label">নাইট বিল (প্রতি রাত ৳)</string>
@@ -649,9 +649,9 @@
     <string name="helpline_legal_dept">জাতীয় আইনগত সহায়তা সংস্থা (NLASO)</string>
     <string name="helpline_legal_desc">শ্রম সংক্রান্ত মামলায় শ্রমিকদের জন্য সম্পূর্ণ বিনামূল্যে সরকারি আইনি পরামর্শ ও আইনজীবী সহায়তা।</string>
 
-    <!-- Section 3: RMG Grades 1-4 Gazette 2023 -->
-    <string name="info_grades_section_title">গার্মেন্টস গ্রেড ও বেতন কাঠামো (১–৪)</string>
-    <string name="info_grades_section_subtitle">সরকারি গেজেট (ডিসেম্বর ২০২৩): মূল বেতন, ৫০% বাড়িভাড়া, চিকিৎসা ৳৭৫০, যাতায়াত ৳৪৫০, খাদ্য ৳১,২৫০</string>
+    <!-- Section 3: RMG Grades 1-4 & Apprentice Draft Gazette 2026 -->
+    <string name="info_grades_section_title">গার্মেন্টস গ্রেড ও বেতন কাঠামো (১–৪ ও শিক্ষানবিশ)</string>
+    <string name="info_grades_section_subtitle">খসড়া ২০২৬: মূল বেতন, ৫০% বাড়িভাড়া, চিকিৎসা ৳১,০০০, যাতায়াত ৳৭৩০, খাদ্য ৳১,৫০০</string>
     <string name="rmg_grade_1_title">গ্রেড ১ (সর্বোচ্চ)</string>
     <string name="rmg_grade_1_roles">সিনিয়র অপারেটর, সিনিয়র কাটার, সিনিয়র কোয়ালিটি ইন্সপেক্টর</string>
     <string name="rmg_grade_2_title">গ্রেড ২</string>
@@ -660,6 +660,9 @@
     <string name="rmg_grade_3_roles">জুনিয়র অপারেটর, জুনিয়র কাটার, জুনিয়র কোয়ালিটি ইন্সপেক্টর</string>
     <string name="rmg_grade_4_title">গ্রেড ৪ (এন্ট্রি লেভেল)</string>
     <string name="rmg_grade_4_roles">হেলপার, সুতা কাটা, লাইন অ্যাসিস্ট্যান্ট</string>
+    <string name="rmg_grade_apprentice_short">শিক্ষানবিশ</string>
+    <string name="rmg_grade_apprentice_title">শিক্ষানবিশ (ট্রেইনি)</string>
+    <string name="rmg_grade_apprentice_roles">নতুন প্রশিক্ষণার্থী শ্রমিক</string>
     <string name="info_grade_basic_label">মূল বেতন</string>
     <string name="info_grade_house_rent_label">বাড়িভাড়া (৫০%)</string>
     <string name="info_grade_medical_label">চিকিৎসা</string>
@@ -743,7 +746,7 @@
     <string name="info_hub_no_rate_prompt">প্রোফাইলে বেসিক সেট করুন</string>
     <string name="info_hub_directory_title">গার্মেন্টস টুলস ও গাইড</string>
     <string name="info_hub_tile_calc_sub">তাৎক্ষণিক ওটি ও ভাতার হিসাব</string>
-    <string name="info_hub_tile_grades_sub">গেজেট ২০২৩ (৳১২,৫০০ থেকে)</string>
+    <string name="info_hub_tile_grades_sub">খসড়া ২০২৬ (৳১৩,৫০৫ থেকে)</string>
     <string name="info_hub_tile_law_sub">৫টি মূল শ্রম আইন</string>
     <string name="info_hub_tile_slip_sub">পে-স্লিপ যাচাই ও সার্ভিস প্রাপ্য</string>
     <string name="info_dock_hub">হাব</string>
@@ -753,7 +756,7 @@
     <string name="info_dock_slip">স্লিপ</string>
     <string name="info_slip_adjustments_toggle">বোনাস ও কর্তন (ঐচ্ছিক)</string>
 
-    <string name="info_grade_table_title">গ্রেড ৪–১ তুলনামূলক বেতন টেবিল</string>
+    <string name="info_grade_table_title">গ্রেড ৪–১ ও শিক্ষানবিশ বেতন টেবিল</string>
     <string name="info_grade_col_grade">গ্রেড</string>
     <string name="info_grade_col_basic">বেসিক</string>
     <string name="info_grade_col_gross">মোট (গ্রস)</string>
@@ -793,7 +796,7 @@
     <string name="search_crumb_profile">প্রোফাইল</string>
     <string name="search_crumb_settings">প্রোফাইল › সেটিংস</string>
 
-    <string name="search_item_auto_mode_sub">বেসিক, বাড়ি ভাড়া, চিকিৎসা ৳৭৫০, খাদ্য ও যাতায়াত ভাতা</string>
+    <string name="search_item_auto_mode_sub">বেসিক, বাড়ি ভাড়া, চিকিৎসা ৳১,০০০, খাদ্য ও যাতায়াত ভাতা</string>
     <string name="search_item_custom_mode_sub">কারখানার নিজস্ব বেতন ও কাস্টম ওটি রেট</string>
     <string name="search_item_identity_sub">নাম, কারখানা, পদবী, আইডি নম্বর ও গ্রেড পরিবর্তন</string>
     <string name="search_item_ot_record_title_fmt">%1$s • %2$s</string>

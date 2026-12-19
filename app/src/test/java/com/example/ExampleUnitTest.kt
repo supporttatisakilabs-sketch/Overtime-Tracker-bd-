@@ -62,18 +62,36 @@ class ExampleUnitTest {
   }
 
   @Test
-  fun testAutoAllowances_rmgBreakdownAndMedical750() {
+  fun testAutoAllowances_rmgBreakdown2026AndZeroWhenEmpty() {
+    val empty = com.example.util.LaborLawCalculator.calculateAutoAllowances(0.0)
+    assertEquals(0.0, empty.houseRent, 0.001)
+    assertEquals(0.0, empty.medicalAllowance, 0.001)
+    assertEquals(0.0, empty.conveyanceAllowance, 0.001)
+    assertEquals(0.0, empty.foodAllowance, 0.001)
+    assertEquals(0.0, empty.grossSalary, 0.001)
+
+    val emptyGross = com.example.util.LaborLawCalculator.calculateFromGrossSalary(0.0)
+    assertEquals(0.0, emptyGross.medicalAllowance, 0.001)
+    assertEquals(0.0, emptyGross.grossSalary, 0.001)
+
     val result = com.example.util.LaborLawCalculator.calculateAutoAllowances(10000.0)
     assertEquals(5000.0, result.houseRent, 0.001)
-    assertEquals(750.0, result.medicalAllowance, 0.001)
-    assertEquals(450.0, result.conveyanceAllowance, 0.001)
-    assertEquals(1250.0, result.foodAllowance, 0.001)
-    assertEquals(17450.0, result.grossSalary, 0.001)
+    assertEquals(1000.0, result.medicalAllowance, 0.001)
+    assertEquals(730.0, result.conveyanceAllowance, 0.001)
+    assertEquals(1500.0, result.foodAllowance, 0.001)
+    assertEquals(18230.0, result.grossSalary, 0.001)
     assertEquals((10000.0 / 208.0) * 2.0, result.otHourlyRate, 0.001)
 
-    val fromGross = com.example.util.LaborLawCalculator.calculateFromGrossSalary(17450.0)
+    val fromGross = com.example.util.LaborLawCalculator.calculateFromGrossSalary(18230.0)
     assertEquals(10000.0, fromGross.basicSalary, 0.001)
-    assertEquals(750.0, fromGross.medicalAllowance, 0.001)
+    assertEquals(1000.0, fromGross.medicalAllowance, 0.001)
+
+    // Verify 2026 Draft Gazette Grades 1-4 + Apprentice exact gross totals
+    assertEquals(21500.0, com.example.util.LaborLawCalculator.calculateAutoAllowances(12180.0).grossSalary, 0.001)
+    assertEquals(20000.0, com.example.util.LaborLawCalculator.calculateAutoAllowances(11180.0).grossSalary, 0.001)
+    assertEquals(19202.0, com.example.util.LaborLawCalculator.calculateAutoAllowances(10648.0).grossSalary, 0.001)
+    assertEquals(17000.0, com.example.util.LaborLawCalculator.calculateAutoAllowances(9180.0).grossSalary, 0.001)
+    assertEquals(13505.0, com.example.util.LaborLawCalculator.calculateAutoAllowances(6850.0).grossSalary, 0.001)
   }
 
   @Test
@@ -1771,14 +1789,15 @@ class ExampleUnitTest {
 
   @Test
   fun testRmgInfoHubCatalogAndCalculators() {
-    // 1. Verify Official Bangladesh Gazette Dec 2023 RMG Grades 1-4
+    // 1. Verify Draft 2026 RMG Grades 1-4 + Apprentice
     val grades = com.example.util.RmgInfoCatalog.rmgGrades
-    assertEquals(4, grades.size)
-    assertEquals(15035.0, grades[0].grossSalary, 0.01) // Grade 1: Basic 8390
-    assertEquals(14273.0, grades[1].grossSalary, 0.01) // Grade 2: Basic 7882
-    assertEquals(13550.0, grades[2].grossSalary, 0.01) // Grade 3: Basic 7400
-    assertEquals(12500.0, grades[3].grossSalary, 0.01) // Grade 4: Basic 6700
-    assertEquals(6700.0 / 104.0, grades[3].otHourlyRate, 0.01)
+    assertEquals(5, grades.size)
+    assertEquals(21500.0, grades[0].grossSalary, 0.01) // Grade 1: Basic 12180
+    assertEquals(20000.0, grades[1].grossSalary, 0.01) // Grade 2: Basic 11180
+    assertEquals(19202.0, grades[2].grossSalary, 0.01) // Grade 3: Basic 10648
+    assertEquals(17000.0, grades[3].grossSalary, 0.01) // Grade 4: Basic 9180
+    assertEquals(13505.0, grades[4].grossSalary, 0.01) // Apprentice: Basic 6850
+    assertEquals(9180.0 / 104.0, grades[3].otHourlyRate, 0.01)
 
     // 2. Verify strictly curated RMG helplines (16357 & 16430 only) and labor law sections
     val helplines = com.example.util.RmgInfoCatalog.helplines
@@ -1789,10 +1808,10 @@ class ExampleUnitTest {
     assertEquals(5, com.example.util.RmgInfoCatalog.laborLawTopics.size)
 
     // 3. Pay Slip Verifier: Exact match vs Underpaid
-    val expectedOtFor50h = (7882.0 / 104.0) * 50.0
-    val expectedGross = 14273.0
+    val expectedOtFor50h = (11180.0 / 104.0) * 50.0
+    val expectedGross = 20000.0
     val matchResult = com.example.util.InfoHubCalculator.comparePaySlip(
-      basicSalary = 7882.0,
+      basicSalary = 11180.0,
       grossSalary = 0.0,
       otHours = 50.0,
       bonusAmount = 1000.0,
@@ -1804,7 +1823,7 @@ class ExampleUnitTest {
     assertEquals(0.0, matchResult.differenceAmount, 0.01)
 
     val underpaidResult = com.example.util.InfoHubCalculator.comparePaySlip(
-      basicSalary = 7882.0,
+      basicSalary = 11180.0,
       grossSalary = 0.0,
       otHours = 50.0,
       bonusAmount = 1000.0,

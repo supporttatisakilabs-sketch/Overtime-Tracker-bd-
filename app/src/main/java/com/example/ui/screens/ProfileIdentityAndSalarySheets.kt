@@ -917,9 +917,9 @@ fun SalaryStructureSheet(
                             singleLine = true
                         )
                         OutlinedTextField(
-                            value = "750",
+                            value = autoResult.medicalAllowance.roundToInt().toString(),
                             onValueChange = {},
-                            label = { Text(stringResource(R.string.medical_allowance_fixed_750)) },
+                            label = { Text(stringResource(R.string.row_medical_allowance)) },
                             enabled = false,
                             modifier = Modifier.fillMaxWidth().testTag("medical_input"),
                             singleLine = true
@@ -951,9 +951,9 @@ fun SalaryStructureSheet(
                                 singleLine = true
                             )
                             OutlinedTextField(
-                                value = "750",
+                                value = autoResult.medicalAllowance.roundToInt().toString(),
                                 onValueChange = {},
-                                label = { Text(stringResource(R.string.medical_allowance_fixed_750)) },
+                                label = { Text(stringResource(R.string.row_medical_allowance)) },
                                 enabled = false,
                                 modifier = Modifier.weight(1f).testTag("medical_input"),
                                 singleLine = true
@@ -1264,7 +1264,7 @@ fun SalaryStructureSheet(
                                 isCustomSalary = isCustomSalary,
                                 basicSalary = basic,
                                 houseRent = if (isCustomSalary) 0.0 else autoResult.houseRent,
-                                medicalAllowance = if (isCustomSalary) 0.0 else 750.0,
+                                medicalAllowance = if (isCustomSalary) 0.0 else autoResult.medicalAllowance,
                                 conveyanceAllowance = if (isCustomSalary) 0.0 else autoResult.conveyanceAllowance,
                                 foodAllowance = if (isCustomSalary) 0.0 else autoResult.foodAllowance,
                                 attendanceBonus = LaborLawCalculator.parseLocalizedDouble(attendanceBonusText).coerceAtLeast(0.0),

@@ -22,7 +22,7 @@ data class IncrementCalculationResult(
  * Annual RMG Salary Increment Calculator:
  * - Supports statutory 5% (BD Labour Act / Minimum Wage Gazette), 9% tripartite RMG annual increment,
  *   or any custom percentage (0..100%).
- * - In Standard mode, auto-computes 50% House Rent, 750 Medical, 450 Conveyance, 1250 Food, Gross, and Basic/104 OT rate.
+ * - In Standard mode, auto-computes 50% House Rent, 1000 Medical, 730 Conveyance, 1500 Food, Gross, and Basic/104 OT rate.
  */
 object IncrementCalculator {
 

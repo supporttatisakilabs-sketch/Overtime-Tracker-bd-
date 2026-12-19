@@ -7,6 +7,12 @@ import java.util.Locale
 object LaborLawCalculator {
 
     const val STANDARD_MONTHLY_HOURS = 208.0 // 26 days * 8 hours
+    const val HOUSE_RENT_RATE = 0.50
+    const val STANDARD_MEDICAL_ALLOWANCE = 1000.0
+    const val STANDARD_CONVEYANCE_ALLOWANCE = 730.0
+    const val STANDARD_FOOD_ALLOWANCE = 1500.0
+    const val STANDARD_FIXED_ALLOWANCES =
+        STANDARD_MEDICAL_ALLOWANCE + STANDARD_CONVEYANCE_ALLOWANCE + STANDARD_FOOD_ALLOWANCE // 3230.0
 
     /**
      * Calculate hourly overtime rate according to Bangladesh Labor Act 2006 (Section 108)
@@ -22,15 +28,19 @@ object LaborLawCalculator {
     }
 
     /**
-     * Standard RMG minimum wage gazette breakdown from Basic Salary
+     * Standard RMG minimum wage gazette breakdown from Basic Salary (Draft 2026).
+     * All allowances appear only when basicSalary > 0.0; empty/zero input yields 0.0.
      */
     fun calculateAutoAllowances(basicSalary: Double): AutoAllowanceResult {
-        val houseRent = basicSalary * 0.50
-        val medical = 750.0 // Standard 750.0 Tk as per BD RMG Labor Gazette
-        val conveyance = if (basicSalary > 0.0) 450.0 else 0.0
-        val food = if (basicSalary > 0.0) 1250.0 else 0.0
-        val gross = if (basicSalary > 0.0) (basicSalary + houseRent + medical + conveyance + food) else 0.0
-        val otRate = if (basicSalary > 0.0) ((basicSalary / STANDARD_MONTHLY_HOURS) * 2.0) else 0.0
+        if (basicSalary <= 0.0) {
+            return AutoAllowanceResult(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
+        }
+        val houseRent = basicSalary * HOUSE_RENT_RATE
+        val medical = STANDARD_MEDICAL_ALLOWANCE
+        val conveyance = STANDARD_CONVEYANCE_ALLOWANCE
+        val food = STANDARD_FOOD_ALLOWANCE
+        val gross = basicSalary + houseRent + medical + conveyance + food
+        val otRate = (basicSalary / STANDARD_MONTHLY_HOURS) * 2.0
 
         return AutoAllowanceResult(
             basicSalary = basicSalary,
@@ -44,25 +54,25 @@ object LaborLawCalculator {
     }
 
     /**
-     * Standard RMG minimum wage gazette breakdown from Gross Salary:
-     * Fixed Allowances = Medical (750) + Conveyance (450) + Food (1250) = 2450
-     * Gross = Basic + (Basic * 0.50) + 2450 = 1.5 * Basic + 2450
-     * Basic = (Gross - 2450) / 1.5
+     * Standard RMG minimum wage gazette breakdown from Gross Salary (Draft 2026):
+     * Fixed Allowances = Medical (1000) + Conveyance (730) + Food (1500) = 3230
+     * Gross = Basic + (Basic * 0.50) + 3230 = 1.5 * Basic + 3230
+     * Basic = (Gross - 3230) / 1.5
      */
     fun calculateFromGrossSalary(grossSalary: Double): AutoAllowanceResult {
         if (grossSalary <= 0.0) {
             return AutoAllowanceResult(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
         }
-        val fixedAllowances = 2450.0 // 750 + 450 + 1250
+        val fixedAllowances = STANDARD_FIXED_ALLOWANCES
         val basic = if (grossSalary > fixedAllowances) {
             (grossSalary - fixedAllowances) / 1.5
         } else {
             grossSalary / 1.5
         }
-        val houseRent = basic * 0.50
-        val medical = 750.0
-        val conveyance = 450.0
-        val food = 1250.0
+        val houseRent = basic * HOUSE_RENT_RATE
+        val medical = STANDARD_MEDICAL_ALLOWANCE
+        val conveyance = STANDARD_CONVEYANCE_ALLOWANCE
+        val food = STANDARD_FOOD_ALLOWANCE
         val otRate = (basic / STANDARD_MONTHLY_HOURS) * 2.0
 
         return AutoAllowanceResult(

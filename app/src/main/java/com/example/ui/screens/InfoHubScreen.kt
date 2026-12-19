@@ -126,7 +126,7 @@ fun InfoHubScreen(
     var calcSalaryInput by rememberSaveable {
         val initialBasic = summary.basicSalary.takeIf { it > 0.0 } ?: profile.basicSalary
         mutableStateOf(
-            if (initialBasic > 0.0) LaborLawCalculator.formatEditableNumber(initialBasic) else "7882"
+            if (initialBasic > 0.0) LaborLawCalculator.formatEditableNumber(initialBasic) else "11180"
         )
     }
     var calcIsGrossMode by rememberSaveable { mutableStateOf(false) }

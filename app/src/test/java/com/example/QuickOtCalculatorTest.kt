@@ -103,12 +103,12 @@ class QuickOtCalculatorTest {
             .assertTextContains("Basic: ৳ 10,000.00", substring = true)
             .assertTextContains("House Rent (50%): ৳ 5,000.00", substring = true)
 
-        // Switch Basic (10000) -> Gross => input automatically becomes 17450
+        // Switch Basic (10000) -> Gross => input automatically becomes 18230
         composeTestRule.onNodeWithTag("info_calc_mode_gross_chip").performScrollTo().performClick()
         composeTestRule.waitForIdle()
         assertEquals(true, latestGrossMode)
-        assertEquals("17450", latestSalary)
-        composeTestRule.onNodeWithTag("info_calc_salary_input").assertTextContains("17450", substring = true)
+        assertEquals("18230", latestSalary)
+        composeTestRule.onNodeWithTag("info_calc_salary_input").assertTextContains("18230", substring = true)
         composeTestRule.onNodeWithTag("info_calc_allowances_breakdown_text")
             .performScrollTo()
             .assertTextContains("Basic: ৳ 10,000.00", substring = true)
@@ -116,22 +116,22 @@ class QuickOtCalculatorTest {
         // Clicking Gross chip again does nothing
         composeTestRule.onNodeWithTag("info_calc_mode_gross_chip").performScrollTo().performClick()
         composeTestRule.waitForIdle()
-        assertEquals("17450", latestSalary)
+        assertEquals("18230", latestSalary)
 
-        // Enter Gross = 15000 => Basic is 8,366.67 in breakdown before House Rent
+        // Enter Gross = 15000 => Basic is 7,846.67 in breakdown before House Rent
         composeTestRule.onNodeWithTag("info_calc_salary_input").performScrollTo().performTextReplacement("15000")
         composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("info_calc_allowances_breakdown_text")
             .performScrollTo()
-            .assertTextContains("Basic: ৳ 8,366.67", substring = true)
-            .assertTextContains("House Rent (50%): ৳ 4,183.33", substring = true)
+            .assertTextContains("Basic: ৳ 7,846.67", substring = true)
+            .assertTextContains("House Rent (50%): ৳ 3,923.33", substring = true)
 
-        // Switch Gross (15000) -> Basic => input automatically becomes 8366.67 (up to 2 decimals)
+        // Switch Gross (15000) -> Basic => input automatically becomes 7846.67 (up to 2 decimals)
         composeTestRule.onNodeWithTag("info_calc_mode_basic_chip").performScrollTo().performClick()
         composeTestRule.waitForIdle()
         assertEquals(false, latestGrossMode)
-        assertEquals("8366.67", latestSalary)
-        composeTestRule.onNodeWithTag("info_calc_salary_input").assertTextContains("8366.67", substring = true)
+        assertEquals("7846.67", latestSalary)
+        composeTestRule.onNodeWithTag("info_calc_salary_input").assertTextContains("7846.67", substring = true)
 
         // Clearing input keeps it empty when switching modes
         composeTestRule.onNodeWithTag("info_calc_salary_input").performScrollTo().performTextClearance()

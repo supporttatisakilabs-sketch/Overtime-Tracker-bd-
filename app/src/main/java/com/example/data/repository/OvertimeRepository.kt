@@ -591,7 +591,7 @@ class OvertimeRepository(private val database: AppDatabase, private val context:
                             grade = "",
                             basicSalary = 0.0,
                             houseRent = 0.0,
-                            medicalAllowance = 750.0,
+                            medicalAllowance = 0.0,
                             conveyanceAllowance = 0.0,
                             foodAllowance = 0.0,
                             attendanceBonus = 0.0,
@@ -600,8 +600,6 @@ class OvertimeRepository(private val database: AppDatabase, private val context:
                             monthlyOtTargetHours = 0.0
                         )
                         userProfileDao.insertOrUpdateProfile(cleaned)
-                    } else if (!current.isCustomSalary && current.medicalAllowance == 1250.0) {
-                        userProfileDao.insertOrUpdateProfile(current.copy(medicalAllowance = 750.0))
                     }
                 }
                 val currentCalendarYm = java.text.SimpleDateFormat("yyyy-MM", java.util.Locale.US).format(java.util.Date())

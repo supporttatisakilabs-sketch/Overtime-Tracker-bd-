@@ -9,7 +9,7 @@ data class MonthlySalarySettings(
     val yearMonth: String, // e.g. "2026-10"
     val basicSalary: Double = 0.0,
     val houseRent: Double = 0.0,
-    val medicalAllowance: Double = 750.0,
+    val medicalAllowance: Double = 0.0,
     val conveyanceAllowance: Double = 0.0,
     val foodAllowance: Double = 0.0,
     val grossSalary: Double = 0.0,

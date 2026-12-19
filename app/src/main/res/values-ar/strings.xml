@@ -273,7 +273,7 @@
     <string name="auto_breakdown_locked_title">التفصيل التلقائي (مقفل):</string>
     <string name="basic_salary_locked_label">الراتب الأساسي (مقفل)</string>
     <string name="house_rent_label">بدل السكن</string>
-    <string name="medical_allowance_fixed_750">البدل الطبي (ثابت 750)</string>
+    <string name="medical_allowance_fixed_750">البدل الطبي</string>
     <string name="conveyance_allowance_label">بدل المواصلات</string>
     <string name="food_allowance_label">بدل الطعام</string>
     <string name="night_bill_rate_label">البدل الليلي (لليلة ৳)</string>
@@ -639,8 +639,8 @@
     <string name="helpline_legal_title">المساعدة القانونية الحكومية</string>
     <string name="helpline_legal_dept">الهيئة الوطنية للمساعدة القانونية (NLASO)</string>
     <string name="helpline_legal_desc">استشارات قانونية ودعم محامين مجاناً للعمال في النزاعات العمالية.</string>
-    <string name="info_grades_section_title">هيكل أجور الملابس الجاهزة (1–4)</string>
-    <string name="info_grades_section_subtitle">الجريدة الرسمية (ديسمبر 2023): الأساسي، 50% سكن، علاج ৳750، مواصلات ৳450، طعام ৳1,250</string>
+    <string name="info_grades_section_title">هيكل أجور الملابس (1–4 ومتدرب)</string>
+    <string name="info_grades_section_subtitle">مسودة 2026: الأساسي، 50% سكن، علاج ৳1,000، مواصلات ৳730، طعام ৳1,500</string>
     <string name="rmg_grade_1_title">الدرجة 1 (الأعلى)</string>
     <string name="rmg_grade_1_roles">مشغل أول، قاطع أول، مراقب جودة أول</string>
     <string name="rmg_grade_2_title">الدرجة 2</string>
@@ -649,6 +649,9 @@
     <string name="rmg_grade_3_roles">مشغل مبتدئ، قاطع مبتدئ، مراقب جودة مبتدئ</string>
     <string name="rmg_grade_4_title">الدرجة 4 (البداية)</string>
     <string name="rmg_grade_4_roles">مساعد، قاطع خيوط، مساعد خط</string>
+    <string name="rmg_grade_apprentice_short">متدرب</string>
+    <string name="rmg_grade_apprentice_title">متدرب (مبتدئ)</string>
+    <string name="rmg_grade_apprentice_roles">عامل متدرب جديد</string>
     <string name="info_grade_basic_label">الأساسي</string>
     <string name="info_grade_house_rent_label">بدل السكن (50%)</string>
     <string name="info_grade_medical_label">العلاج</string>
@@ -723,7 +726,7 @@
     <string name="info_hub_no_rate_prompt">حدد الأساسي في الملف</string>
     <string name="info_hub_directory_title">أدوات ومراجع الملابس</string>
     <string name="info_hub_tile_calc_sub">حساب سريع للإضافي والبدلات</string>
-    <string name="info_hub_tile_grades_sub">قرار 2023 (من ৳12,500)</string>
+    <string name="info_hub_tile_grades_sub">مسودة 2026 (من ৳13,505)</string>
     <string name="info_hub_tile_law_sub">5 أدلة قانون العمل</string>
     <string name="info_hub_tile_slip_sub">فحص القسيمة ونهاية الخدمة</string>
     <string name="info_dock_hub">المركز</string>
@@ -733,7 +736,7 @@
     <string name="info_dock_slip">قسيمة</string>
     <string name="info_slip_adjustments_toggle">المكافأة والخصومات (اختياري)</string>
 
-    <string name="info_grade_table_title">جدول مقارنة الدرجات 4–1</string>
+    <string name="info_grade_table_title">جدول مقارنة الدرجات 4–1 والمتدرب</string>
     <string name="info_grade_col_grade">الدرجة</string>
     <string name="info_grade_col_basic">الأساسي</string>
     <string name="info_grade_col_gross">الإجمالي</string>
@@ -773,7 +776,7 @@
     <string name="search_crumb_profile">الملف الشخصي</string>
     <string name="search_crumb_settings">الملف الشخصي › الإعدادات</string>
 
-    <string name="search_item_auto_mode_sub">الأساسي، السكن، الطب ৳750، الطعام والمواصلات</string>
+    <string name="search_item_auto_mode_sub">الأساسي، السكن، الطب ৳1,000، الطعام والمواصلات</string>
     <string name="search_item_custom_mode_sub">راتب المصنع الثابت ومعدل الإضافي المخصص</string>
     <string name="search_item_identity_sub">الاسم، المصنع، الوظيفة، رقم البطاقة والدرجة</string>
     <string name="search_item_ot_record_title_fmt">%1$s • %2$s</string>

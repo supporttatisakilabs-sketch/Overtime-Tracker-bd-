@@ -183,9 +183,9 @@ class Stage2CalculatorsAndSyncTest {
         )
         assertEquals(10_900.0, res9Pct.newBasic, 0.01)
         assertEquals(5_450.0, res9Pct.newHouseRent, 0.01)
-        // 10900 + 5450 + 750 + 450 + 1250 = 18800
-        assertEquals(18_800.0, res9Pct.newGross, 0.01)
-        assertEquals(18_800.0 - 17_450.0, res9Pct.grossIncrease, 0.01)
+        // 10900 + 5450 + 1000 + 730 + 1500 = 19580
+        assertEquals(19_580.0, res9Pct.newGross, 0.01)
+        assertEquals(19_580.0 - 18_230.0, res9Pct.grossIncrease, 0.01)
 
         val updatedProfile = buildIncrementUpdatedProfile(
             current = UserProfile(basicSalary = 10_000.0, isCustomSalary = false, customPayDayOfMonth = 10),
@@ -193,7 +193,7 @@ class Stage2CalculatorsAndSyncTest {
         )
         assertEquals(10_900.0, updatedProfile.basicSalary, 0.01)
         assertEquals(5_450.0, updatedProfile.houseRent, 0.01)
-        assertEquals(750.0, updatedProfile.medicalAllowance, 0.01)
+        assertEquals(1_000.0, updatedProfile.medicalAllowance, 0.01)
         assertEquals(10, updatedProfile.customPayDayOfMonth)
     }
 

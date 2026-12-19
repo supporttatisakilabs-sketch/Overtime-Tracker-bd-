@@ -273,7 +273,7 @@
     <string name="auto_breakdown_locked_title">स्वचालित विवरण (लॉक):</string>
     <string name="basic_salary_locked_label">मूल वेतन (लॉक)</string>
     <string name="house_rent_label">मकान किराया</string>
-    <string name="medical_allowance_fixed_750">चिकित्सा भत्ता (स्थिर 750)</string>
+    <string name="medical_allowance_fixed_750">चिकित्सा भत्ता</string>
     <string name="conveyance_allowance_label">यात्रा भत्ता</string>
     <string name="food_allowance_label">भोजन भत्ता</string>
     <string name="night_bill_rate_label">नाइट बिल (प्रति रात ৳)</string>
@@ -639,8 +639,8 @@
     <string name="helpline_legal_title">सरकारी कानूनी सहायता</string>
     <string name="helpline_legal_dept">राष्ट्रीय विधिक सहायता सेवा (NLASO)</string>
     <string name="helpline_legal_desc">श्रमिकों के लिए निःशुल्क सरकारी कानूनी सलाह और वकील सहायता।</string>
-    <string name="info_grades_section_title">RMG वेतन संरचना (ग्रेड 1–4)</string>
-    <string name="info_grades_section_subtitle">बांग्लादेश राजपत्र (दिसंबर 2023): बेसिक, 50% मकान किराया, चिकित्सा ৳750, यातायात ৳450, भोजन ৳1,250</string>
+    <string name="info_grades_section_title">RMG वेतन संरचना (ग्रेड 1–4 व प्रशिक्षु)</string>
+    <string name="info_grades_section_subtitle">मसौदा 2026: बेसिक, 50% मकान किराया, चिकित्सा ৳1,000, यातायात ৳730, भोजन ৳1,500</string>
     <string name="rmg_grade_1_title">ग्रेड 1 (सर्वोच्च)</string>
     <string name="rmg_grade_1_roles">सीनियर ऑपरेटर, सीनियर कटर, सीनियर QC</string>
     <string name="rmg_grade_2_title">ग्रेड 2</string>
@@ -649,6 +649,9 @@
     <string name="rmg_grade_3_roles">जूनियर ऑपरेटर, जूनियर कटर, जूनियर QC</string>
     <string name="rmg_grade_4_title">ग्रेड 4 (प्रारंभिक)</string>
     <string name="rmg_grade_4_roles">हेल्पर, थ्रेड कटर, लाइन असिस्टेंट</string>
+    <string name="rmg_grade_apprentice_short">प्रशिक्षु</string>
+    <string name="rmg_grade_apprentice_title">प्रशिक्षु (अप्रेंटिस)</string>
+    <string name="rmg_grade_apprentice_roles">नए प्रशिक्षु श्रमिक</string>
     <string name="info_grade_basic_label">बेसिक</string>
     <string name="info_grade_house_rent_label">मकान किराया (50%)</string>
     <string name="info_grade_medical_label">चिकित्सा</string>
@@ -723,7 +726,7 @@
     <string name="info_hub_no_rate_prompt">प्रोफ़ाइल में बेसिक सेट करें</string>
     <string name="info_hub_directory_title">RMG टूल्स व गाइड</string>
     <string name="info_hub_tile_calc_sub">तुरंत OT व वेतन गणना</string>
-    <string name="info_hub_tile_grades_sub">गज़ट 2023 (৳12,500 से)</string>
+    <string name="info_hub_tile_grades_sub">मसौदा 2026 (৳13,505 से)</string>
     <string name="info_hub_tile_law_sub">5 प्रमुख श्रम कानून</string>
     <string name="info_hub_tile_slip_sub">पे-स्लिप जांचें व सेवा लाभ</string>
     <string name="info_dock_hub">हब</string>
@@ -733,7 +736,7 @@
     <string name="info_dock_slip">स्लिप</string>
     <string name="info_slip_adjustments_toggle">बोनस व कटौती (वैकल्पिक)</string>
 
-    <string name="info_grade_table_title">ग्रेड 4–1 तुलनात्मक वेतन तालिका</string>
+    <string name="info_grade_table_title">ग्रेड 4–1 व प्रशिक्षु वेतन तालिका</string>
     <string name="info_grade_col_grade">ग्रेड</string>
     <string name="info_grade_col_basic">बेसिक</string>
     <string name="info_grade_col_gross">सकल</string>
@@ -773,7 +776,7 @@
     <string name="search_crumb_profile">प्रोफ़ाइल</string>
     <string name="search_crumb_settings">प्रोफ़ाइल › सेटिंग्स</string>
 
-    <string name="search_item_auto_mode_sub">बेसिक, मकान किराया, मेडिकल ৳750, खाना व यात्रा भत्ता</string>
+    <string name="search_item_auto_mode_sub">बेसिक, मकान किराया, मेडिकल ৳1,000, खाना व यात्रा भत्ता</string>
     <string name="search_item_custom_mode_sub">फ़ैक्टरी का तय वेतन व कस्टम OT दर</string>
     <string name="search_item_identity_sub">नाम, कारखाना, पद, आईडी नंबर व ग्रेड बदलें</string>
     <string name="search_item_ot_record_title_fmt">%1$s • %2$s</string>

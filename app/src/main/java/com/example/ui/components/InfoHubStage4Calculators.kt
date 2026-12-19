@@ -93,7 +93,7 @@ fun AnnualIncrementCalculatorCard(
 ) {
     val context = LocalContext.current
     val initialBasic = remember(summary.basicSalary, profile.basicSalary) {
-        (summary.basicSalary.takeIf { it > 0.0 } ?: profile.basicSalary.takeIf { it > 0.0 } ?: 7882.0)
+        (summary.basicSalary.takeIf { it > 0.0 } ?: profile.basicSalary.takeIf { it > 0.0 } ?: 11180.0)
     }
     var basicInput by rememberSaveable {
         mutableStateOf(LaborLawCalculator.formatEditableNumber(initialBasic))
@@ -499,7 +499,7 @@ fun MaternityBenefitCalculatorCard(
         summary.grossSalary.takeIf { it > 0.0 }
             ?: if (profile.basicSalary > 0.0) {
                 LaborLawCalculator.calculateAutoAllowances(profile.basicSalary).grossSalary
-            } else 12500.0
+            } else 17000.0
     }
 
     var eddDate by rememberSaveable { mutableStateOf(defaultEdd) }

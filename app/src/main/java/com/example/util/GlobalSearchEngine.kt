@@ -484,7 +484,7 @@ object GlobalSearchEngine {
                 title = lctx.getString(R.string.salary_structure_title),
                 subtitle = lctx.getString(R.string.search_item_auto_mode_sub),
                 breadcrumb = "$profileCrumb › ${lctx.getString(R.string.salary_structure_title)}",
-                keywords = listOf("salary", "basic", "gross", "house rent", "medical", "750", "conveyance", "food", "labor law", "বেতন", "বেসিক", "গ্রস", "বাড়ি ভাড়া", "চিকিৎসা", "৭৫০", "খাদ্য", "যাতায়াত", "বেতন সেটআপ"),
+                keywords = listOf("salary", "basic", "gross", "house rent", "medical", "1000", "730", "1500", "conveyance", "food", "labor law", "বেতন", "বেসিক", "গ্রস", "বাড়ি ভাড়া", "চিকিৎসা", "১০০০", "৭৩০", "১৫০০", "খাদ্য", "যাতায়াত", "বেতন সেটআপ"),
                 isQuickPopular = true,
                 destination = GlobalSearchDestination.OpenSalarySetup(highlightField = "SALARY")
             )
@@ -761,9 +761,10 @@ object GlobalSearchEngine {
                 subtitle = lctx.getString(R.string.info_hub_tile_grades_sub),
                 breadcrumb = "$infoCrumb › ${lctx.getString(R.string.info_quick_grades_btn)}",
                 keywords = listOf(
-                    "grade", "grade 1", "grade 2", "grade 3", "grade 4", "gazette", "2023",
-                    "12500", "13500", "14250", "15050", "6700", "7400", "7882", "8390",
-                    "গ্রেড", "গ্রেড ১", "গ্রেড ২", "গ্রেড ৩", "গ্রেড ৪", "গেজেট", "১২৫০০", "১৩৫০০", "১৪২৫০", "১৫০৫০"
+                    "grade", "grade 1", "grade 2", "grade 3", "grade 4", "apprentice", "gazette", "2026", "draft",
+                    "13505", "17000", "19202", "20000", "21500", "6850", "9180", "10648", "11180", "12180",
+                    "গ্রেড", "গ্রেড ১", "গ্রেড ২", "গ্রেড ৩", "গ্রেড ৪", "শিক্ষানবিশ", "গেজেট", "২০২৬", "খসড়া",
+                    "১৩৫০৫", "১৭০০০", "১৯২০২", "২০০০০", "২১৫০০"
                 ),
                 destination = GlobalSearchDestination.OpenInfoWorkspace(InfoHubWorkspace.GRADES)
             )

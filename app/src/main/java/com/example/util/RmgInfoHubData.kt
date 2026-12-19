@@ -109,10 +109,11 @@ object RmgInfoCatalog {
     )
 
     val rmgGrades: List<RmgGradeInfo> = listOf(
-        createGrade(1, R.string.rmg_grade_1_title, R.string.rmg_grade_1_roles, 8390.0),
-        createGrade(2, R.string.rmg_grade_2_title, R.string.rmg_grade_2_roles, 7882.0),
-        createGrade(3, R.string.rmg_grade_3_title, R.string.rmg_grade_3_roles, 7400.0),
-        createGrade(4, R.string.rmg_grade_4_title, R.string.rmg_grade_4_roles, 6700.0)
+        createGrade(1, R.string.rmg_grade_1_title, R.string.rmg_grade_1_roles, 12180.0),
+        createGrade(2, R.string.rmg_grade_2_title, R.string.rmg_grade_2_roles, 11180.0),
+        createGrade(3, R.string.rmg_grade_3_title, R.string.rmg_grade_3_roles, 10648.0),
+        createGrade(4, R.string.rmg_grade_4_title, R.string.rmg_grade_4_roles, 9180.0),
+        createGrade(0, R.string.rmg_grade_apprentice_title, R.string.rmg_grade_apprentice_roles, 6850.0)
     )
 
     private fun createGrade(

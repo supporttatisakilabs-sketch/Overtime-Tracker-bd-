@@ -273,7 +273,7 @@
     <string name="auto_breakdown_locked_title">Automatic Breakdown (Locked):</string>
     <string name="basic_salary_locked_label">Basic Salary (Locked)</string>
     <string name="house_rent_label">House Rent</string>
-    <string name="medical_allowance_fixed_750">Medical Allowance (Fixed 750)</string>
+    <string name="medical_allowance_fixed_750">Medical Allowance</string>
     <string name="conveyance_allowance_label">Conveyance Allowance</string>
     <string name="food_allowance_label">Food Allowance</string>
     <string name="night_bill_rate_label">Night Bill (Per Night ৳)</string>
@@ -650,9 +650,9 @@
     <string name="helpline_legal_dept">National Legal Aid Services (NLASO)</string>
     <string name="helpline_legal_desc">Free government legal advice and lawyer support for workers in labor court disputes.</string>
 
-    <!-- Section 3: RMG Grades 1-4 Gazette 2023 -->
-    <string name="info_grades_section_title">RMG Wage Structure (Grades 1–4)</string>
-    <string name="info_grades_section_subtitle">Bangladesh Gazette (Effective Dec 2023): Basic, 50% House Rent, Medical ৳750, Transport ৳450, Food ৳1,250</string>
+    <!-- Section 3: RMG Grades 1-4 & Apprentice Draft Gazette 2026 -->
+    <string name="info_grades_section_title">RMG Wage Structure (Grades 1–4 &amp; Apprentice)</string>
+    <string name="info_grades_section_subtitle">Draft 2026: Basic, 50% House Rent, Medical ৳1,000, Transport ৳730, Food ৳1,500</string>
     <string name="rmg_grade_1_title">Grade 1 (Highest)</string>
     <string name="rmg_grade_1_roles">Senior Operator, Senior Cutter, Senior Quality Inspector</string>
     <string name="rmg_grade_2_title">Grade 2</string>
@@ -661,6 +661,9 @@
     <string name="rmg_grade_3_roles">Junior Operator, Junior Cutter, Junior Quality Inspector</string>
     <string name="rmg_grade_4_title">Grade 4 (Entry Level)</string>
     <string name="rmg_grade_4_roles">Helper, Thread Cutter, Line Assistant</string>
+    <string name="rmg_grade_apprentice_short">Apprentice</string>
+    <string name="rmg_grade_apprentice_title">Apprentice (Trainee)</string>
+    <string name="rmg_grade_apprentice_roles">New Trainee Worker</string>
     <string name="info_grade_basic_label">Basic</string>
     <string name="info_grade_house_rent_label">House Rent (50%)</string>
     <string name="info_grade_medical_label">Medical</string>
@@ -744,7 +747,7 @@
     <string name="info_hub_no_rate_prompt">Set Basic salary in Profile</string>
     <string name="info_hub_directory_title">RMG Tools &amp; Guides</string>
     <string name="info_hub_tile_calc_sub">Instant OT &amp; wage breakdown</string>
-    <string name="info_hub_tile_grades_sub">Gazette 2023 (from ৳12,500)</string>
+    <string name="info_hub_tile_grades_sub">Draft 2026 (from ৳13,505)</string>
     <string name="info_hub_tile_law_sub">5 labor law guides</string>
     <string name="info_hub_tile_slip_sub">Verify pay slip &amp; service dues</string>
     <string name="info_dock_hub">Hub</string>
@@ -754,7 +757,7 @@
     <string name="info_dock_slip">Slip</string>
     <string name="info_slip_adjustments_toggle">Bonus &amp; Deductions (Optional)</string>
 
-    <string name="info_grade_table_title">Grades 4–1 Comparative Wage Matrix</string>
+    <string name="info_grade_table_title">Grades 4–1 &amp; Apprentice Wage Matrix</string>
     <string name="info_grade_col_grade">Grade</string>
     <string name="info_grade_col_basic">Basic</string>
     <string name="info_grade_col_gross">Gross</string>
@@ -794,7 +797,7 @@
     <string name="search_crumb_profile">Profile</string>
     <string name="search_crumb_settings">Profile › Settings</string>
 
-    <string name="search_item_auto_mode_sub">Basic, House Rent, Medical ৳750, Food &amp; Conveyance</string>
+    <string name="search_item_auto_mode_sub">Basic, House Rent, Medical ৳1,000, Food &amp; Conveyance</string>
     <string name="search_item_custom_mode_sub">Factory fixed salary &amp; custom hourly OT rate</string>
     <string name="search_item_identity_sub">Worker name, factory, designation, ID &amp; grade</string>
     <string name="search_item_ot_record_title_fmt">%1$s • %2$s</string>
