@@ -22,6 +22,8 @@ object LanguageManager {
     private const val PREFS_NAME = "overtime_locale_prefs"
     private const val KEY_V2_MIGRATED = "locale_v2_migrated"
     private const val KEY_DEFAULT_LOCALE_INITIALIZED = "default_locale_initialized"
+    private const val KEY_FIRST_LAUNCH_LANGUAGE_CONFIRMED = "first_launch_language_confirmed"
+    private const val KEY_FIRST_LAUNCH_PENDING = "first_launch_language_pending"
 
     enum class SupportedLanguage(
         val tag: String,
@@ -171,36 +173,112 @@ object LanguageManager {
             !hasExistingDatabase
     }
 
-    fun ensureDefaultLanguageOnFirstInstall(context: Context): String {
+    internal fun shouldShowFirstLaunchLanguageSelection(
+        hasConfirmedFlag: Boolean,
+        currentAppSetting: String,
+        hasDefaultInitializedFlag: Boolean,
+        hasLegacyV2MigratedFlag: Boolean,
+        hasExistingDatabase: Boolean
+    ): Boolean {
+        return !hasConfirmedFlag &&
+            currentAppSetting == SYSTEM_TAG &&
+            !hasDefaultInitializedFlag &&
+            !hasLegacyV2MigratedFlag &&
+            !hasExistingDatabase
+    }
+
+    fun isFirstLaunchLanguageConfirmed(context: Context): Boolean {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        if (prefs.getBoolean(KEY_FIRST_LAUNCH_LANGUAGE_CONFIRMED, false)) {
+            return true
+        }
+        // Latched in OvertimeApp.onCreate() before Room opens the DB, preventing false skips.
+        if (prefs.getBoolean(KEY_FIRST_LAUNCH_PENDING, false)) {
+            return false
+        }
         val currentAppSetting = getSelectedSettingTag(context)
         val hasDefaultInit = prefs.getBoolean(KEY_DEFAULT_LOCALE_INITIALIZED, false)
         val hasV2Migrated = prefs.getBoolean(KEY_V2_MIGRATED, false)
         val dbFile = context.getDatabasePath("overtime_bd_database")
         val hasExistingDb = dbFile != null && dbFile.exists() && dbFile.length() > 0L
 
-        if (shouldApplyDefaultInstallLanguage(
+        val shouldShow = shouldShowFirstLaunchLanguageSelection(
+            hasConfirmedFlag = false,
+            currentAppSetting = currentAppSetting,
+            hasDefaultInitializedFlag = hasDefaultInit,
+            hasLegacyV2MigratedFlag = hasV2Migrated,
+            hasExistingDatabase = hasExistingDb
+        )
+        if (!shouldShow) {
+            prefs.edit()
+                .putBoolean(KEY_FIRST_LAUNCH_LANGUAGE_CONFIRMED, true)
+                .putBoolean(KEY_FIRST_LAUNCH_PENDING, false)
+                .apply()
+            return true
+        }
+        return false
+    }
+
+    /**
+     * Persists the user's first-launch language choice synchronously BEFORE calling
+     * AppCompatDelegate.setApplicationLocales() so Activity recreation cannot re-open
+     * the welcome screen or loop.
+     */
+    fun confirmFirstLaunchLanguage(context: Context, tag: String): String {
+        val normalized = normalizeProfileLanguage(tag)
+        val resolved = if (normalized in SUPPORTED_LANG_TAGS) normalized else DEFAULT_INSTALL_TAG
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putBoolean(KEY_FIRST_LAUNCH_LANGUAGE_CONFIRMED, true)
+            .putBoolean(KEY_FIRST_LAUNCH_PENDING, false)
+            .putBoolean(KEY_DEFAULT_LOCALE_INITIALIZED, true)
+            .putBoolean(KEY_V2_MIGRATED, true)
+            .commit()
+        if (getSelectedSettingTag(context) != resolved) {
+            applyAppLanguage(resolved)
+        }
+        return resolved
+    }
+
+    fun ensureDefaultLanguageOnFirstInstall(context: Context): String {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val currentAppSetting = getSelectedSettingTag(context)
+        val hasConfirmed = prefs.getBoolean(KEY_FIRST_LAUNCH_LANGUAGE_CONFIRMED, false)
+        val hasPending = prefs.getBoolean(KEY_FIRST_LAUNCH_PENDING, false)
+        if (hasConfirmed) {
+            return currentAppSetting
+        }
+        if (hasPending) {
+            return currentAppSetting
+        }
+        val hasDefaultInit = prefs.getBoolean(KEY_DEFAULT_LOCALE_INITIALIZED, false)
+        val hasV2Migrated = prefs.getBoolean(KEY_V2_MIGRATED, false)
+        val dbFile = context.getDatabasePath("overtime_bd_database")
+        val hasExistingDb = dbFile != null && dbFile.exists() && dbFile.length() > 0L
+
+        if (shouldShowFirstLaunchLanguageSelection(
+                hasConfirmedFlag = false,
                 currentAppSetting = currentAppSetting,
                 hasDefaultInitializedFlag = hasDefaultInit,
                 hasLegacyV2MigratedFlag = hasV2Migrated,
                 hasExistingDatabase = hasExistingDb
             )
         ) {
-            prefs.edit()
-                .putBoolean(KEY_DEFAULT_LOCALE_INITIALIZED, true)
-                .putBoolean(KEY_V2_MIGRATED, true)
-                .apply()
-            applyAppLanguage(DEFAULT_INSTALL_TAG)
-            return DEFAULT_INSTALL_TAG
+            // Latch pending state BEFORE Room ever creates/opens the SQLite file.
+            prefs.edit().putBoolean(KEY_FIRST_LAUNCH_PENDING, true).commit()
+            return currentAppSetting
         }
 
-        if (!hasDefaultInit || (currentAppSetting != SYSTEM_TAG && !hasV2Migrated)) {
-            val editor = prefs.edit().putBoolean(KEY_DEFAULT_LOCALE_INITIALIZED, true)
-            if (currentAppSetting != SYSTEM_TAG && !hasV2Migrated) {
-                editor.putBoolean(KEY_V2_MIGRATED, true)
-            }
-            editor.apply()
+        val editor = prefs.edit()
+            .putBoolean(KEY_FIRST_LAUNCH_LANGUAGE_CONFIRMED, true)
+            .putBoolean(KEY_FIRST_LAUNCH_PENDING, false)
+        if (!hasDefaultInit) {
+            editor.putBoolean(KEY_DEFAULT_LOCALE_INITIALIZED, true)
         }
+        if (currentAppSetting != SYSTEM_TAG && !hasV2Migrated) {
+            editor.putBoolean(KEY_V2_MIGRATED, true)
+        }
+        editor.apply()
         return currentAppSetting
     }
 

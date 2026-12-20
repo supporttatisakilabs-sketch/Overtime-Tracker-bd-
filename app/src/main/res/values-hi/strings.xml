@@ -69,6 +69,9 @@
     <string name="language_picker_subtitle">अपनी पसंदीदा भाषा चुनें। सिस्टम डिफ़ॉल्ट आपके फ़ोन की सेटिंग का पालन करता है (असमर्थित भाषाओं के लिए अंग्रेज़ी उपयोग होगी)।</string>
     <string name="switch_language_btn">बदलें</string>
     <string name="lang_chip_system_short">ऑटो</string>
+    <string name="first_launch_lang_title">अपनी भाषा चुनें</string>
+    <string name="first_launch_lang_subtitle">ऐप इस्तेमाल करने के लिए अपनी पसंदीदा भाषा चुनें</string>
+    <string name="first_launch_lang_continue">जारी रखें</string>
 
     <!-- Home Screen -->
     <string name="set_info_from_profile">प्रोफ़ाइल से जानकारी सेट करें</string>

@@ -69,6 +69,9 @@
     <string name="language_picker_subtitle">உங்கள் விருப்ப மொழியைத் தேர்ந்தெடுக்கவும். கணினி இயல்புநிலை உங்கள் தொலைபேசி அமைப்பைப் பின்பற்றும் (ஆதரிக்கப்படாத மொழிகளுக்கு ஆங்கிலம் காட்டப்படும்).</string>
     <string name="switch_language_btn">மாற்று</string>
     <string name="lang_chip_system_short">ஆட்டோ</string>
+    <string name="first_launch_lang_title">உங்கள் மொழியைத் தேர்ந்தெடுக்கவும்</string>
+    <string name="first_launch_lang_subtitle">செயலியைப் பயன்படுத்த விரும்பும் மொழியைத் தேர்வுசெய்யவும்</string>
+    <string name="first_launch_lang_continue">தொடரவும்</string>
 
     <!-- Home Screen -->
     <string name="set_info_from_profile">சுயவிவரத்தில் தகவலை அமைக்கவும்</string>

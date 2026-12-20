@@ -69,6 +69,9 @@
     <string name="language_picker_subtitle">আপনার পছন্দের ভাষা বেছে নিন। সিস্টেম ডিফল্ট চালু রাখলে মোবাইলের ভাষা অনুযায়ী অ্যাপ চলবে (অন্য ভাষায় ইংরেজি দেখাবে)।</string>
     <string name="switch_language_btn">পরিবর্তন</string>
     <string name="lang_chip_system_short">অটো</string>
+    <string name="first_launch_lang_title">আপনার ভাষা নির্বাচন করুন</string>
+    <string name="first_launch_lang_subtitle">পছন্দের ভাষায় অ্যাপটি ব্যবহার করুন</string>
+    <string name="first_launch_lang_continue">চালিয়ে যান</string>
 
     <!-- Home Screen -->
     <string name="set_info_from_profile">প্রোফাইল থেকে তথ্য সেট করুন</string>

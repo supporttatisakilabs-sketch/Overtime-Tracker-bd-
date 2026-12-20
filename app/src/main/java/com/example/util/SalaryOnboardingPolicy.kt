@@ -31,7 +31,8 @@ data class StartupPopupGateState(
     val hasCheckedMissingOtThisSession: Boolean,
     val isCloudRestoreReady: Boolean = true,
     val isPostSignInRestoring: Boolean = false,
-    val isRunningMonthCleared: Boolean = false
+    val isRunningMonthCleared: Boolean = false,
+    val isFirstLaunchLanguageConfirmed: Boolean = true
 )
 
 object SalaryOnboardingPolicy {
@@ -103,7 +104,8 @@ object SalaryOnboardingPolicy {
      * Tier 3: Missing OT Reminder (only eligible when isSalaryConfigured == true).
      */
     fun evaluateStartupPopupAction(state: StartupPopupGateState): StartupPopupAction {
-        if (!state.isAppReady ||
+        if (!state.isFirstLaunchLanguageConfirmed ||
+            !state.isAppReady ||
             !state.isProfileLoaded ||
             !state.isInitialUpdateCheckSettled ||
             !state.isCloudRestoreReady ||
@@ -229,9 +231,11 @@ object SalaryOnboardingPolicy {
         isCoverActive: Boolean,
         isAuthBusy: Boolean,
         hasBlockingDialogOrSheet: Boolean,
-        hasRequestedThisSession: Boolean
+        hasRequestedThisSession: Boolean,
+        isFirstLaunchLanguageConfirmed: Boolean = true
     ): Boolean {
-        return isAppReady &&
+        return isFirstLaunchLanguageConfirmed &&
+            isAppReady &&
             isInitialUpdateCheckSettled &&
             isCloudRestoreReady &&
             !isCoverActive &&

@@ -117,6 +117,7 @@ import com.example.ui.components.AppToastHost
 import com.example.ui.components.AutoFitSingleLineText
 import com.example.util.AppToastManager
 import com.example.ui.screens.AddPieceRateDialog
+import com.example.ui.screens.FirstLaunchLanguageScreen
 import com.example.ui.screens.ForceUpdateDialog
 import com.example.ui.screens.GlobalSearchOverlay
 import com.example.ui.screens.HomeScreen
@@ -310,6 +311,9 @@ fun OvertimeApp(
     val context = LocalContext.current
     val activity = context.findActivity()
     val configuration = LocalConfiguration.current
+    var isFirstLaunchLanguageConfirmed by remember {
+        mutableStateOf(LanguageManager.isFirstLaunchLanguageConfirmed(context))
+    }
 
     val initialPrivacyConfig = remember { PrivacySecurityManager.getConfig(context) }
     val privacyConfig by PrivacySecurityManager.configFlow.collectAsStateWithLifecycle(initialValue = initialPrivacyConfig)
@@ -326,7 +330,8 @@ fun OvertimeApp(
     val latestAutoSwitchRecents by rememberUpdatedState(privacyConfig.autoSwitchCoverInRecents)
     val latestIsExternalAuthFlow by rememberUpdatedState(isExternalAuthFlowInProgress)
 
-    LaunchedEffect(activity, isCoverActive, isRecoveryGoogleVerifyInProgress) {
+    LaunchedEffect(activity, isCoverActive, isRecoveryGoogleVerifyInProgress, isFirstLaunchLanguageConfirmed) {
+        if (!isFirstLaunchLanguageConfirmed) return@LaunchedEffect
         val act = activity ?: return@LaunchedEffect
         viewModel.runColdStartSilentAutoSignInIfEligible(
             activityContext = act,
@@ -366,7 +371,8 @@ fun OvertimeApp(
 
     // One-time legacy locale handoff once Room/initial sync finishes
     var hasRunLocaleMigration by remember { mutableStateOf(false) }
-    LaunchedEffect(isInitialSyncComplete, profile, allOtRecords.size) {
+    LaunchedEffect(isInitialSyncComplete, profile, allOtRecords.size, isFirstLaunchLanguageConfirmed) {
+        if (!isFirstLaunchLanguageConfirmed) return@LaunchedEffect
         if (isInitialSyncComplete && !hasRunLocaleMigration) {
             hasRunLocaleMigration = true
             val hasConfiguredData = profile.basicSalary > 0.0 ||
@@ -568,9 +574,10 @@ fun OvertimeApp(
         pendingReconnectSilentSignIn,
         isCoverActive,
         isRecoveryGoogleVerifyInProgress,
-        isAnyEditOverlayOpenForSilentReconnect
+        isAnyEditOverlayOpenForSilentReconnect,
+        isFirstLaunchLanguageConfirmed
     ) {
-        if (!pendingReconnectSilentSignIn) return@LaunchedEffect
+        if (!isFirstLaunchLanguageConfirmed || !pendingReconnectSilentSignIn) return@LaunchedEffect
         val act = activity ?: return@LaunchedEffect
         viewModel.runReconnectSilentAutoSignInIfEligible(
             activityContext = act,
@@ -640,7 +647,8 @@ fun OvertimeApp(
         currentUpdate,
         pendingConsentUser,
         isAnyStartupBlockerOrOverlayOpen,
-        hasRequestedNotificationPermissionThisSession
+        hasRequestedNotificationPermissionThisSession,
+        isFirstLaunchLanguageConfirmed
     ) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return@LaunchedEffect
         val canRequest = SalaryOnboardingPolicy.shouldRequestNotificationPermission(
@@ -652,7 +660,8 @@ fun OvertimeApp(
             hasBlockingDialogOrSheet = currentUpdate != null ||
                 pendingConsentUser != null ||
                 isAnyStartupBlockerOrOverlayOpen,
-            hasRequestedThisSession = hasRequestedNotificationPermissionThisSession
+            hasRequestedThisSession = hasRequestedNotificationPermissionThisSession,
+            isFirstLaunchLanguageConfirmed = isFirstLaunchLanguageConfirmed
         )
         if (!canRequest) return@LaunchedEffect
 
@@ -689,9 +698,10 @@ fun OvertimeApp(
         otRecords,
         allOtRecords,
         previousMonthSettings,
-        isRunningMonthCleared
+        isRunningMonthCleared,
+        isFirstLaunchLanguageConfirmed
     ) {
-        if (isCoverActive) return@LaunchedEffect
+        if (isCoverActive || !isFirstLaunchLanguageConfirmed) return@LaunchedEffect
         val action = SalaryOnboardingPolicy.evaluateStartupPopupAction(
             StartupPopupGateState(
                 isAppReady = isAppReady,
@@ -709,7 +719,8 @@ fun OvertimeApp(
                 hasCheckedMissingOtThisSession = hasCheckedMissingOtThisSession,
                 isCloudRestoreReady = isCloudRestoreReady,
                 isPostSignInRestoring = isPostSignInRestoring,
-                isRunningMonthCleared = isRunningMonthCleared
+                isRunningMonthCleared = isRunningMonthCleared,
+                isFirstLaunchLanguageConfirmed = isFirstLaunchLanguageConfirmed
             )
         )
 
@@ -815,6 +826,13 @@ fun OvertimeApp(
                 lang = effectiveLangTag
             )
         }
+    } else if (!isFirstLaunchLanguageConfirmed) {
+        FirstLaunchLanguageScreen(
+            onConfirmLanguage = { chosenTag ->
+                LanguageManager.confirmFirstLaunchLanguage(context, chosenTag)
+                isFirstLaunchLanguageConfirmed = true
+            }
+        )
     } else if (!isAppReady) {
         StartupLoadingGateScreen(
             isSilentAuthInFlight = isSilentAuthInFlight,
@@ -923,7 +941,7 @@ fun OvertimeApp(
                                 AdmobBanner(
                                     modifier = Modifier.fillMaxWidth(),
                                     isOccluded = isAnyOverlayOccludingBanner,
-                                    canLoadAd = isAppReady
+                                    canLoadAd = isAppReady && isFirstLaunchLanguageConfirmed
                                 )
                             }
                             val spacing = ResponsiveUtils.rememberAppSpacing()
