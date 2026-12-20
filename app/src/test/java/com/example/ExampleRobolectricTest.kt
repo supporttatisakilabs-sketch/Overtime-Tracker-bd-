@@ -545,8 +545,8 @@ class ExampleRobolectricTest {
 
   @Test
   fun appVersionMetadataAndLocalizedFooterFormat() {
-    assertEquals(41, BuildConfig.VERSION_CODE)
-    assertEquals("1.1.9", BuildConfig.VERSION_NAME)
+    assertEquals(42, BuildConfig.VERSION_CODE)
+    assertEquals("1.1.10", BuildConfig.VERSION_NAME)
 
     val context = ApplicationProvider.getApplicationContext<Context>()
     listOf("en", "bn", "hi", "ta", "ar").forEach { tag ->
@@ -561,11 +561,11 @@ class ExampleRobolectricTest {
       )
       assertTrue(formatted.isNotBlank())
       if (isBn) {
-        assertTrue(formatted.contains("১.১.৯"))
-        assertTrue(formatted.contains("৪১"))
+        assertTrue(formatted.contains("১.১.১০"))
+        assertTrue(formatted.contains("৪২"))
       } else {
-        assertTrue(formatted.contains("1.1.9"))
-        assertTrue(formatted.contains("41"))
+        assertTrue(formatted.contains("1.1.10"))
+        assertTrue(formatted.contains("42"))
       }
     }
   }

@@ -16,8 +16,8 @@ android {
     applicationId = "com.overtime.bd"
     minSdk = 24
     targetSdk = 36
-    versionCode = 41
-    versionName = "1.1.9"
+    versionCode = 42
+    versionName = "1.1.10"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
