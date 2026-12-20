@@ -1133,7 +1133,7 @@ fun HomeScreen(
                 }
             }
 
-            // Unified Quick Actions Dock: Today's OT, Advance, Apon Bazar
+            // Unified Quick Actions Dock: Apon Bazar, Advance, Today's OT
             item(key = "home_quick_actions_dock") {
                 Surface(
                     shape = RoundedCornerShape(spacing.cardRadius),
@@ -1151,9 +1151,9 @@ fun HomeScreen(
                             .padding(spacing.gridGap),
                         horizontalArrangement = Arrangement.spacedBy(spacing.gridGap)
                     ) {
-                        // Action 1: Today's OT
+                        // Action 1: Apon Bazar
                         Surface(
-                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f),
+                            color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.85f),
                             shape = RoundedCornerShape(spacing.subCardRadius),
                             modifier = Modifier
                                 .weight(1f)
@@ -1163,10 +1163,10 @@ fun HomeScreen(
                                     when {
                                         summary.isMonthCleared -> AppToastManager.showError(localizedCtx.getString(R.string.msg_month_cleared_blocked))
                                         summary.isLocked -> showLockedInfoDialog = true
-                                        else -> onQuickAddOtClick()
+                                        else -> showAponBazarDialog = true
                                     }
                                 }
-                                .testTag("quick_add_ot_button")
+                                .testTag("add_apon_bazar_button")
                         ) {
                             Column(
                                 modifier = Modifier
@@ -1177,34 +1177,34 @@ fun HomeScreen(
                             ) {
                                 Surface(
                                     shape = CircleShape,
-                                    color = MaterialTheme.colorScheme.primary,
+                                    color = MaterialTheme.colorScheme.secondary,
                                     modifier = Modifier.size(spacing.actionCircleSize)
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
                                         Icon(
-                                            Icons.Default.AddAlarm,
-                                            contentDescription = stringResource(R.string.action_todays_ot),
-                                            tint = MaterialTheme.colorScheme.onPrimary,
+                                            Icons.Default.ShoppingCart,
+                                            contentDescription = stringResource(R.string.action_apon_bazar),
+                                            tint = MaterialTheme.colorScheme.onSecondary,
                                             modifier = Modifier.size(spacing.actionIconSize)
                                         )
                                     }
                                 }
                                 Spacer(modifier = Modifier.height(spacing.rowGapSm))
                                 AutoFitSingleLineText(
-                                    text = stringResource(R.string.action_todays_ot),
+                                    text = stringResource(R.string.action_apon_bazar),
                                     fontWeight = FontWeight.Bold,
                                     maxFontSize = spacing.adaptiveSp(13f, 11.5f, 10.5f),
                                     minFontSize = 8.sp,
                                     textAlign = TextAlign.Center,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer,
                                     modifier = Modifier.fillMaxWidth()
                                 )
                                 AutoFitSingleLineText(
-                                    text = stringResource(R.string.action_add_ot),
+                                    text = stringResource(R.string.action_grocery),
                                     maxFontSize = spacing.adaptiveSp(11f, 9.5f, 9f),
                                     minFontSize = 7.5.sp,
                                     textAlign = TextAlign.Center,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.78f),
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.78f),
                                     modifier = Modifier.fillMaxWidth()
                                 )
                             }
@@ -1269,9 +1269,9 @@ fun HomeScreen(
                             }
                         }
 
-                        // Action 3: Apon Bazar
+                        // Action 3: Today's OT
                         Surface(
-                            color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.85f),
+                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f),
                             shape = RoundedCornerShape(spacing.subCardRadius),
                             modifier = Modifier
                                 .weight(1f)
@@ -1281,10 +1281,10 @@ fun HomeScreen(
                                     when {
                                         summary.isMonthCleared -> AppToastManager.showError(localizedCtx.getString(R.string.msg_month_cleared_blocked))
                                         summary.isLocked -> showLockedInfoDialog = true
-                                        else -> showAponBazarDialog = true
+                                        else -> onQuickAddOtClick()
                                     }
                                 }
-                                .testTag("add_apon_bazar_button")
+                                .testTag("quick_add_ot_button")
                         ) {
                             Column(
                                 modifier = Modifier
@@ -1295,34 +1295,34 @@ fun HomeScreen(
                             ) {
                                 Surface(
                                     shape = CircleShape,
-                                    color = MaterialTheme.colorScheme.secondary,
+                                    color = MaterialTheme.colorScheme.primary,
                                     modifier = Modifier.size(spacing.actionCircleSize)
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
                                         Icon(
-                                            Icons.Default.ShoppingCart,
-                                            contentDescription = stringResource(R.string.action_apon_bazar),
-                                            tint = MaterialTheme.colorScheme.onSecondary,
+                                            Icons.Default.AddAlarm,
+                                            contentDescription = stringResource(R.string.action_todays_ot),
+                                            tint = MaterialTheme.colorScheme.onPrimary,
                                             modifier = Modifier.size(spacing.actionIconSize)
                                         )
                                     }
                                 }
                                 Spacer(modifier = Modifier.height(spacing.rowGapSm))
                                 AutoFitSingleLineText(
-                                    text = stringResource(R.string.action_apon_bazar),
+                                    text = stringResource(R.string.action_todays_ot),
                                     fontWeight = FontWeight.Bold,
                                     maxFontSize = spacing.adaptiveSp(13f, 11.5f, 10.5f),
                                     minFontSize = 8.sp,
                                     textAlign = TextAlign.Center,
-                                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
                                     modifier = Modifier.fillMaxWidth()
                                 )
                                 AutoFitSingleLineText(
-                                    text = stringResource(R.string.action_grocery),
+                                    text = stringResource(R.string.action_add_ot),
                                     maxFontSize = spacing.adaptiveSp(11f, 9.5f, 9f),
                                     minFontSize = 7.5.sp,
                                     textAlign = TextAlign.Center,
-                                    color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.78f),
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.78f),
                                     modifier = Modifier.fillMaxWidth()
                                 )
                             }
