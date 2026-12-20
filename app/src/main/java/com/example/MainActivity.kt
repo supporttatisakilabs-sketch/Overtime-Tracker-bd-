@@ -17,6 +17,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
@@ -25,6 +26,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -143,6 +145,9 @@ import com.example.util.GlobalSearchEngine
 import com.example.util.InfoHubWorkspace
 import com.example.util.LanguageManager
 import com.example.util.MonthLockPolicy
+import com.example.util.NetworkMonitor
+import com.example.util.PostBootPrompt
+import com.example.util.PostBootPromptInput
 import com.example.util.PrivacySecurityManager
 import com.example.util.ResponsiveUtils
 import com.example.util.SalaryOnboardingPolicy
@@ -150,8 +155,9 @@ import com.example.util.ScreenDensityTier
 import com.example.ui.components.ShareSummaryCardBottomSheet
 import com.example.util.ShareCardPeriod
 import com.example.util.SignInRestoreGateStage
-import com.example.util.StartupPopupAction
-import com.example.util.StartupPopupGateState
+import com.example.util.StartupCoordinator
+import com.example.util.StartupCoordinatorInput
+import com.example.util.StartupPhase
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
@@ -215,18 +221,13 @@ fun OvertimeApp(
     onResetQuickOtTrigger: () -> Unit = {},
     userLeaveTrigger: Int = 0
 ) {
-    var isAppReady by rememberSaveable { mutableStateOf(false) }
     val isInitialSyncComplete by viewModel.isInitialSyncComplete.collectAsStateWithLifecycle()
     val isSilentAuthCheckComplete by viewModel.isSilentAuthCheckComplete.collectAsStateWithLifecycle()
     val isProfileLoaded by viewModel.isProfileLoaded.collectAsStateWithLifecycle()
-    var isInitialUpdateCheckSettled by rememberSaveable { mutableStateOf(false) }
-
-    LaunchedEffect(Unit) {
-        delay(2600L)
-        if (!isInitialUpdateCheckSettled) {
-            isInitialUpdateCheckSettled = true
-        }
-    }
+    val isUpdateCheckSettled by viewModel.isUpdateCheckSettled.collectAsStateWithLifecycle()
+    val appUpdateInfoState by viewModel.appUpdateInfo.collectAsStateWithLifecycle()
+    val currentUpdate = appUpdateInfoState
+    val isFirstLaunchLanguageConfirmed by viewModel.isFirstLaunchLanguageConfirmed.collectAsStateWithLifecycle()
 
     var currentTab by rememberSaveable { mutableIntStateOf(0) } // 0: Home, 1: OT List, 2: Piece & Slip, 3: Info, 4: Profile
 
@@ -270,56 +271,20 @@ fun OvertimeApp(
         }
     }
 
-    LaunchedEffect(
-        isInitialSyncComplete,
-        isSilentAuthCheckComplete,
-        isSilentAuthInFlight,
-        isAuthLoading
-    ) {
-        if (SalaryOnboardingPolicy.shouldUnlockStartupAppGate(
-                isInitialSyncComplete = isInitialSyncComplete,
-                isSilentAuthCheckComplete = isSilentAuthCheckComplete,
-                isSilentAuthInFlight = isSilentAuthInFlight,
-                isAuthLoading = isAuthLoading
-            )
-        ) {
-            isAppReady = true
-        }
-    }
-
-    LaunchedEffect(
-        isAppReady,
-        isSilentAuthInFlight,
-        isAuthLoading,
-        pendingConsentUser,
-        currentUser,
-        isInitialSyncComplete
-    ) {
-        if (SalaryOnboardingPolicy.shouldAllowFallbackStartupUnlock(
-                isAppReady = isAppReady,
-                isSilentAuthInFlight = isSilentAuthInFlight,
-                isAuthLoading = isAuthLoading,
-                hasPendingConsentUser = pendingConsentUser != null,
-                hasSignedInUser = currentUser != null,
-                isInitialSyncComplete = isInitialSyncComplete
-            )
-        ) {
-            delay(2000L)
-            isAppReady = true
-        }
-    }
     val context = LocalContext.current
     val activity = context.findActivity()
     val configuration = LocalConfiguration.current
-    var isFirstLaunchLanguageConfirmed by remember {
-        mutableStateOf(LanguageManager.isFirstLaunchLanguageConfirmed(context))
-    }
+    val isOnline by NetworkMonitor.observeIsOnline(context).collectAsStateWithLifecycle(
+        initialValue = NetworkMonitor.hasAnyInternetConnection(context)
+    )
 
     val initialPrivacyConfig = remember { PrivacySecurityManager.getConfig(context) }
     val privacyConfig by PrivacySecurityManager.configFlow.collectAsStateWithLifecycle(initialValue = initialPrivacyConfig)
     var isStealthSessionUnlocked by rememberSaveable { mutableStateOf(false) }
     var isRecoveryGoogleVerifyInProgress by remember { mutableStateOf(false) }
+    var hasEnteredWorkspaceOnce by rememberSaveable { mutableStateOf(false) }
     val isCoverActive = privacyConfig.isEnabled && !isStealthSessionUnlocked
+    val hasForceUpdate = currentUpdate != null && currentUpdate.isForceUpdate
     val isExternalAuthFlowInProgress = SalaryOnboardingPolicy.isExternalAuthOrRestoreInProgress(
         isAuthLoading = isAuthLoading,
         isRecoveryVerifyInProgress = isRecoveryGoogleVerifyInProgress,
@@ -330,14 +295,77 @@ fun OvertimeApp(
     val latestAutoSwitchRecents by rememberUpdatedState(privacyConfig.autoSwitchCoverInRecents)
     val latestIsExternalAuthFlow by rememberUpdatedState(isExternalAuthFlowInProgress)
 
-    LaunchedEffect(activity, isCoverActive, isRecoveryGoogleVerifyInProgress, isFirstLaunchLanguageConfirmed) {
-        if (!isFirstLaunchLanguageConfirmed) return@LaunchedEffect
+    // Lane B (Online-only, hard-capped) + parallel local Room bootstrap hosted in ViewModel.
+    // Never starts while Stealth Cover is locked so nothing leaks ahead of unlock.
+    LaunchedEffect(isCoverActive) {
+        if (!isCoverActive) {
+            viewModel.startColdStartBootstrapIfNeeded()
+        }
+    }
+
+    // Silent Google account discovery runs AFTER Stealth Cover & Force Update, BEFORE Welcome Language.
+    LaunchedEffect(
+        activity,
+        isCoverActive,
+        isRecoveryGoogleVerifyInProgress,
+        isUpdateCheckSettled,
+        hasForceUpdate
+    ) {
+        if (isCoverActive || !isUpdateCheckSettled || hasForceUpdate) return@LaunchedEffect
         val act = activity ?: return@LaunchedEffect
         viewModel.runColdStartSilentAutoSignInIfEligible(
             activityContext = act,
             isStealthCoverActive = isCoverActive,
-            isRecoveryVerifyInProgress = isRecoveryGoogleVerifyInProgress
+            isRecoveryVerifyInProgress = isRecoveryGoogleVerifyInProgress,
+            isUpdateCheckSettled = isUpdateCheckSettled,
+            hasForceUpdate = hasForceUpdate
         )
+    }
+
+    val isAwaitingColdStartAuthAttempt = remember(
+        isCoverActive,
+        isUpdateCheckSettled,
+        hasForceUpdate,
+        isSilentAuthCheckComplete,
+        currentUser,
+        isOnline
+    ) {
+        !isCoverActive &&
+            isUpdateCheckSettled &&
+            !hasForceUpdate &&
+            !isSilentAuthCheckComplete &&
+            currentUser == null &&
+            viewModel.isColdStartSilentAuthEligibleNow()
+    }
+
+    val startupPhase = StartupCoordinator.resolvePhase(
+        StartupCoordinatorInput(
+            isStealthCoverActive = isCoverActive,
+            isLocalBootstrapComplete = isProfileLoaded,
+            isUpdateCheckSettled = isUpdateCheckSettled,
+            updateInfo = currentUpdate,
+            isSilentAuthCheckComplete = isSilentAuthCheckComplete,
+            isSilentAuthInFlight = isSilentAuthInFlight,
+            isAuthLoading = isAuthLoading,
+            hasPendingConsentUser = pendingConsentUser != null,
+            signInRestoreGateStage = signInRestoreGateStage,
+            hasSignedInUser = currentUser != null,
+            isInitialSyncComplete = isInitialSyncComplete,
+            isFirstLaunchLanguageConfirmed = isFirstLaunchLanguageConfirmed,
+            isAwaitingColdStartAuthAttempt = isAwaitingColdStartAuthAttempt
+        )
+    )
+    LaunchedEffect(startupPhase) {
+        if (startupPhase is StartupPhase.WorkspaceReady && !hasEnteredWorkspaceOnce) {
+            hasEnteredWorkspaceOnce = true
+        }
+    }
+
+    // Deferred AdMob SDK initialization strictly after WorkspaceReady (zero premature traffic/impressions)
+    LaunchedEffect(startupPhase, isOnline) {
+        if (StartupCoordinator.shouldInitializeMobileAds(startupPhase, isOnline)) {
+            com.example.OvertimeApp.ensureMobileAdsInitialized(context)
+        }
     }
 
     LaunchedEffect(privacyConfig.isEnabled) {
@@ -426,7 +454,6 @@ fun OvertimeApp(
     }
 
     // Dialog States
-    var appUpdateInfo by remember { mutableStateOf<AppUpdateInfo?>(null) }
     var showQuickOtDialog by rememberSaveable { mutableStateOf(false) }
     var hasCheckedMissingSalaryThisSession by rememberSaveable { mutableStateOf(false) }
     var showMissingSalaryDialog by remember { mutableStateOf(false) }
@@ -466,20 +493,7 @@ fun OvertimeApp(
                 if (hasRunLocaleMigration && currentSystemAppSetting != latestProfileLanguage) {
                     viewModel.syncSystemAppLocaleToProfile(currentSystemAppSetting)
                 }
-                if (appUpdateInfo == null) {
-                    coroutineScope.launch {
-                        try {
-                            val update = AppUpdateChecker.checkUpdate(context)
-                            if (update != null) {
-                                appUpdateInfo = update
-                            }
-                        } finally {
-                            isInitialUpdateCheckSettled = true
-                        }
-                    }
-                } else {
-                    isInitialUpdateCheckSettled = true
-                }
+                viewModel.refreshUpdateCheckOnResumeIfNeeded()
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -488,14 +502,12 @@ fun OvertimeApp(
         }
     }
 
-    LaunchedEffect(openQuickOtTrigger, isCoverActive) {
-        if (openQuickOtTrigger) {
-            if (!isCoverActive) {
-                currentTab = 0
-                showMissingSalaryDialog = false
-                showQuickOtDialog = true
-                hasCheckedMissingOtThisSession = true
-            }
+    LaunchedEffect(openQuickOtTrigger, startupPhase) {
+        if (openQuickOtTrigger && startupPhase is StartupPhase.WorkspaceReady) {
+            currentTab = 0
+            showMissingSalaryDialog = false
+            showQuickOtDialog = true
+            hasCheckedMissingOtThisSession = true
             onResetQuickOtTrigger()
         }
     }
@@ -535,19 +547,18 @@ fun OvertimeApp(
     var isHomeSheetOpen by remember { mutableStateOf(false) }
     var isProfileSheetOpen by remember { mutableStateOf(false) }
 
-    val currentUpdate = appUpdateInfo
     val shouldShowPostSignInGate = SalaryOnboardingPolicy.shouldShowPostSignInLoadingGate(
         stage = signInRestoreGateStage,
         hasPendingConsentUser = pendingConsentUser != null,
         isCoverActive = isCoverActive,
-        hasForceUpdate = currentUpdate != null && currentUpdate.isForceUpdate
+        hasForceUpdate = hasForceUpdate
     )
 
     // Consume back press while post-sign-in cloud restore loading gate is visible
     BackHandler(enabled = shouldShowPostSignInGate) {}
 
     // Back handling: Return to Home if on secondary tab when no in-screen sheet/panel is open
-    BackHandler(enabled = !isCoverActive && !shouldShowPostSignInGate && isAppReady && currentTab != 0 && !showGlobalSearch && !showQuickOtDialog && !showMissingOtDialog && !showMissingSalaryDialog && !showPieceDialog && !showTargetDialog && !showSearchPaydayDialog && !showLanguagePicker && !showShareCardSheet) {
+    BackHandler(enabled = startupPhase is StartupPhase.WorkspaceReady && !shouldShowPostSignInGate && currentTab != 0 && !showGlobalSearch && !showQuickOtDialog && !showMissingOtDialog && !showMissingSalaryDialog && !showPieceDialog && !showTargetDialog && !showSearchPaydayDialog && !showLanguagePicker && !showShareCardSheet) {
         currentTab = 0
     }
     val isAnyStartupBlockerOrOverlayOpen = showGlobalSearch ||
@@ -635,107 +646,52 @@ fun OvertimeApp(
         isSalaryConfigured = isSalaryConfigured
     )
 
-    LaunchedEffect(
-        isAppReady,
-        isInitialUpdateCheckSettled,
-        isCloudRestoreReady,
-        isCoverActive,
-        isAuthLoading,
-        isSilentAuthInFlight,
-        isPostSignInRestoring,
-        isSigningOut,
-        currentUpdate,
-        pendingConsentUser,
-        isAnyStartupBlockerOrOverlayOpen,
+    val hasNotificationPermissionNow = remember(
         hasRequestedNotificationPermissionThisSession,
-        isFirstLaunchLanguageConfirmed
+        startupPhase
     ) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return@LaunchedEffect
-        val canRequest = SalaryOnboardingPolicy.shouldRequestNotificationPermission(
-            isAppReady = isAppReady,
-            isInitialUpdateCheckSettled = isInitialUpdateCheckSettled,
-            isCloudRestoreReady = isCloudRestoreReady,
-            isCoverActive = isCoverActive,
-            isAuthBusy = isAuthLoading || isSilentAuthInFlight || isSigningOut || isPostSignInRestoring,
-            hasBlockingDialogOrSheet = currentUpdate != null ||
-                pendingConsentUser != null ||
-                isAnyStartupBlockerOrOverlayOpen,
-            hasRequestedThisSession = hasRequestedNotificationPermissionThisSession,
-            isFirstLaunchLanguageConfirmed = isFirstLaunchLanguageConfirmed
-        )
-        if (!canRequest) return@LaunchedEffect
-
-        // Yield slightly after SalaryOnboardingPolicy's 250ms check so Salary Setup Guide wins priority cleanly
-        delay(450L)
-        val hasPermission = ContextCompat.checkSelfPermission(
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) true
+        else ContextCompat.checkSelfPermission(
             context,
             Manifest.permission.POST_NOTIFICATIONS
         ) == PackageManager.PERMISSION_GRANTED
-        hasRequestedNotificationPermissionThisSession = true
-        if (!hasPermission) {
-            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-        }
     }
 
-    LaunchedEffect(
-        isCoverActive,
-        isAppReady,
-        isProfileLoaded,
-        isInitialUpdateCheckSettled,
-        isCloudRestoreReady,
-        isAuthLoading,
-        isSilentAuthInFlight,
-        isPostSignInRestoring,
-        isSigningOut,
-        currentUpdate,
-        pendingConsentUser,
-        openQuickOtTrigger,
-        isAnyStartupBlockerOrOverlayOpen,
-        currentTab,
-        isSalaryConfigured,
-        hasCheckedMissingSalaryThisSession,
-        hasCheckedMissingOtThisSession,
-        otRecords,
-        allOtRecords,
-        previousMonthSettings,
-        isRunningMonthCleared,
-        isFirstLaunchLanguageConfirmed
-    ) {
-        if (isCoverActive || !isFirstLaunchLanguageConfirmed) return@LaunchedEffect
-        val action = SalaryOnboardingPolicy.evaluateStartupPopupAction(
-            StartupPopupGateState(
-                isAppReady = isAppReady,
-                isProfileLoaded = isProfileLoaded,
-                isInitialUpdateCheckSettled = isInitialUpdateCheckSettled,
-                isAuthLoading = isAuthLoading || isSilentAuthInFlight,
-                isSigningOut = isSigningOut,
-                hasUpdateDialog = currentUpdate != null,
-                hasConsentDialog = pendingConsentUser != null,
-                hasQuickOtTrigger = openQuickOtTrigger,
-                isAnySheetOrDialogOpen = isAnyStartupBlockerOrOverlayOpen,
-                currentTab = currentTab,
-                isSalaryConfigured = isSalaryConfigured,
-                hasCheckedMissingSalaryThisSession = hasCheckedMissingSalaryThisSession,
-                hasCheckedMissingOtThisSession = hasCheckedMissingOtThisSession,
-                isCloudRestoreReady = isCloudRestoreReady,
-                isPostSignInRestoring = isPostSignInRestoring,
-                isRunningMonthCleared = isRunningMonthCleared,
-                isFirstLaunchLanguageConfirmed = isFirstLaunchLanguageConfirmed
-            )
+    // Single FIFO Post-Boot Prompt Queue (Optional Update -> Salary Guide -> Missing OT -> Notification Permission)
+    val nextPostBootPrompt = StartupCoordinator.resolveNextPostBootPrompt(
+        PostBootPromptInput(
+            phase = startupPhase,
+            isProfileLoaded = isProfileLoaded,
+            isCloudRestoreReady = isCloudRestoreReady,
+            isAuthBusy = isAuthLoading || isSilentAuthInFlight || isPostSignInRestoring,
+            isSigningOut = isSigningOut,
+            hasOptionalUpdate = currentUpdate != null && !currentUpdate.isForceUpdate,
+            hasConsentDialog = pendingConsentUser != null,
+            hasQuickOtDeepLink = openQuickOtTrigger,
+            isAnyDialogOrSheetOpen = isAnyStartupBlockerOrOverlayOpen,
+            currentTab = currentTab,
+            isSalaryConfigured = isSalaryConfigured,
+            hasCheckedSalaryThisSession = hasCheckedMissingSalaryThisSession,
+            hasCheckedOtThisSession = hasCheckedMissingOtThisSession,
+            isRunningMonthCleared = isRunningMonthCleared,
+            isAndroid13Plus = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU,
+            hasNotificationPermission = hasNotificationPermissionNow,
+            hasRequestedNotificationThisSession = hasRequestedNotificationPermissionThisSession
         )
+    )
 
-        when (action) {
-            StartupPopupAction.SHOW_SALARY_GUIDE -> {
-                delay(250)
+    LaunchedEffect(nextPostBootPrompt, otRecords, allOtRecords, previousMonthSettings, clearedMonths, isRunningMonthCleared) {
+        when (nextPostBootPrompt) {
+            PostBootPrompt.SALARY_SETUP_GUIDE -> {
+                delay(200L)
                 hasCheckedMissingSalaryThisSession = true
-                // Hard rule: never show Missing OT Reminder when salary isn't configured,
-                // and avoid ambushing fresh-install users in the same session right after setup.
+                // Never ambush fresh-install users with Missing OT right after salary setup
                 hasCheckedMissingOtThisSession = true
                 showMissingOtDialog = false
                 showMissingSalaryDialog = true
             }
-            StartupPopupAction.CHECK_MISSING_OT -> {
-                delay(350)
+            PostBootPrompt.MISSING_OT_REMINDER -> {
+                delay(250L)
                 if (!isRunningMonthCleared) {
                     val prevYm = MonthLockPolicy.getPreviousCalendarYearMonth()
                     val isPrevCleared = prevYm in clearedMonths
@@ -753,7 +709,21 @@ fun OvertimeApp(
                     hasCheckedMissingOtThisSession = true
                 }
             }
-            StartupPopupAction.NONE -> Unit
+            PostBootPrompt.NOTIFICATION_PERMISSION -> {
+                delay(300L)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    val hasPermission = ContextCompat.checkSelfPermission(
+                        context,
+                        Manifest.permission.POST_NOTIFICATIONS
+                    ) == PackageManager.PERMISSION_GRANTED
+                    hasRequestedNotificationPermissionThisSession = true
+                    if (!hasPermission) {
+                        notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    }
+                }
+            }
+            PostBootPrompt.OPTIONAL_UPDATE,
+            PostBootPrompt.NONE -> Unit
         }
     }
 
@@ -767,7 +737,30 @@ fun OvertimeApp(
         shouldShowPostSignInGate ||
         currentUpdate != null
 
-    if (isCoverActive) {
+    // Strict Top-Level Gate Host: Home Scaffold & AdmobBanner NEVER mount before WorkspaceReady
+    // (once entered, manual Profile sign-in keeps tab/scroll mounted underneath the restore gate overlay).
+    val topLevelGateKey = when {
+        startupPhase is StartupPhase.StealthLocked -> "stealth"
+        startupPhase is StartupPhase.ForceUpdateRequired -> "force_update"
+        !hasEnteredWorkspaceOnce -> when (startupPhase) {
+            StartupPhase.PrivacyConsentRequired -> "privacy_consent"
+            StartupPhase.WelcomeLanguage -> "welcome_language"
+            StartupPhase.CheckingEnvironment,
+            StartupPhase.AccountDiscovery,
+            is StartupPhase.RestoringAccount -> "loading_gate"
+            StartupPhase.WorkspaceReady -> "workspace"
+            StartupPhase.StealthLocked,
+            is StartupPhase.ForceUpdateRequired -> "loading_gate"
+        }
+        else -> "workspace"
+    }
+
+    AnimatedContent(
+        targetState = topLevelGateKey,
+        transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(180)) },
+        label = "startup_gate_transition"
+    ) { gateKey ->
+    if (gateKey == "stealth") {
         StealthCoverHost(
             config = privacyConfig,
             effectiveLang = effectiveLangTag,
@@ -811,8 +804,8 @@ fun OvertimeApp(
                 isStealthSessionUnlocked = true
             }
         )
-    } else if (currentUpdate != null && currentUpdate.isForceUpdate) {
-        // Startup Update Gate: Barrier prevents home screen or user data from rendering
+    } else if (gateKey == "force_update" && currentUpdate != null) {
+        // Startup Update Gate: Barrier prevents auth, language, home screen, and ads from rendering
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -826,17 +819,50 @@ fun OvertimeApp(
                 lang = effectiveLangTag
             )
         }
-    } else if (!isFirstLaunchLanguageConfirmed) {
+    } else if (gateKey == "privacy_consent") {
+        // Top-level Privacy Consent Gate: branded backdrop with zero Home/AdMob mounted underneath
+        val pendingUser = pendingConsentUser
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background)
+                .windowInsetsPadding(WindowInsets.safeDrawing)
+                .testTag("privacy_consent_startup_gate"),
+            contentAlignment = Alignment.Center
+        ) {
+            if (pendingUser != null) {
+                InitialPrivacyConsentDialog(
+                    titleText = stringResource(R.string.privacy_consent_title),
+                    confirmButtonText = stringResource(R.string.privacy_consent_confirm_signin),
+                    dismissButtonText = stringResource(R.string.privacy_consent_decline_offline),
+                    onAgree = {
+                        viewModel.confirmPrivacyConsent(pendingUser)
+                    },
+                    onDecline = {
+                        viewModel.declinePrivacyConsent()
+                    },
+                    onViewFullPolicy = {
+                        val privacyUrl = "https://mahmudappsofficial-072.github.io/overtime-tracker-privacy-policy/"
+                        try {
+                            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(privacyUrl))
+                            context.startActivity(intent)
+                        } catch (e: Exception) {
+                            Log.w("MainActivity", "Unable to open privacy policy link: ${e.message}")
+                        }
+                    }
+                )
+            }
+        }
+    } else if (gateKey == "welcome_language") {
         FirstLaunchLanguageScreen(
             onConfirmLanguage = { chosenTag ->
-                LanguageManager.confirmFirstLaunchLanguage(context, chosenTag)
-                isFirstLaunchLanguageConfirmed = true
+                viewModel.confirmFirstLaunchLanguageChoice(chosenTag)
             }
         )
-    } else if (!isAppReady) {
+    } else if (gateKey == "loading_gate") {
         StartupLoadingGateScreen(
-            isSilentAuthInFlight = isSilentAuthInFlight,
-            postSignInStage = signInRestoreGateStage
+            isSilentAuthInFlight = startupPhase is StartupPhase.AccountDiscovery || isSilentAuthInFlight,
+            postSignInStage = (startupPhase as? StartupPhase.RestoringAccount)?.stage ?: signInRestoreGateStage
         )
     } else {
         Box(modifier = Modifier.fillMaxSize()) {
@@ -941,7 +967,7 @@ fun OvertimeApp(
                                 AdmobBanner(
                                     modifier = Modifier.fillMaxWidth(),
                                     isOccluded = isAnyOverlayOccludingBanner,
-                                    canLoadAd = isAppReady && isFirstLaunchLanguageConfirmed
+                                    canLoadAd = startupPhase is StartupPhase.WorkspaceReady
                                 )
                             }
                             val spacing = ResponsiveUtils.rememberAppSpacing()
@@ -1696,8 +1722,7 @@ fun OvertimeApp(
                 updateInfo = currentUpdate,
                 lang = effectiveLangTag,
                 onDismissOptional = {
-                    AppUpdateChecker.snoozeOptionalUpdate(context, currentUpdate.latestVersionCode)
-                    appUpdateInfo = null
+                    viewModel.dismissOptionalUpdate()
                 }
             )
         }
@@ -1714,6 +1739,7 @@ fun OvertimeApp(
             )
         }
         }
+    }
     }
 }
 

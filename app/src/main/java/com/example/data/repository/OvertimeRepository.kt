@@ -617,6 +617,19 @@ class OvertimeRepository(private val database: AppDatabase, private val context:
         return userProfileDao.getUserProfileOnce() ?: UserProfile()
     }
 
+    suspend fun hasAnyStoredUserRecordsOnce(): Boolean {
+        return try {
+            overtimeDao.getAllRecordsList().isNotEmpty() ||
+                pieceRateDao.getAllPieceRecordsList().isNotEmpty() ||
+                deductionDao.getAllDeductions().isNotEmpty() ||
+                monthlySalaryDao.getAllSettings().isNotEmpty()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            false
+        }
+    }
+
     fun triggerPendingSync() {
         refreshPendingDiagnosticsCount()
         if (!hasPendingLocalChanges()) return

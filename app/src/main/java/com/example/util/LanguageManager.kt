@@ -240,6 +240,23 @@ object LanguageManager {
         return resolved
     }
 
+    /**
+     * Marks first-launch language selection completed without forcing a specific locale tag.
+     * Used when restoring a legacy cloud account whose saved preference is "system".
+     */
+    fun markFirstLaunchLanguageConfirmedSilently(context: Context, commitSync: Boolean = true) {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val editor = prefs.edit()
+            .putBoolean(KEY_FIRST_LAUNCH_LANGUAGE_CONFIRMED, true)
+            .putBoolean(KEY_FIRST_LAUNCH_PENDING, false)
+            .putBoolean(KEY_DEFAULT_LOCALE_INITIALIZED, true)
+        if (commitSync) {
+            editor.commit()
+        } else {
+            editor.apply()
+        }
+    }
+
     fun ensureDefaultLanguageOnFirstInstall(context: Context): String {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val currentAppSetting = getSelectedSettingTag(context)

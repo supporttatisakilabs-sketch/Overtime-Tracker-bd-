@@ -66,6 +66,19 @@ class OvertimeViewModel(application: Application) : AndroidViewModel(application
     private val _isInitialSyncComplete = MutableStateFlow(false)
     val isInitialSyncComplete: StateFlow<Boolean> = _isInitialSyncComplete.asStateFlow()
 
+    private val _isUpdateCheckSettled = MutableStateFlow(false)
+    val isUpdateCheckSettled: StateFlow<Boolean> = _isUpdateCheckSettled.asStateFlow()
+
+    private val _appUpdateInfo = MutableStateFlow<com.example.util.AppUpdateInfo?>(null)
+    val appUpdateInfo: StateFlow<com.example.util.AppUpdateInfo?> = _appUpdateInfo.asStateFlow()
+
+    private val _isFirstLaunchLanguageConfirmed = MutableStateFlow(
+        LanguageManager.isFirstLaunchLanguageConfirmed(application)
+    )
+    val isFirstLaunchLanguageConfirmed: StateFlow<Boolean> = _isFirstLaunchLanguageConfirmed.asStateFlow()
+
+    private val hasStartedColdStartBootstrap = java.util.concurrent.atomic.AtomicBoolean(false)
+
     private val _isSilentAuthCheckComplete = MutableStateFlow(
         com.example.data.auth.AuthManager.currentUser.value != null ||
             com.example.data.auth.AuthPreferenceStore.isAutoSignInSuppressed(application) ||
@@ -194,12 +207,10 @@ class OvertimeViewModel(application: Application) : AndroidViewModel(application
                                     prefetchedRootData = cloudConsent?.rootData
                                 )
                                 val syncedProfile = repository.getProfileOnce()
-                                val normalizedLang = LanguageManager.normalizeProfileLanguage(syncedProfile.language)
-                                if (normalizedLang != LanguageManager.getSelectedSettingTag(getApplication())) {
-                                    withContext(Dispatchers.Main.immediate) {
-                                        LanguageManager.applyAppLanguage(normalizedLang)
-                                    }
-                                }
+                                applyRestoredAccountLanguageAtomically(
+                                    profileAfterSync = syncedProfile,
+                                    cloudRootData = cloudConsent?.rootData
+                                )
                             }
                         }
                     } else {
@@ -1201,22 +1212,140 @@ class OvertimeViewModel(application: Application) : AndroidViewModel(application
     val currentUser = com.example.data.auth.AuthManager.currentUser
     val isAuthLoading = com.example.data.auth.AuthManager.isLoading
 
+    fun startColdStartBootstrapIfNeeded() {
+        if (!hasStartedColdStartBootstrap.compareAndSet(false, true)) return
+        val app = getApplication<Application>()
+        if (!com.example.util.AppUpdateChecker.isNetworkAvailable(app)) {
+            _isUpdateCheckSettled.value = true
+            return
+        }
+        viewModelScope.launch {
+            try {
+                val update = kotlinx.coroutines.withTimeoutOrNull(
+                    com.example.util.StartupCoordinator.UPDATE_CHECK_HARD_CAP_MS
+                ) {
+                    com.example.util.AppUpdateChecker.checkUpdate(app)
+                }
+                if (update != null) {
+                    _appUpdateInfo.value = update
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w("OvertimeViewModel", "Cold-start update check skipped: ${e.message}")
+            } finally {
+                _isUpdateCheckSettled.value = true
+            }
+        }
+    }
+
+    fun refreshUpdateCheckOnResumeIfNeeded() {
+        if (!_isUpdateCheckSettled.value || _appUpdateInfo.value != null) return
+        val app = getApplication<Application>()
+        if (!com.example.util.AppUpdateChecker.isNetworkAvailable(app)) return
+        viewModelScope.launch {
+            try {
+                val update = com.example.util.AppUpdateChecker.checkUpdate(app)
+                if (update != null) {
+                    _appUpdateInfo.value = update
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w("OvertimeViewModel", "Resume update check skipped: ${e.message}")
+            }
+        }
+    }
+
+    fun dismissOptionalUpdate() {
+        val current = _appUpdateInfo.value ?: return
+        if (!current.isForceUpdate) {
+            com.example.util.AppUpdateChecker.snoozeOptionalUpdate(
+                getApplication(),
+                current.latestVersionCode
+            )
+            _appUpdateInfo.value = null
+        }
+    }
+
+    fun confirmFirstLaunchLanguageChoice(tag: String) {
+        val resolved = LanguageManager.confirmFirstLaunchLanguage(getApplication(), tag)
+        _isFirstLaunchLanguageConfirmed.value = true
+        if (com.example.data.auth.AuthManager.currentUser.value != null) {
+            syncSystemAppLocaleToProfile(resolved)
+        }
+    }
+
+    fun isColdStartSilentAuthEligibleNow(): Boolean {
+        val app = getApplication<Application>()
+        val isOnline = com.example.util.NetworkMonitor.hasAnyInternetConnection(app)
+        val isSuppressed = com.example.data.auth.AuthPreferenceStore.isAutoSignInSuppressed(app)
+        val alreadySignedIn = com.example.data.auth.AuthManager.currentUser.value != null
+        return shouldAttemptColdStartSilentSignIn(
+            isAlreadySignedIn = alreadySignedIn,
+            isAutoSignInSuppressed = isSuppressed,
+            isOnline = isOnline,
+            isStealthCoverActive = false,
+            isRecoveryVerifyInProgress = false,
+            hasAttemptedThisSession = hasAttemptedOnlineSilentAuthThisSession.get()
+        )
+    }
+
+    private suspend fun applyRestoredAccountLanguageAtomically(
+        profileAfterSync: UserProfile,
+        cloudRootData: Map<String, Any?>?
+    ) {
+        val app = getApplication<Application>()
+        val cloudSavedLang = (cloudRootData?.get("language") as? String)?.trim()?.takeIf { it.isNotBlank() }
+        val hasConfiguredData = profileAfterSync.basicSalary > 0.0 ||
+            (profileAfterSync.userName.isNotBlank() && profileAfterSync.userName != "মোঃ শ্রমিক ভাই") ||
+            profileAfterSync.lastCloudSyncTime > 0L ||
+            repository.hasAnyStoredUserRecordsOnce()
+
+        if (com.example.util.StartupCoordinator.shouldConfirmFirstLaunchLanguageOnRestore(
+                cloudSavedLanguage = cloudSavedLang,
+                hasConfiguredAccountData = hasConfiguredData
+            )
+        ) {
+            val langToApply = com.example.util.StartupCoordinator.resolvePostRestoreLanguageToApply(
+                cloudSavedLanguage = cloudSavedLang,
+                syncedProfileLanguage = profileAfterSync.language,
+                hasConfiguredAccountData = hasConfiguredData
+            )
+            withContext(Dispatchers.Main.immediate) {
+                if (langToApply != null) {
+                    LanguageManager.confirmFirstLaunchLanguage(app, langToApply)
+                } else {
+                    LanguageManager.markFirstLaunchLanguageConfirmedSilently(app, commitSync = true)
+                }
+            }
+            _isFirstLaunchLanguageConfirmed.value = true
+        }
+    }
+
     fun runColdStartSilentAutoSignInIfEligible(
         activityContext: android.content.Context,
         isStealthCoverActive: Boolean,
-        isRecoveryVerifyInProgress: Boolean
+        isRecoveryVerifyInProgress: Boolean,
+        isUpdateCheckSettled: Boolean = true,
+        hasForceUpdate: Boolean = false
     ) {
+        if (!isUpdateCheckSettled || hasForceUpdate || isStealthCoverActive || isRecoveryVerifyInProgress) {
+            return
+        }
         val isOnline = com.example.util.NetworkMonitor.hasAnyInternetConnection(getApplication())
         val isSuppressed = com.example.data.auth.AuthPreferenceStore.isAutoSignInSuppressed(getApplication())
         val alreadySignedIn = com.example.data.auth.AuthManager.currentUser.value != null
 
-        val eligible = shouldAttemptColdStartSilentSignIn(
+        val eligible = com.example.util.StartupCoordinator.shouldLaunchColdStartSilentAuth(
+            isStealthCoverActive = isStealthCoverActive,
+            isUpdateCheckSettled = isUpdateCheckSettled,
+            hasForceUpdate = hasForceUpdate,
             isAlreadySignedIn = alreadySignedIn,
             isAutoSignInSuppressed = isSuppressed,
             isOnline = isOnline,
-            isStealthCoverActive = isStealthCoverActive,
-            isRecoveryVerifyInProgress = isRecoveryVerifyInProgress,
-            hasAttemptedThisSession = hasAttemptedOnlineSilentAuthThisSession.get()
+            hasAttemptedThisSession = hasAttemptedOnlineSilentAuthThisSession.get(),
+            isRecoveryVerifyInProgress = isRecoveryVerifyInProgress
         )
         if (!eligible) {
             _isSilentAuthCheckComplete.value = true
@@ -1419,12 +1548,10 @@ class OvertimeViewModel(application: Application) : AndroidViewModel(application
             val updated = profileAfterSync.copy(userName = newName)
             repository.saveProfile(updated)
         }
-        val restoredLang = LanguageManager.normalizeProfileLanguage(profileAfterSync.language)
-        if (restoredLang != LanguageManager.getSelectedSettingTag(getApplication())) {
-            withContext(Dispatchers.Main.immediate) {
-                LanguageManager.applyAppLanguage(restoredLang)
-            }
-        }
+        applyRestoredAccountLanguageAtomically(
+            profileAfterSync = profileAfterSync,
+            cloudRootData = cloudConsent?.rootData
+        )
         // Allow Room InvalidationTracker flows & any locale configuration update to settle behind the gate
         delay(120L)
     }

@@ -90,14 +90,8 @@ class OvertimeApp : Application() {
         } catch (e: Exception) {
             Log.w("OvertimeApp", "Firebase App Check initialization failed: ${e.message}")
         }
-        try {
-            isMobileAdsInitStarted.set(true)
-            com.google.android.gms.ads.MobileAds.initialize(this) { initStatus ->
-                handleMobileAdsInitialized(initStatus)
-            }
-        } catch (e: Exception) {
-            isMobileAdsInitStarted.set(false)
-            Log.w("OvertimeApp", "AdMob initialization failed: ${e.message}")
-        }
+        // MobileAds initialization is intentionally deferred until StartupPhase.WorkspaceReady
+        // via OvertimeApp.ensureMobileAdsInitialized(context) to ensure faster cold starts,
+        // zero premature SDK network calls, and zero ad impressions behind startup gates.
     }
 }
