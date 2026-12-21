@@ -100,15 +100,13 @@ fun OtListScreen(
     }
     val isRunningMonth = selectedMonth >= currentCalendarYm
 
-    val totalHours = records.sumOf { it.otHours }
-    val totalAmount = records.sumOf { record ->
-        val itemRate = com.example.util.calculation.CalculationEngine.resolveRecordHourlyOtRate(
-            isRunningOrFutureMonth = isRunningMonth,
-            monthHourlyOtRate = hourlyRate,
-            recordHourlyRateSnapshot = record.hourlyRateSnapshot
-        )
-        com.example.util.calculation.CalculationEngine.calculateOtAmount(record.otHours, itemRate)
-    }
+    val otTotals = com.example.util.calculation.CalculationEngine.summarizeOtListTotals(
+        records = records,
+        isRunningOrFutureMonth = isRunningMonth,
+        monthHourlyOtRate = hourlyRate
+    )
+    val totalHours = otTotals.totalHours
+    val totalAmount = otTotals.totalAmount
 
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
@@ -343,7 +341,7 @@ fun OtListScreen(
                         }
                     }
                     if (selectedFilter != OtFilterCategory.ALL) {
-                        val filteredHours = filteredRecords.sumOf { it.otHours }
+                        val filteredHours = com.example.util.calculation.CalculationEngine.sumOtHours(filteredRecords)
                         Text(
                             text = stringResource(
                                 R.string.filter_summary_fmt,

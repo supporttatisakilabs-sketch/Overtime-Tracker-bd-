@@ -1,51 +1,78 @@
 package com.example.util.calculation
 
+import com.example.data.model.DeductionRecord
 import com.example.data.model.MonthlySalarySettings
+import com.example.data.model.OvertimeRecord
 import com.example.data.model.PersonalExpenseRecord
+import com.example.data.model.PieceRateRecord
 import com.example.data.model.UserProfile
+import com.example.domain.calculation.AnnualTotalsAndAverages
+import com.example.domain.calculation.DeductionTotals
+import com.example.domain.calculation.DomainCalculationEngine
+import com.example.domain.calculation.OtListTotals
+import com.example.domain.calculation.PieceRateTotals
+import com.example.domain.calculation.ShareMonthlyExtras
+import com.example.domain.calculation.SharePeriodCalcResult
 import com.example.ui.components.PaySlipSummaryBreakdown
 import com.example.ui.viewmodel.MonthlySummaryState
 import com.example.ui.viewmodel.TargetBreakdown
+import com.example.util.AnnualMonthMetric
 import com.example.util.AutoAllowanceResult
 import com.example.util.FestivalBonusEntry
 import com.example.util.IncrementCalculationResult
 import com.example.util.PaySlipComparisonResult
 import com.example.util.SeparationType
 import com.example.util.ServiceBenefitResult
+import com.example.util.calculation.CalculationMappers.toAutoAllowanceResult
+import com.example.util.calculation.CalculationMappers.toCalcInput
+import com.example.util.calculation.CalculationMappers.toDeductionCalcInput
+import com.example.util.calculation.CalculationMappers.toDomain
+import com.example.util.calculation.CalculationMappers.toDomainInput
+import com.example.util.calculation.CalculationMappers.toExpenseEntryInput
+import com.example.util.calculation.CalculationMappers.toOtRecordCalcInput
+import com.example.util.calculation.CalculationMappers.toPaySlipBreakdownInput
+import com.example.util.calculation.CalculationMappers.toPieceRateCalcInput
+import com.example.util.calculation.CalculationMappers.toSalarySnapshotInput
+import com.example.util.calculation.CalculationMappers.toTargetBreakdown
+import com.example.util.calculation.CalculationMappers.toUiBreakdown
+import com.example.util.calculation.CalculationMappers.toUtilResult
+import com.example.util.calculation.CalculationMappers.toWageProfileInput
+
+// Type aliases re-exporting pure-domain types so existing callers stay 100% compatible with ZERO duplication.
+typealias WagePolicy = com.example.domain.calculation.WagePolicy
+typealias CalculationMath = com.example.domain.calculation.CalculationMath
+typealias SnapshotWageBreakdown = com.example.domain.calculation.SnapshotWageBreakdown
+typealias PersonalExpenseBreakdown = com.example.domain.calculation.PersonalExpenseBreakdown
+typealias AttendanceBonusEvaluation = com.example.domain.calculation.AttendanceBonusEvaluation
+typealias MaternityMonetaryResult = com.example.domain.calculation.MaternityMonetaryCalcResult
+typealias AnnualGoalMetrics = com.example.domain.calculation.AnnualGoalMetrics
 
 /**
- * Single Source of Truth (SSOT) public facade for ALL financial & wage-related calculations in the app.
+ * Thin application-layer adapter delegating 100% of financial & wage calculations to
+ * [DomainCalculationEngine] (`com.example.domain.calculation`).
  *
- * Delegates cleanly to 5 pure-Kotlin domain kernels:
- *  - [WageStructureKernel]
- *  - [OvertimeRateKernel]
- *  - [DeductionExpenseKernel]
- *  - [BonusBenefitKernel]
- *  - [FinancialSummaryKernel]
- *
- * All constants & statutory rates live in [WagePolicy].
- * Zero Android Context, Compose, Room, or Firestore dependencies.
+ * Contains ZERO formulas or domain logic — only model mapping via [CalculationMappers].
  */
 object CalculationEngine {
 
-    val policy: WagePolicy = WagePolicy
+    val policy: WagePolicy = DomainCalculationEngine.policy
 
     // -------------------------------------------------------------------------
     // Wage Structure (Basic <-> Gross, Allowances, Snapshot Breakdown)
     // -------------------------------------------------------------------------
 
     fun calculateAutoAllowances(basicSalary: Double): AutoAllowanceResult =
-        WageStructureKernel.calculateAutoAllowances(basicSalary)
+        DomainCalculationEngine.calculateAutoAllowances(basicSalary).toAutoAllowanceResult()
 
     fun calculateFromGrossSalary(grossSalary: Double): AutoAllowanceResult =
-        WageStructureKernel.calculateFromGrossSalary(grossSalary)
+        DomainCalculationEngine.calculateFromGrossSalary(grossSalary).toAutoAllowanceResult()
 
     fun sumAllowances(
         houseRent: Double,
         medicalAllowance: Double,
         conveyanceAllowance: Double,
         foodAllowance: Double
-    ): Double = WageStructureKernel.sumAllowances(
+    ): Double = DomainCalculationEngine.sumAllowances(
         houseRent = houseRent,
         medicalAllowance = medicalAllowance,
         conveyanceAllowance = conveyanceAllowance,
@@ -53,57 +80,71 @@ object CalculationEngine {
     )
 
     fun resolveGrossSalaryOrAuto(grossSalary: Double, basicSalary: Double): Double =
-        WageStructureKernel.resolveGrossSalaryOrAuto(grossSalary, basicSalary)
+        DomainCalculationEngine.resolveGrossSalaryOrAuto(grossSalary, basicSalary)
 
     fun resolveMonthlyAllowances(
         baseBasic: Double,
         isCustomSalary: Boolean,
         monthSnapshot: MonthlySalarySettings?
-    ): AutoAllowanceResult = WageStructureKernel.resolveMonthlyAllowances(baseBasic, isCustomSalary, monthSnapshot)
+    ): AutoAllowanceResult = DomainCalculationEngine.resolveMonthlyAllowances(
+        baseBasic = baseBasic,
+        isCustomSalary = isCustomSalary,
+        monthSnapshot = monthSnapshot?.toSalarySnapshotInput()
+    ).toAutoAllowanceResult()
 
     fun resolveMonthlyGrossSalary(
         baseBasic: Double,
         allowancesTotal: Double,
         monthSnapshot: MonthlySalarySettings?
-    ): Double = WageStructureKernel.resolveMonthlyGrossSalary(baseBasic, allowancesTotal, monthSnapshot)
+    ): Double = DomainCalculationEngine.resolveMonthlyGrossSalary(
+        baseBasic = baseBasic,
+        allowancesTotal = allowancesTotal,
+        monthSnapshot = monthSnapshot?.toSalarySnapshotInput()
+    )
 
     fun computeSnapshotWageBreakdown(profile: UserProfile): SnapshotWageBreakdown =
-        WageStructureKernel.computeSnapshotWageBreakdown(profile)
+        DomainCalculationEngine.computeSnapshotWageBreakdown(profile.toWageProfileInput())
 
     fun computeDisplayGross(profile: UserProfile): Double =
-        WageStructureKernel.computeDisplayGross(profile)
+        DomainCalculationEngine.computeDisplayGross(profile.toWageProfileInput())
 
     fun isSalaryConfigured(profile: UserProfile): Boolean =
-        WageStructureKernel.isSalaryConfigured(profile)
+        DomainCalculationEngine.isSalaryConfigured(profile.toWageProfileInput())
 
     fun isSnapshotSalaryConfigured(snapshot: MonthlySalarySettings): Boolean =
-        WageStructureKernel.isSnapshotSalaryConfigured(snapshot)
+        DomainCalculationEngine.isSnapshotSalaryConfigured(snapshot.toSalarySnapshotInput())
 
     // -------------------------------------------------------------------------
     // Overtime, Rates, Piece-Rate, Bills & Targets
     // -------------------------------------------------------------------------
 
     fun calculateStatutoryHourlyOtRate(basicSalary: Double): Double =
-        OvertimeRateKernel.calculateStatutoryHourlyOtRate(basicSalary)
+        DomainCalculationEngine.calculateStatutoryHourlyOtRate(basicSalary)
 
     fun getHourlyOtRate(profile: UserProfile): Double =
-        OvertimeRateKernel.getHourlyOtRate(profile)
+        DomainCalculationEngine.getHourlyOtRate(profile.toWageProfileInput())
 
     fun resolveEffectiveHourlyOtRate(
         profile: UserProfile,
         monthSnapshot: MonthlySalarySettings?
-    ): Double = OvertimeRateKernel.resolveEffectiveHourlyOtRate(profile, monthSnapshot)
+    ): Double = DomainCalculationEngine.resolveEffectiveHourlyOtRate(
+        profile = profile.toWageProfileInput(),
+        monthSnapshot = monthSnapshot?.toSalarySnapshotInput()
+    )
 
     fun resolveHourlyRateForSnapshotOrFallback(
         monthSnapshot: MonthlySalarySettings?,
         fallbackRate: Double
-    ): Double = OvertimeRateKernel.resolveHourlyRateForSnapshotOrFallback(monthSnapshot, fallbackRate)
+    ): Double = DomainCalculationEngine.resolveHourlyRateForSnapshotOrFallback(
+        monthSnapshot = monthSnapshot?.toSalarySnapshotInput(),
+        fallbackRate = fallbackRate
+    )
 
     fun resolveRecordHourlyOtRate(
         isRunningOrFutureMonth: Boolean,
         monthHourlyOtRate: Double,
         recordHourlyRateSnapshot: Double
-    ): Double = OvertimeRateKernel.resolveRecordHourlyOtRate(
+    ): Double = DomainCalculationEngine.resolveRecordHourlyOtRate(
         isRunningOrFutureMonth = isRunningOrFutureMonth,
         monthHourlyOtRate = monthHourlyOtRate,
         recordHourlyRateSnapshot = recordHourlyRateSnapshot
@@ -113,19 +154,19 @@ object CalculationEngine {
         recordHourlyRateSnapshot: Double,
         monthSnapshot: MonthlySalarySettings?,
         profileFallbackRate: Double
-    ): Double = OvertimeRateKernel.resolveDateRangeRecordOtRate(
+    ): Double = DomainCalculationEngine.resolveDateRangeRecordOtRate(
         recordHourlyRateSnapshot = recordHourlyRateSnapshot,
-        monthSnapshot = monthSnapshot,
+        monthSnapshot = monthSnapshot?.toSalarySnapshotInput(),
         profileFallbackRate = profileFallbackRate
     )
 
     fun resolveSearchRecordOtRate(
         recordHourlyRateSnapshot: Double,
         hourlyRateFallback: Double
-    ): Double = OvertimeRateKernel.resolveSearchRecordOtRate(recordHourlyRateSnapshot, hourlyRateFallback)
+    ): Double = DomainCalculationEngine.resolveSearchRecordOtRate(recordHourlyRateSnapshot, hourlyRateFallback)
 
     fun calculateOtAmount(hours: Double, hourlyRate: Double): Double =
-        OvertimeRateKernel.calculateOtAmount(hours, hourlyRate)
+        DomainCalculationEngine.calculateOtAmount(hours, hourlyRate)
 
     fun calculateStatementRowOtAmount(
         isAbsent: Boolean,
@@ -134,7 +175,7 @@ object CalculationEngine {
         otHours: Double,
         rate: Double,
         fallbackCalculatedAmount: Double
-    ): Double = OvertimeRateKernel.calculateStatementRowOtAmount(
+    ): Double = DomainCalculationEngine.calculateStatementRowOtAmount(
         isAbsent = isAbsent,
         isLeaveOrOff = isLeaveOrOff,
         isZeroOtHoliday = isZeroOtHoliday,
@@ -143,30 +184,51 @@ object CalculationEngine {
         fallbackCalculatedAmount = fallbackCalculatedAmount
     )
 
+    fun sumOtHours(records: List<OvertimeRecord>): Double =
+        DomainCalculationEngine.sumOtHours(records.map { it.toOtRecordCalcInput() })
+
+    fun summarizeOtListTotals(
+        records: List<OvertimeRecord>,
+        isRunningOrFutureMonth: Boolean,
+        monthHourlyOtRate: Double
+    ): OtListTotals = DomainCalculationEngine.summarizeOtListTotals(
+        records = records.map { it.toOtRecordCalcInput() },
+        isRunningOrFutureMonth = isRunningOrFutureMonth,
+        monthHourlyOtRate = monthHourlyOtRate
+    )
+
     fun calculatePieceRateAmount(pieceCount: Int, ratePerPiece: Double): Double =
-        OvertimeRateKernel.calculatePieceRateAmount(pieceCount, ratePerPiece)
+        DomainCalculationEngine.calculatePieceRateAmount(pieceCount, ratePerPiece)
+
+    fun summarizePieceRateTotals(
+        records: List<PieceRateRecord>,
+        clampNegativeValues: Boolean = false
+    ): PieceRateTotals = DomainCalculationEngine.summarizePieceRateTotals(
+        records = records.map { it.toPieceRateCalcInput() },
+        clampNegativeValues = clampNegativeValues
+    )
 
     fun calculateBillTotal(count: Int, ratePerUnit: Double): Double =
-        OvertimeRateKernel.calculateBillTotal(count, ratePerUnit)
+        DomainCalculationEngine.calculateBillTotal(count, ratePerUnit)
 
     fun calculateTargetBreakdown(
         targetHours: Double,
         currentOtHours: Double,
         totalOtAmount: Double,
         hourlyOtRate: Double
-    ): TargetBreakdown = OvertimeRateKernel.calculateTargetBreakdown(
+    ): TargetBreakdown = DomainCalculationEngine.calculateTargetBreakdown(
         targetHours = targetHours,
         currentOtHours = currentOtHours,
         totalOtAmount = totalOtAmount,
         hourlyOtRate = hourlyOtRate
-    )
+    ).toTargetBreakdown()
 
     fun calculateProjectedTotalAtTarget(
         totalEstimatedEarnings: Double,
         targetHours: Double,
         currentOtHours: Double,
         hourlyOtRate: Double
-    ): Double = OvertimeRateKernel.calculateProjectedTotalAtTarget(
+    ): Double = DomainCalculationEngine.calculateProjectedTotalAtTarget(
         totalEstimatedEarnings = totalEstimatedEarnings,
         targetHours = targetHours,
         currentOtHours = currentOtHours,
@@ -178,24 +240,33 @@ object CalculationEngine {
     // -------------------------------------------------------------------------
 
     fun calculateDailyBasicWage(basicSalary: Double): Double =
-        DeductionExpenseKernel.calculateDailyBasicWage(basicSalary)
+        DomainCalculationEngine.calculateDailyBasicWage(basicSalary)
 
     fun calculateDailyGrossWage(grossSalary: Double): Double =
-        DeductionExpenseKernel.calculateDailyGrossWage(grossSalary)
+        DomainCalculationEngine.calculateDailyGrossWage(grossSalary)
 
     fun resolveAbsentDailyRateForMonth(
         monthSnapshot: MonthlySalarySettings?,
         fallbackDailyRate: Double
-    ): Double = DeductionExpenseKernel.resolveAbsentDailyRateForMonth(monthSnapshot, fallbackDailyRate)
+    ): Double = DomainCalculationEngine.resolveAbsentDailyRateForMonth(
+        monthSnapshot = monthSnapshot?.toSalarySnapshotInput(),
+        fallbackDailyRate = fallbackDailyRate
+    )
 
     fun calculateAbsentDeduction(dailyAbsentRate: Double, absentDays: Int): Double =
-        DeductionExpenseKernel.calculateAbsentDeduction(dailyAbsentRate, absentDays)
+        DomainCalculationEngine.calculateAbsentDeduction(dailyAbsentRate, absentDays)
+
+    fun summarizeMonthlyDeductionsStrict(deductions: List<DeductionRecord>): DeductionTotals =
+        DomainCalculationEngine.summarizeMonthlyDeductionsStrict(deductions.map { it.toDeductionCalcInput() })
+
+    fun summarizeStatementDeductionsAbs(deductions: List<DeductionRecord>): DeductionTotals =
+        DomainCalculationEngine.summarizeStatementDeductionsAbs(deductions.map { it.toDeductionCalcInput() })
 
     fun calculateRawTotalDeductions(
         absentDeduction: Double,
         advanceDeduction: Double,
         aponBazarDeduction: Double
-    ): Double = DeductionExpenseKernel.calculateRawTotalDeductions(absentDeduction, advanceDeduction, aponBazarDeduction)
+    ): Double = DomainCalculationEngine.calculateRawTotalDeductions(absentDeduction, advanceDeduction, aponBazarDeduction)
 
     fun calculateTotalAllowancesAndExtras(
         attendanceBonus: Double,
@@ -203,7 +274,7 @@ object CalculationEngine {
         tiffinBillTotal: Double,
         totalPieceAmount: Double,
         festivalBonus: Double
-    ): Double = DeductionExpenseKernel.calculateTotalAllowancesAndExtras(
+    ): Double = DomainCalculationEngine.calculateTotalAllowancesAndExtras(
         attendanceBonus = attendanceBonus,
         nightBillTotal = nightBillTotal,
         tiffinBillTotal = tiffinBillTotal,
@@ -214,18 +285,18 @@ object CalculationEngine {
     fun calculatePdfKpiTotalEarnings(
         totalEstimatedEarnings: Double,
         totalDeductionsKpi: Double
-    ): Double = DeductionExpenseKernel.calculatePdfKpiTotalEarnings(totalEstimatedEarnings, totalDeductionsKpi)
+    ): Double = DomainCalculationEngine.calculatePdfKpiTotalEarnings(totalEstimatedEarnings, totalDeductionsKpi)
 
     fun computePaySlipBreakdown(summary: MonthlySummaryState): PaySlipSummaryBreakdown =
-        DeductionExpenseKernel.computePaySlipBreakdown(summary)
+        DomainCalculationEngine.computePaySlipBreakdown(summary.toPaySlipBreakdownInput()).toUiBreakdown()
 
     fun calculatePersonalExpenseBreakdown(expenses: List<PersonalExpenseRecord>): PersonalExpenseBreakdown =
-        DeductionExpenseKernel.calculatePersonalExpenseBreakdown(expenses)
+        DomainCalculationEngine.calculatePersonalExpenseBreakdown(expenses.map { it.toExpenseEntryInput() })
 
     fun calculateRemainingCash(
         factoryNetPay: Double,
         breakdown: PersonalExpenseBreakdown
-    ): Double = DeductionExpenseKernel.calculateRemainingCash(factoryNetPay, breakdown)
+    ): Double = DomainCalculationEngine.calculateRemainingCash(factoryNetPay, breakdown)
 
     // -------------------------------------------------------------------------
     // Bonuses, Increment, Pay-Slip Audit, Service & Maternity Benefits
@@ -238,7 +309,7 @@ object CalculationEngine {
         allowedAbsents: Int,
         leaveDays: Int,
         allowedLeaves: Int?
-    ): AttendanceBonusEvaluation = BonusBenefitKernel.evaluateAttendanceBonus(
+    ): AttendanceBonusEvaluation = DomainCalculationEngine.evaluateAttendanceBonus(
         baseBasic = baseBasic,
         bonusRate = bonusRate,
         absentDays = absentDays,
@@ -251,19 +322,23 @@ object CalculationEngine {
         entry: FestivalBonusEntry?,
         basicSalary: Double,
         grossSalary: Double
-    ): Double = BonusBenefitKernel.calculateFestivalBonusAmount(entry, basicSalary, grossSalary)
+    ): Double = DomainCalculationEngine.calculateFestivalBonusAmount(
+        entry = entry?.toDomainInput(),
+        basicSalary = basicSalary,
+        grossSalary = grossSalary
+    )
 
     fun calculateIncrement(
         currentBasicSalary: Double,
         incrementPercent: Double,
         isCustomSalary: Boolean = false,
         currentCustomOtRate: Double = 0.0
-    ): IncrementCalculationResult = BonusBenefitKernel.calculateIncrement(
+    ): IncrementCalculationResult = DomainCalculationEngine.calculateIncrement(
         currentBasicSalary = currentBasicSalary,
         incrementPercent = incrementPercent,
         isCustomSalary = isCustomSalary,
         currentCustomOtRate = currentCustomOtRate
-    )
+    ).toUtilResult()
 
     fun comparePaySlip(
         basicSalary: Double,
@@ -274,7 +349,7 @@ object CalculationEngine {
         paidOtAmount: Double,
         paidNetSalary: Double,
         customOtRate: Double? = null
-    ): PaySlipComparisonResult = BonusBenefitKernel.comparePaySlip(
+    ): PaySlipComparisonResult = DomainCalculationEngine.comparePaySlip(
         basicSalary = basicSalary,
         grossSalary = grossSalary,
         otHours = otHours,
@@ -283,7 +358,7 @@ object CalculationEngine {
         paidOtAmount = paidOtAmount,
         paidNetSalary = paidNetSalary,
         customOtRate = customOtRate
-    )
+    ).toUtilResult()
 
     fun calculateServiceBenefit(
         basicSalary: Double,
@@ -291,27 +366,30 @@ object CalculationEngine {
         completedYears: Int,
         earnedLeaveDays: Double,
         separationType: SeparationType
-    ): ServiceBenefitResult = BonusBenefitKernel.calculateServiceBenefit(
+    ): ServiceBenefitResult = DomainCalculationEngine.calculateServiceBenefit(
         basicSalary = basicSalary,
         grossSalary = grossSalary,
         completedYears = completedYears,
         earnedLeaveDays = earnedLeaveDays,
-        separationType = separationType
-    )
+        separationType = separationType.toDomain()
+    ).toUtilResult()
 
     fun calculateMaternityMonetary(
         threeMonthsTotalWages: Double,
         threeMonthsActualWorkedDays: Int,
         hasSixMonthsService: Boolean
-    ): MaternityMonetaryResult = BonusBenefitKernel.calculateMaternityMonetary(
+    ): MaternityMonetaryResult = DomainCalculationEngine.calculateMaternityMonetary(
         threeMonthsTotalWages = threeMonthsTotalWages,
         threeMonthsActualWorkedDays = threeMonthsActualWorkedDays,
         hasSixMonthsService = hasSixMonthsService
     )
 
     // -------------------------------------------------------------------------
-    // Financial Summaries, Statements & Annual Insights
+    // Financial Summaries, Share, Statements & Annual Insights
     // -------------------------------------------------------------------------
+
+    fun calculateQuickOtGrandTotal(grossSalary: Double, otTotal: Double): Double =
+        DomainCalculationEngine.calculateQuickOtGrandTotal(grossSalary, otTotal)
 
     fun calculateMonthlyNetEstimatedEarnings(
         grossSalary: Double,
@@ -324,7 +402,7 @@ object CalculationEngine {
         festivalBonus: Double,
         advanceDeduction: Double,
         aponBazarDeduction: Double
-    ): Double = FinancialSummaryKernel.calculateMonthlyNetEstimatedEarnings(
+    ): Double = DomainCalculationEngine.calculateMonthlyNetEstimatedEarnings(
         grossSalary = grossSalary,
         absentDeduction = absentDeduction,
         totalOtAmount = totalOtAmount,
@@ -342,7 +420,7 @@ object CalculationEngine {
         nightBillTotal: Double,
         tiffinBillTotal: Double,
         totalPieceAmount: Double
-    ): Double = FinancialSummaryKernel.calculateVariableEarnings(
+    ): Double = DomainCalculationEngine.calculateVariableEarnings(
         totalOtAmount = totalOtAmount,
         nightBillTotal = nightBillTotal,
         tiffinBillTotal = tiffinBillTotal,
@@ -352,31 +430,77 @@ object CalculationEngine {
     fun calculateStatementNetTotal(
         totalVariableEarnings: Double,
         totalDeductions: Double
-    ): Double = FinancialSummaryKernel.calculateStatementNetTotal(totalVariableEarnings, totalDeductions)
+    ): Double = DomainCalculationEngine.calculateStatementNetTotal(totalVariableEarnings, totalDeductions)
 
     fun calculateEffectiveAverageRate(
         totalAmount: Double,
         totalUnits: Double,
         fallbackRate: Double
-    ): Double = FinancialSummaryKernel.calculateEffectiveAverageRate(totalAmount, totalUnits, fallbackRate)
+    ): Double = DomainCalculationEngine.calculateEffectiveAverageRate(totalAmount, totalUnits, fallbackRate)
 
     fun calculateAnnualExtrasAndBonuses(
         nightBillTotal: Double,
         tiffinBillTotal: Double,
         attendanceBonus: Double,
         festivalBonus: Double
-    ): Double = FinancialSummaryKernel.calculateAnnualExtrasAndBonuses(
+    ): Double = DomainCalculationEngine.calculateAnnualExtrasAndBonuses(
         nightBillTotal = nightBillTotal,
         tiffinBillTotal = tiffinBillTotal,
         attendanceBonus = attendanceBonus,
         festivalBonus = festivalBonus
     )
 
+    fun calculateCombinedPieceAndExtras(
+        pieceAmount: Double,
+        allowancesAndBonuses: Double
+    ): Double = DomainCalculationEngine.calculateCombinedPieceAndExtras(pieceAmount, allowancesAndBonuses)
+
+    fun calculateShareMonthlyExtras(
+        nightBillTotal: Double,
+        tiffinBillTotal: Double,
+        attendanceBonus: Double,
+        festivalBonus: Double
+    ): ShareMonthlyExtras = DomainCalculationEngine.calculateShareMonthlyExtras(
+        nightBillTotal = nightBillTotal,
+        tiffinBillTotal = tiffinBillTotal,
+        attendanceBonus = attendanceBonus,
+        festivalBonus = festivalBonus
+    )
+
+    fun calculateShareCardExtrasTotal(
+        allowancesAndExtras: Double,
+        pieceAmount: Double,
+        bonusAmount: Double
+    ): Double = DomainCalculationEngine.calculateShareCardExtrasTotal(allowancesAndExtras, pieceAmount, bonusAmount)
+
+    fun calculateSharePeriodSummary(
+        otRecords: List<OvertimeRecord>,
+        pieceRecords: List<PieceRateRecord>,
+        deductions: List<DeductionRecord>,
+        monthlySnapshots: Map<String, MonthlySalarySettings>,
+        fallbackHourlyRate: Double,
+        fallbackNightRate: Double,
+        fallbackTiffinRate: Double,
+        fallbackDailyAbsentRate: Double,
+        resolveYearMonth: (OvertimeRecord) -> String = { it.yearMonth }
+    ): SharePeriodCalcResult = DomainCalculationEngine.calculateSharePeriodSummary(
+        otRecords = otRecords.map { it.toOtRecordCalcInput(monthlySnapshots[resolveYearMonth(it)]) },
+        pieceRecords = pieceRecords.map { it.toPieceRateCalcInput() },
+        deductions = deductions.map { it.toDeductionCalcInput() },
+        fallbackHourlyRate = fallbackHourlyRate,
+        fallbackNightRate = fallbackNightRate,
+        fallbackTiffinRate = fallbackTiffinRate,
+        fallbackDailyAbsentRate = fallbackDailyAbsentRate
+    )
+
+    fun aggregateAnnualTotalsAndAverages(metrics: List<AnnualMonthMetric>): AnnualTotalsAndAverages =
+        DomainCalculationEngine.aggregateAnnualTotalsAndAverages(metrics.map { it.toCalcInput() })
+
     fun calculateMomChangePercent(currentValue: Double, previousValue: Double?): Double? =
-        FinancialSummaryKernel.calculateMomChangePercent(currentValue, previousValue)
+        DomainCalculationEngine.calculateMomChangePercent(currentValue, previousValue)
 
     fun calculateGoalMetrics(
         totalIncome: Double,
         annualGoalAmount: Double
-    ): AnnualGoalMetrics = FinancialSummaryKernel.calculateGoalMetrics(totalIncome, annualGoalAmount)
+    ): AnnualGoalMetrics = DomainCalculationEngine.calculateGoalMetrics(totalIncome, annualGoalAmount)
 }

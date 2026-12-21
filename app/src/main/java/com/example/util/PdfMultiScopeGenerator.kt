@@ -588,7 +588,10 @@ object PdfMultiScopeGenerator {
                         m.yearMonth.takeLast(2)
                     }
 
-                    val extrasAndPiece = m.pieceAmount + m.allowancesAndBonuses
+                    val extrasAndPiece = com.example.util.calculation.CalculationEngine.calculateCombinedPieceAndExtras(
+                        pieceAmount = m.pieceAmount,
+                        allowancesAndBonuses = m.allowancesAndBonuses
+                    )
                     val otCombined = if (m.otHours > 0.0 || m.otAmount > 0.0) {
                         String.format(Locale.US, "%.1fh / %.0f", m.otHours, m.otAmount)
                     } else "0"
@@ -647,7 +650,10 @@ object PdfMultiScopeGenerator {
                 canvas.drawLine(marginX, y, marginX + tableW, y, paint)
                 canvas.drawLine(marginX, y + totalH, marginX + tableW, y + totalH, paint)
 
-                val totalPieceAndExtras = insights.totalPieceAmount + insights.totalAllowancesAndBonuses
+                val totalPieceAndExtras = com.example.util.calculation.CalculationEngine.calculateCombinedPieceAndExtras(
+                    pieceAmount = insights.totalPieceAmount,
+                    allowancesAndBonuses = insights.totalAllowancesAndBonuses
+                )
                 val totalCells = listOf(
                     Triple(lctx.getString(R.string.pdf_annual_total_row), Color.rgb(6, 95, 70), true),
                     Triple("${insights.totalWorkDays}", Color.rgb(6, 95, 70), true),

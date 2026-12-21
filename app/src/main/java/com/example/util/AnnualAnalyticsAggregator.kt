@@ -167,23 +167,26 @@ object AnnualAnalyticsAggregator {
         metrics: List<AnnualMonthMetric>,
         annualGoalAmount: Double = 0.0
     ): AnnualSummaryInsights {
+        val annualTotals = com.example.util.calculation.CalculationEngine.aggregateAnnualTotalsAndAverages(metrics)
         val activeMonths = metrics.filter {
             it.hasActivity && (it.totalIncome > 0.0 || it.otHours > 0.0 || it.deductionAmount > 0.0)
         }
-        val activeCount = activeMonths.size
-        val totalIncome = metrics.sumOf { it.totalIncome.coerceAtLeast(0.0) }
-        val totalOtHours = metrics.sumOf { it.otHours.coerceAtLeast(0.0) }
-        val totalBaseSalary = metrics.sumOf { it.grossSalary.coerceAtLeast(0.0) }
-        val totalOtAmount = metrics.sumOf { it.otAmount.coerceAtLeast(0.0) }
-        val totalPieceAmount = metrics.sumOf { it.pieceAmount.coerceAtLeast(0.0) }
-        val totalAllowancesAndBonuses = metrics.sumOf { it.allowancesAndBonuses.coerceAtLeast(0.0) }
-        val totalDeductions = metrics.sumOf { it.deductionAmount.coerceAtLeast(0.0) }
-        val totalWorkDays = metrics.sumOf { it.workDays.coerceAtLeast(0) }
+        val activeCount = annualTotals.activeMonthsCount
+        val totalIncome = annualTotals.totalYearIncome
+        val totalOtHours = annualTotals.totalOtHours
+        val totalBaseSalary = annualTotals.totalBaseSalary
+        val totalOtAmount = annualTotals.totalOtAmount
+        val totalPieceAmount = annualTotals.totalPieceAmount
+        val totalAllowancesAndBonuses = annualTotals.totalAllowancesAndBonuses
+        val totalDeductions = annualTotals.totalDeductions
+        val totalWorkDays = annualTotals.totalWorkDays
 
-        val avgIncome = if (activeCount > 0) totalIncome / activeCount else 0.0
-        val avgOtHours = if (activeCount > 0) totalOtHours / activeCount else 0.0
+        val avgIncome = annualTotals.averageMonthlyIncome
+        val avgOtHours = annualTotals.averageMonthlyOtHours
 
-        val bestMonth = activeMonths.maxByOrNull { it.totalIncome }
+        val bestMonth = annualTotals.bestMonthNumber?.let { bestNo ->
+            activeMonths.firstOrNull { it.monthNumber == bestNo }
+        }
         val latestActive = activeMonths.maxByOrNull { it.monthNumber }
         val prevForLatest = if (latestActive != null) {
             activeMonths

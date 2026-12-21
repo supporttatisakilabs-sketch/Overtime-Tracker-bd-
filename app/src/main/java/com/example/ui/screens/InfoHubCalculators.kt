@@ -103,7 +103,10 @@ fun QuickOtCalculatorSection(
     val otTotal = remember(parsedHours, allowanceResult.otHourlyRate) {
         com.example.util.calculation.CalculationEngine.calculateOtAmount(parsedHours, allowanceResult.otHourlyRate)
     }
-    val grandTotal = allowanceResult.grossSalary + otTotal
+    val grandTotal = com.example.util.calculation.CalculationEngine.calculateQuickOtGrandTotal(
+        grossSalary = allowanceResult.grossSalary,
+        otTotal = otTotal
+    )
 
     Card(
         modifier = modifier

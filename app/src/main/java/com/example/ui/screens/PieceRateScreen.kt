@@ -124,8 +124,9 @@ fun PieceRateScreen(
     val isPastMonth = selectedMonth < currentCalendarYm
     val isCurrentSelectionCleared = summary.isMonthCleared || (selectedMonth in clearedMonths)
 
-    val totalPieces = pieceRecords.sumOf { it.pieceCount }
-    val totalPieceAmount = pieceRecords.sumOf { it.totalAmount }
+    val pieceTotals = com.example.util.calculation.CalculationEngine.summarizePieceRateTotals(pieceRecords)
+    val totalPieces = pieceTotals.totalPieces
+    val totalPieceAmount = pieceTotals.totalAmount
     var itemToDelete by remember { mutableStateOf<PieceRateRecord?>(null) }
     val coroutineScope = rememberCoroutineScope()
     var isGeneratingPdf by remember { mutableStateOf(false) }

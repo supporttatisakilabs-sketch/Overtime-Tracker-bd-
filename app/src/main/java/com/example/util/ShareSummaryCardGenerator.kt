@@ -200,8 +200,14 @@ object ShareSummaryCardGenerator {
                 )
             }
             val workDays = otRecords.count { it.shiftType != "ABSENT" && it.shiftType != "LEAVE" }
-            val extras = summary.nightBillTotal + summary.tiffinBillTotal
-            val bonuses = summary.attendanceBonus + summary.festivalBonus
+            val shareExtras = com.example.util.calculation.CalculationEngine.calculateShareMonthlyExtras(
+                nightBillTotal = summary.nightBillTotal,
+                tiffinBillTotal = summary.tiffinBillTotal,
+                attendanceBonus = summary.attendanceBonus,
+                festivalBonus = summary.festivalBonus
+            )
+            val extras = shareExtras.allowancesAndExtras
+            val bonuses = shareExtras.bonuses
             val totalDed = com.example.util.calculation.CalculationEngine.calculateRawTotalDeductions(
                 absentDeduction = summary.absentDeduction,
                 advanceDeduction = summary.advanceDeduction,
@@ -256,48 +262,27 @@ object ShareSummaryCardGenerator {
         val settingsByYm = allMonthSettings.associateBy { it.yearMonth }
 
         val workDays = weeklyOt.count { it.shiftType != "ABSENT" && it.shiftType != "LEAVE" }
-        val otHours = weeklyOt.sumOf { it.otHours }
-        val otAmount = weeklyOt.sumOf { rec ->
-            val recYm = LeaveBalanceAndHolidayCalculator.normalizeDateKey(rec.date).take(7).ifBlank { rec.yearMonth }
-            val rate = com.example.util.calculation.CalculationEngine.resolveSearchRecordOtRate(
-                recordHourlyRateSnapshot = rec.hourlyRateSnapshot,
-                hourlyRateFallback = resolveHourlyRateForMonth(recYm, settingsByYm, summary.hourlyOtRate)
-            )
-            com.example.util.calculation.CalculationEngine.calculateOtAmount(rec.otHours, rate)
-        }
-
-        var nightCount = 0
-        var tiffinCount = 0
-        var nightAmount = 0.0
-        var tiffinAmount = 0.0
-        var absentCut = 0.0
-
-        weeklyOt.forEach { rec ->
-            val recYm = LeaveBalanceAndHolidayCalculator.normalizeDateKey(rec.date).take(7).ifBlank { rec.yearMonth }
-            val snap = settingsByYm[recYm]
-            if (rec.hasNightBill) {
-                nightCount += 1
-                val nightRate = if (snap != null && snap.nightBillRate > 0.0) snap.nightBillRate else summary.effectiveNightRate
-                nightAmount += nightRate
+        val periodSummary = com.example.util.calculation.CalculationEngine.calculateSharePeriodSummary(
+            otRecords = weeklyOt,
+            pieceRecords = weeklyPiece,
+            deductions = weeklyDed,
+            monthlySnapshots = settingsByYm,
+            fallbackHourlyRate = summary.hourlyOtRate,
+            fallbackNightRate = summary.effectiveNightRate,
+            fallbackTiffinRate = summary.effectiveTiffinRate,
+            fallbackDailyAbsentRate = summary.dailyAbsentRate,
+            resolveYearMonth = { rec ->
+                LeaveBalanceAndHolidayCalculator.normalizeDateKey(rec.date).take(7).ifBlank { rec.yearMonth }
             }
-            if (rec.hasTiffinBill) {
-                tiffinCount += 1
-                val tiffinRate = if (snap != null && snap.tiffinBillRate > 0.0) snap.tiffinBillRate else summary.effectiveTiffinRate
-                tiffinAmount += tiffinRate
-            }
-            if (rec.shiftType == "ABSENT") {
-                val dailyRate = com.example.util.calculation.CalculationEngine.resolveAbsentDailyRateForMonth(
-                    monthSnapshot = snap,
-                    fallbackDailyRate = summary.dailyAbsentRate
-                )
-                absentCut += dailyRate
-            }
-        }
-
-        val extras = nightAmount + tiffinAmount
-        val pieceAmount = weeklyPiece.sumOf { it.totalAmount }
-        val totalDed = weeklyDed.sumOf { it.amount } + absentCut
-        val netPeriodEarnings = otAmount + extras + pieceAmount - totalDed
+        )
+        val otHours = periodSummary.otHours
+        val otAmount = periodSummary.otAmount
+        val nightCount = periodSummary.nightCount
+        val tiffinCount = periodSummary.tiffinCount
+        val extras = periodSummary.extras
+        val pieceAmount = periodSummary.pieceAmount
+        val totalDed = periodSummary.totalDeductions
+        val netPeriodEarnings = periodSummary.netPeriodEarnings
         val hasEntries = weeklyOt.isNotEmpty() || weeklyPiece.isNotEmpty() || weeklyDed.isNotEmpty()
 
         return ShareSummaryCardData(
@@ -534,7 +519,11 @@ object ShareSummaryCardGenerator {
             y += tileH + 28f
 
             // Optional Extras & Bonus Line
-            val extrasTotal = data.allowancesAndExtras + data.pieceAmount + data.bonusAmount
+            val extrasTotal = com.example.util.calculation.CalculationEngine.calculateShareCardExtrasTotal(
+                allowancesAndExtras = data.allowancesAndExtras,
+                pieceAmount = data.pieceAmount,
+                bonusAmount = data.bonusAmount
+            )
             if (extrasTotal > 0.0) {
                 paint.color = Color.rgb(248, 250, 252)
                 canvas.drawRoundRect(RectF(84f, y, width - 84f, y + 96f), 20f, 20f, paint)

@@ -2425,7 +2425,8 @@ fun HomeScreen(
             val currentType = selectedDeductionListType!!
             val isAdv = currentType == "ADVANCE"
             val filteredList = deductions.filter { it.type == currentType }
-            val totalAmt = filteredList.sumOf { it.amount }
+            val dedTotals = com.example.util.calculation.CalculationEngine.summarizeMonthlyDeductionsStrict(filteredList)
+            val totalAmt = if (isAdv) dedTotals.advanceDeduction else dedTotals.aponBazarDeduction
 
             BackHandler { selectedDeductionListType = null }
 

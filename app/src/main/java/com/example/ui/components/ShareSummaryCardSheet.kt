@@ -736,7 +736,11 @@ private fun ShareCardPreviewBox(
                     )
                 }
 
-                val extras = data.allowancesAndExtras + data.pieceAmount + data.bonusAmount
+                val extras = com.example.util.calculation.CalculationEngine.calculateShareCardExtrasTotal(
+                    allowancesAndExtras = data.allowancesAndExtras,
+                    pieceAmount = data.pieceAmount,
+                    bonusAmount = data.bonusAmount
+                )
                 if (extras > 0.0) {
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
                     Row(

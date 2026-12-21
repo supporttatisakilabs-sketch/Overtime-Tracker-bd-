@@ -306,14 +306,15 @@ object PdfReportAggregator {
             }
         }
 
-        val totalPieceCount = rangePiece.sumOf { it.pieceCount.coerceAtLeast(0) }
-        val totalPieceAmount = rangePiece.sumOf { it.totalAmount.coerceAtLeast(0.0) }
-        val advanceDeduction = rangeDed
-            .filter { !it.type.equals("APON_BAZAR", ignoreCase = true) }
-            .sumOf { kotlin.math.abs(it.amount) }
-        val aponBazarDeduction = rangeDed
-            .filter { it.type.equals("APON_BAZAR", ignoreCase = true) }
-            .sumOf { kotlin.math.abs(it.amount) }
+        val pieceTotals = com.example.util.calculation.CalculationEngine.summarizePieceRateTotals(
+            records = rangePiece,
+            clampNegativeValues = true
+        )
+        val totalPieceCount = pieceTotals.totalPieces
+        val totalPieceAmount = pieceTotals.totalAmount
+        val statementDeductions = com.example.util.calculation.CalculationEngine.summarizeStatementDeductionsAbs(rangeDed)
+        val advanceDeduction = statementDeductions.advanceDeduction
+        val aponBazarDeduction = statementDeductions.aponBazarDeduction
 
         val totalVariableEarnings = com.example.util.calculation.CalculationEngine.calculateVariableEarnings(
             totalOtAmount = totalOtAmount,

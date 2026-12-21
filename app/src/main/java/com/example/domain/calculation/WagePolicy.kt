@@ -1,11 +1,10 @@
-package com.example.util.calculation
+package com.example.domain.calculation
 
 import kotlin.math.round
 
 /**
  * Policy-as-Data: single immutable registry of statutory & financial constants used across the app.
  * Matches Bangladesh Labour Act 2006 (Sections 26, 27, 45-50, 108) and RMG Minimum Wage Draft 2026.
- * Keeping every rate here prevents magic numbers from scattering across screens, reports, or ViewModels.
  */
 object WagePolicy {
     const val STANDARD_MONTHLY_HOURS = 208.0 // 26 days * 8 hours
@@ -44,12 +43,17 @@ object WagePolicy {
 }
 
 /**
- * Shared low-level numeric helpers preserving exact existing IEEE-754 rounding behavior.
+ * Pure numeric helpers:
+ * - Valid finite inputs remain bit-identical to original formulas.
+ * - Non-finite inputs (NaN, +Infinity, -Infinity) safely return 0.0 so invalid numbers never propagate.
  */
 object CalculationMath {
-    fun round2(value: Double): Double = round(value * 100.0) / 100.0
-
     fun finiteOrZero(value: Double): Double = if (value.isFinite()) value else 0.0
 
-    fun nonNegative(value: Double): Double = finiteOrZero(value).coerceAtLeast(0.0)
+    fun finiteNonNegative(value: Double): Double = finiteOrZero(value).coerceAtLeast(0.0)
+
+    fun round2(value: Double): Double {
+        val safe = finiteOrZero(value)
+        return round(safe * 100.0) / 100.0
+    }
 }

@@ -1880,10 +1880,7 @@ internal fun computeMonthlySummary(
     val nightBillTotal = CalculationEngine.calculateBillTotal(nightBillCount, effectiveNightRate)
     val tiffinBillTotal = CalculationEngine.calculateBillTotal(tiffinBillCount, effectiveTiffinRate)
 
-    var totalPieceAmount = 0.0
-    for (p in pieceList) {
-        totalPieceAmount += p.totalAmount
-    }
+    val totalPieceAmount = CalculationEngine.summarizePieceRateTotals(pieceList).totalAmount
 
     val attendanceCounts = com.example.util.OtCalendarHelper.computeShiftAttendanceCounts(otList)
     val regularDutyDays = attendanceCounts.regularDutyDays
@@ -1947,8 +1944,9 @@ internal fun computeMonthlySummary(
     val dailyAbsentRate = CalculationEngine.calculateDailyBasicWage(baseBasic)
     val absentDeduction = CalculationEngine.calculateAbsentDeduction(dailyAbsentRate, absentDays)
 
-    val advanceDeduction = deductionList.filter { it.type == "ADVANCE" }.sumOf { it.amount }
-    val aponBazarDeduction = deductionList.filter { it.type == "APON_BAZAR" }.sumOf { it.amount }
+    val deductionTotals = CalculationEngine.summarizeMonthlyDeductionsStrict(deductionList)
+    val advanceDeduction = deductionTotals.advanceDeduction
+    val aponBazarDeduction = deductionTotals.aponBazarDeduction
     val festivalBonus = CalculationEngine.calculateFestivalBonusAmount(
         entry = festivalBonusEntry,
         basicSalary = baseBasic,
