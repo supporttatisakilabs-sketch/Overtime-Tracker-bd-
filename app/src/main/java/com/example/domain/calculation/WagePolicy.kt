@@ -40,20 +40,116 @@ object WagePolicy {
     const val MAX_INCREMENT_PERCENT = 200.0
     const val MAX_BONUS_PERCENT = 200
     const val MAX_BONUS_SERVICE_MONTHS = 12
+
+    // Punch-time OT policy constants
+    const val MINUTES_PER_DAY = 1440
+    const val MAX_MINUTE_OF_DAY = 1439
+    const val NIGHT_SHIFT_START_MINUTES = 19 * 60
+    const val NIGHT_BILL_CROSS_MIDNIGHT_OUT_MINUTES = 2 * 60
+    const val NIGHT_BILL_LATE_OUT_MINUTES = 23 * 60
+    const val TIFFIN_END_ABSOLUTE_MINUTES = 21 * 60
+    const val TIFFIN_MIN_OT_MINUTES = 120
+}
+
+/**
+ * Structured diagnostic kinds that explicitly distinguish invalid inputs
+ * from invalid calculation results (e.g. finite overflow to Infinity) and policy adjustments.
+ */
+enum class CalculationIssueKind {
+    INVALID_INPUT_NON_FINITE,
+    INVALID_INPUT_NEGATIVE,
+    INVALID_RESULT_NON_FINITE,
+    UNKNOWN_DEDUCTION_TYPE,
+    ABSENT_DEDUCTION_CAPPED
+}
+
+data class CalculationDiagnostic(
+    val field: String,
+    val kind: CalculationIssueKind,
+    val rawValue: Double? = null,
+    val rawText: String? = null
+)
+
+data class ValidatedCalculationResult<T>(
+    val value: T,
+    val diagnostics: List<CalculationDiagnostic> = emptyList()
+) {
+    val hasIssues: Boolean get() = diagnostics.isNotEmpty()
 }
 
 /**
  * Pure numeric helpers:
+ * - Normalizes IEEE-754 negative zero (-0.0) to positive zero (+0.0).
  * - Valid finite inputs remain bit-identical to original formulas.
- * - Non-finite inputs (NaN, +Infinity, -Infinity) safely return 0.0 so invalid numbers never propagate.
+ * - Optional diagnostic collectors explicitly distinguish invalid inputs from invalid results.
  */
 object CalculationMath {
-    fun finiteOrZero(value: Double): Double = if (value.isFinite()) value else 0.0
+    fun normalizeZero(value: Double): Double = if (value == 0.0) 0.0 else value
 
-    fun finiteNonNegative(value: Double): Double = finiteOrZero(value).coerceAtLeast(0.0)
+    fun finiteOrZero(value: Double): Double =
+        if (value.isFinite()) normalizeZero(value) else 0.0
+
+    fun finiteNonNegative(value: Double): Double =
+        normalizeZero(finiteOrZero(value).coerceAtLeast(0.0))
 
     fun round2(value: Double): Double {
         val safe = finiteOrZero(value)
-        return round(safe * 100.0) / 100.0
+        val rounded = round(safe * 100.0) / 100.0
+        return if (rounded.isFinite()) normalizeZero(rounded) else 0.0
+    }
+
+    fun validateFiniteInput(
+        field: String,
+        value: Double,
+        diagnostics: MutableList<CalculationDiagnostic>
+    ): Double {
+        if (!value.isFinite()) {
+            diagnostics.add(
+                CalculationDiagnostic(
+                    field = field,
+                    kind = CalculationIssueKind.INVALID_INPUT_NON_FINITE,
+                    rawValue = value
+                )
+            )
+            return 0.0
+        }
+        return normalizeZero(value)
+    }
+
+    fun validateNonNegativeInput(
+        field: String,
+        value: Double,
+        diagnostics: MutableList<CalculationDiagnostic>
+    ): Double {
+        val finite = validateFiniteInput(field, value, diagnostics)
+        if (finite < 0.0) {
+            diagnostics.add(
+                CalculationDiagnostic(
+                    field = field,
+                    kind = CalculationIssueKind.INVALID_INPUT_NEGATIVE,
+                    rawValue = finite
+                )
+            )
+            return 0.0
+        }
+        return finite
+    }
+
+    fun validateFiniteResult(
+        field: String,
+        rawResult: Double,
+        diagnostics: MutableList<CalculationDiagnostic>
+    ): Double {
+        if (!rawResult.isFinite()) {
+            diagnostics.add(
+                CalculationDiagnostic(
+                    field = field,
+                    kind = CalculationIssueKind.INVALID_RESULT_NON_FINITE,
+                    rawValue = rawResult
+                )
+            )
+            return 0.0
+        }
+        return normalizeZero(rawResult)
     }
 }

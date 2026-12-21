@@ -208,10 +208,12 @@ object ShareSummaryCardGenerator {
             )
             val extras = shareExtras.allowancesAndExtras
             val bonuses = shareExtras.bonuses
-            val totalDed = com.example.util.calculation.CalculationEngine.calculateRawTotalDeductions(
+            val totalDed = com.example.util.calculation.CalculationEngine.calculateCappedTotalDeductions(
+                grossSalary = summary.grossSalary,
                 absentDeduction = summary.absentDeduction,
                 advanceDeduction = summary.advanceDeduction,
-                aponBazarDeduction = summary.aponBazarDeduction
+                aponBazarDeduction = summary.aponBazarDeduction,
+                otherDeduction = summary.otherDeduction
             )
             val hasEntries = otRecords.isNotEmpty() || pieceRecords.isNotEmpty() || deductions.isNotEmpty() || summary.grossSalary > 0.0
             return ShareSummaryCardData(

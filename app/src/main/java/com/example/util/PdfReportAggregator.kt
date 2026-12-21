@@ -280,15 +280,6 @@ object PdfReportAggregator {
                 hourlyRate = monthOtRate
             )
 
-            if (rec.hasNightBill) {
-                nightBillCount += 1
-                nightBillTotal += if (snap != null && snap.nightBillRate > 0.0) snap.nightBillRate else profileFallbackNightRate
-            }
-            if (rec.hasTiffinBill) {
-                tiffinBillCount += 1
-                tiffinBillTotal += if (snap != null && snap.tiffinBillRate > 0.0) snap.tiffinBillRate else profileFallbackTiffinRate
-            }
-
             when (rec.shiftType.uppercase(Locale.US)) {
                 "DAY" -> dayShiftDays += 1
                 "NIGHT" -> nightShiftDays += 1
@@ -306,6 +297,22 @@ object PdfReportAggregator {
             }
         }
 
+        val billTotals = com.example.util.calculation.CalculationEngine.calculateNightTiffinBillTotals(
+            records = rangeOt,
+            monthlySnapshots = settingsByYm,
+            fallbackNightRate = profileFallbackNightRate,
+            fallbackTiffinRate = profileFallbackTiffinRate,
+            resolveYearMonth = { rec ->
+                LeaveBalanceAndHolidayCalculator.normalizeDateKey(rec.date)
+                    .take(7)
+                    .ifBlank { rec.yearMonth }
+            }
+        )
+        nightBillCount = billTotals.nightBillCount
+        nightBillTotal = billTotals.nightBillTotal
+        tiffinBillCount = billTotals.tiffinBillCount
+        tiffinBillTotal = billTotals.tiffinBillTotal
+
         val pieceTotals = com.example.util.calculation.CalculationEngine.summarizePieceRateTotals(
             records = rangePiece,
             clampNegativeValues = true
@@ -315,6 +322,7 @@ object PdfReportAggregator {
         val statementDeductions = com.example.util.calculation.CalculationEngine.summarizeStatementDeductionsAbs(rangeDed)
         val advanceDeduction = statementDeductions.advanceDeduction
         val aponBazarDeduction = statementDeductions.aponBazarDeduction
+        val otherDeduction = statementDeductions.otherDeduction
 
         val totalVariableEarnings = com.example.util.calculation.CalculationEngine.calculateVariableEarnings(
             totalOtAmount = totalOtAmount,
@@ -325,7 +333,8 @@ object PdfReportAggregator {
         val totalDeductions = com.example.util.calculation.CalculationEngine.calculateRawTotalDeductions(
             absentDeduction = absentDeduction,
             advanceDeduction = advanceDeduction,
-            aponBazarDeduction = aponBazarDeduction
+            aponBazarDeduction = aponBazarDeduction,
+            otherDeduction = otherDeduction
         )
         val netStatementTotal = com.example.util.calculation.CalculationEngine.calculateStatementNetTotal(
             totalVariableEarnings = totalVariableEarnings,

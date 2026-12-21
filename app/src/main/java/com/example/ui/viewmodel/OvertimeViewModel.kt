@@ -1942,11 +1942,13 @@ internal fun computeMonthlySummary(
     val attendanceBonus = bonusEval.effectiveBonus
 
     val dailyAbsentRate = CalculationEngine.calculateDailyBasicWage(baseBasic)
-    val absentDeduction = CalculationEngine.calculateAbsentDeduction(dailyAbsentRate, absentDays)
+    val rawAbsentDeduction = CalculationEngine.calculateAbsentDeduction(dailyAbsentRate, absentDays)
+    val absentDeduction = CalculationEngine.capAbsentDeduction(rawAbsentDeduction, grossSalary)
 
     val deductionTotals = CalculationEngine.summarizeMonthlyDeductionsStrict(deductionList)
     val advanceDeduction = deductionTotals.advanceDeduction
     val aponBazarDeduction = deductionTotals.aponBazarDeduction
+    val otherDeduction = deductionTotals.otherDeduction
     val festivalBonus = CalculationEngine.calculateFestivalBonusAmount(
         entry = festivalBonusEntry,
         basicSalary = baseBasic,
@@ -1966,7 +1968,8 @@ internal fun computeMonthlySummary(
         attendanceBonus = attendanceBonus,
         festivalBonus = festivalBonus,
         advanceDeduction = advanceDeduction,
-        aponBazarDeduction = aponBazarDeduction
+        aponBazarDeduction = aponBazarDeduction,
+        otherDeduction = otherDeduction
     )
 
     val targetHours = if (hasSnapshot) monthSnapshot!!.monthlyOtTargetHours else profile.monthlyOtTargetHours
@@ -2005,6 +2008,7 @@ internal fun computeMonthlySummary(
         absentDeduction = absentDeduction,
         advanceDeduction = advanceDeduction,
         aponBazarDeduction = aponBazarDeduction,
+        otherDeduction = otherDeduction,
         totalEstimatedEarnings = totalEstimatedEarnings,
         targetHours = targetHours,
         targetProgress = progress,
@@ -2063,6 +2067,7 @@ data class MonthlySummaryState(
     val absentDeduction: Double = 0.0,
     val advanceDeduction: Double = 0.0,
     val aponBazarDeduction: Double = 0.0,
+    val otherDeduction: Double = 0.0,
     val totalEstimatedEarnings: Double = 0.0,
     val targetHours: Double = 0.0,
     val targetProgress: Float = 0f,

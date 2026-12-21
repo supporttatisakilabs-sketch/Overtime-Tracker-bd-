@@ -124,10 +124,12 @@ object AnnualAnalyticsAggregator {
                     attendanceBonus = summary.attendanceBonus,
                     festivalBonus = summary.festivalBonus
                 )
-                val totalDeductions = com.example.util.calculation.CalculationEngine.calculateRawTotalDeductions(
+                val totalDeductions = com.example.util.calculation.CalculationEngine.calculateCappedTotalDeductions(
+                    grossSalary = summary.grossSalary,
                     absentDeduction = summary.absentDeduction,
                     advanceDeduction = summary.advanceDeduction,
-                    aponBazarDeduction = summary.aponBazarDeduction
+                    aponBazarDeduction = summary.aponBazarDeduction,
+                    otherDeduction = summary.otherDeduction
                 )
                 AnnualMonthMetric(
                     monthNumber = monthNum,

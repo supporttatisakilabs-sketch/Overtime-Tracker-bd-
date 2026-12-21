@@ -591,8 +591,7 @@ internal object PdfStatementRenderer {
         val nightLabel = lctx.getString(R.string.night_bill_label)
         val tiffinLabel = lctx.getString(R.string.tiffin_bill_label)
 
-        var computedOtHoursSum = 0.0
-        var computedOtAmountSum = 0.0
+        val otStatementRows = mutableListOf<com.example.domain.calculation.StatementOtRowCalcInput>()
 
         if (sortedOt.isEmpty()) {
             drawEmptyStatementRow(lctx.getString(R.string.pdf_no_ot_entries))
@@ -701,13 +700,16 @@ internal object PdfStatementRenderer {
                     fallbackCalculatedAmount = record.calculatedAmount
                 )
 
-                if (!isAbsent && !isLeaveOrOff && !isZeroOtHoliday) {
-                    computedOtHoursSum += record.otHours
-                    computedOtAmountSum += rowOtAmount
-                } else if (isLeaveOrOff && record.otHours > 0.0) {
-                    computedOtHoursSum += record.otHours
-                    computedOtAmountSum += rowOtAmount
-                }
+                otStatementRows.add(
+                    com.example.domain.calculation.StatementOtRowCalcInput(
+                        isAbsent = isAbsent,
+                        isLeaveOrOff = isLeaveOrOff,
+                        isZeroOtHoliday = isZeroOtHoliday,
+                        otHours = record.otHours,
+                        rate = rate,
+                        fallbackCalculatedAmount = record.calculatedAmount
+                    )
+                )
 
                 val hoursStr = if (isAbsent || ((isLeaveOrOff || isZeroOtHoliday) && record.otHours <= 0.0)) {
                     "-"
@@ -790,8 +792,9 @@ internal object PdfStatementRenderer {
         canvas.drawLine(marginX, y, marginX + tableWidth, y, paint)
         canvas.drawLine(marginX, y + otTotalH, marginX + tableWidth, y + otTotalH, paint)
 
-        val displayTotalOtHours = if (summary.totalOtHours > 0.0) summary.totalOtHours else computedOtHoursSum
-        val displayTotalOtAmount = if (summary.totalOtAmount > 0.0) summary.totalOtAmount else computedOtAmountSum
+        val statementOtTotals = com.example.util.calculation.CalculationEngine.summarizeStatementOtTotals(otStatementRows)
+        val displayTotalOtHours = if (summary.totalOtHours > 0.0) summary.totalOtHours else statementOtTotals.totalOtHours
+        val displayTotalOtAmount = if (summary.totalOtAmount > 0.0) summary.totalOtAmount else statementOtTotals.totalOtAmount
         val nightCountStr = LaborLawCalculator.formatNumber(summary.nightBillCount.toDouble(), isBnDigits, 0)
         val tiffinCountStr = LaborLawCalculator.formatNumber(summary.tiffinBillCount.toDouble(), isBnDigits, 0)
         val otSummaryLabel = lctx.getString(R.string.pdf_total_ot_summary_fmt, nightCountStr, tiffinCountStr)
@@ -829,15 +832,14 @@ internal object PdfStatementRenderer {
         drawSectionHeading(lctx.getString(R.string.pdf_piece_statement_title))
         drawColumnHeaderRow(pieceCols)
 
-        var totalPiecesCount = 0
-        var totalPieceEarnings = 0.0
+        val pieceTotals = com.example.util.calculation.CalculationEngine.summarizePieceRateTotals(sortedPiece, clampNegativeValues = true)
+        val totalPiecesCount = pieceTotals.totalPieces
+        val totalPieceEarnings = pieceTotals.totalAmount
 
         if (sortedPiece.isEmpty()) {
             drawEmptyStatementRow(lctx.getString(R.string.pdf_no_piece_entries))
         } else {
             sortedPiece.forEachIndexed { index, piece ->
-                totalPiecesCount += piece.pieceCount
-                totalPieceEarnings += piece.totalAmount
 
                 val workText = if (piece.note.isNotBlank()) {
                     "${piece.itemName} (${piece.note.trim()})"
@@ -988,9 +990,8 @@ internal object PdfStatementRenderer {
             drawSectionHeading(lctx.getString(R.string.pdf_deduction_statement_title))
             drawColumnHeaderRow(dedCols)
 
-            var totalDeductionsAmt = 0.0
+            val totalDeductionsAmt = com.example.util.calculation.CalculationEngine.calculateStatementDeductionsTotal(sortedDeductions)
             sortedDeductions.forEachIndexed { index, ded ->
-                totalDeductionsAmt += abs(ded.amount)
                 val descText = ded.description.ifBlank { "-" }
                 val descLayout = buildStaticLayout(
                     text = descText,

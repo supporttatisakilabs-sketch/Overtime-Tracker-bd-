@@ -37,6 +37,12 @@ import com.example.util.calculation.CalculationMappers.toTargetBreakdown
 import com.example.util.calculation.CalculationMappers.toUiBreakdown
 import com.example.util.calculation.CalculationMappers.toUtilResult
 import com.example.util.calculation.CalculationMappers.toWageProfileInput
+import com.example.domain.calculation.CalculationDiagnostic
+import com.example.domain.calculation.NightTiffinBillTotals
+import com.example.domain.calculation.StatementOtRowCalcInput
+import com.example.domain.calculation.StatementOtTotals
+import com.example.domain.calculation.ValidatedCalculationResult
+import com.example.util.PunchOtCalculationResult
 
 // Type aliases re-exporting pure-domain types so existing callers stay 100% compatible with ZERO duplication.
 typealias WagePolicy = com.example.domain.calculation.WagePolicy
@@ -184,6 +190,35 @@ object CalculationEngine {
         fallbackCalculatedAmount = fallbackCalculatedAmount
     )
 
+    fun summarizeStatementOtTotals(rows: List<StatementOtRowCalcInput>): StatementOtTotals =
+        DomainCalculationEngine.summarizeStatementOtTotals(rows)
+
+    fun calculateNightTiffinBillTotals(
+        records: List<OvertimeRecord>,
+        monthlySnapshots: Map<String, MonthlySalarySettings>,
+        fallbackNightRate: Double,
+        fallbackTiffinRate: Double,
+        resolveYearMonth: (OvertimeRecord) -> String = { it.yearMonth }
+    ): NightTiffinBillTotals = DomainCalculationEngine.calculateNightTiffinBillTotals(
+        records = records.map { it.toOtRecordCalcInput(monthlySnapshots[resolveYearMonth(it)]) },
+        fallbackNightRate = fallbackNightRate,
+        fallbackTiffinRate = fallbackTiffinRate
+    )
+
+    fun calculatePunchOt(
+        inMinutes: Int,
+        outMinutes: Int,
+        breakMinutes: Int,
+        regularDutyMinutes: Int,
+        isHolidayOrWeeklyOff: Boolean
+    ): PunchOtCalculationResult = DomainCalculationEngine.calculatePunchOt(
+        inMinutes = inMinutes,
+        outMinutes = outMinutes,
+        breakMinutes = breakMinutes,
+        regularDutyMinutes = regularDutyMinutes,
+        isHolidayOrWeeklyOff = isHolidayOrWeeklyOff
+    ).toUtilResult()
+
     fun sumOtHours(records: List<OvertimeRecord>): Double =
         DomainCalculationEngine.sumOtHours(records.map { it.toOtRecordCalcInput() })
 
@@ -202,7 +237,7 @@ object CalculationEngine {
 
     fun summarizePieceRateTotals(
         records: List<PieceRateRecord>,
-        clampNegativeValues: Boolean = false
+        clampNegativeValues: Boolean = true
     ): PieceRateTotals = DomainCalculationEngine.summarizePieceRateTotals(
         records = records.map { it.toPieceRateCalcInput() },
         clampNegativeValues = clampNegativeValues
@@ -256,17 +291,49 @@ object CalculationEngine {
     fun calculateAbsentDeduction(dailyAbsentRate: Double, absentDays: Int): Double =
         DomainCalculationEngine.calculateAbsentDeduction(dailyAbsentRate, absentDays)
 
+    fun capAbsentDeduction(absentDeduction: Double, grossSalary: Double): Double =
+        DomainCalculationEngine.capAbsentDeduction(absentDeduction, grossSalary)
+
+    fun auditDeductionsNormalized(deductions: List<DeductionRecord>): ValidatedCalculationResult<DeductionTotals> =
+        DomainCalculationEngine.auditDeductionsNormalized(deductions.map { it.toDeductionCalcInput() })
+
+    fun summarizeDeductionsNormalized(deductions: List<DeductionRecord>): DeductionTotals =
+        DomainCalculationEngine.summarizeDeductionsNormalized(deductions.map { it.toDeductionCalcInput() })
+
     fun summarizeMonthlyDeductionsStrict(deductions: List<DeductionRecord>): DeductionTotals =
         DomainCalculationEngine.summarizeMonthlyDeductionsStrict(deductions.map { it.toDeductionCalcInput() })
 
     fun summarizeStatementDeductionsAbs(deductions: List<DeductionRecord>): DeductionTotals =
         DomainCalculationEngine.summarizeStatementDeductionsAbs(deductions.map { it.toDeductionCalcInput() })
 
+    fun calculateStatementDeductionsTotal(deductions: List<DeductionRecord>): Double =
+        DomainCalculationEngine.calculateStatementDeductionsTotal(deductions.map { it.toDeductionCalcInput() })
+
     fun calculateRawTotalDeductions(
         absentDeduction: Double,
         advanceDeduction: Double,
-        aponBazarDeduction: Double
-    ): Double = DomainCalculationEngine.calculateRawTotalDeductions(absentDeduction, advanceDeduction, aponBazarDeduction)
+        aponBazarDeduction: Double,
+        otherDeduction: Double = 0.0
+    ): Double = DomainCalculationEngine.calculateRawTotalDeductions(
+        absentDeduction = absentDeduction,
+        advanceDeduction = advanceDeduction,
+        aponBazarDeduction = aponBazarDeduction,
+        otherDeduction = otherDeduction
+    )
+
+    fun calculateCappedTotalDeductions(
+        grossSalary: Double,
+        absentDeduction: Double,
+        advanceDeduction: Double,
+        aponBazarDeduction: Double,
+        otherDeduction: Double = 0.0
+    ): Double = DomainCalculationEngine.calculateCappedTotalDeductions(
+        grossSalary = grossSalary,
+        absentDeduction = absentDeduction,
+        advanceDeduction = advanceDeduction,
+        aponBazarDeduction = aponBazarDeduction,
+        otherDeduction = otherDeduction
+    )
 
     fun calculateTotalAllowancesAndExtras(
         attendanceBonus: Double,
@@ -401,7 +468,8 @@ object CalculationEngine {
         attendanceBonus: Double,
         festivalBonus: Double,
         advanceDeduction: Double,
-        aponBazarDeduction: Double
+        aponBazarDeduction: Double,
+        otherDeduction: Double = 0.0
     ): Double = DomainCalculationEngine.calculateMonthlyNetEstimatedEarnings(
         grossSalary = grossSalary,
         absentDeduction = absentDeduction,
@@ -412,7 +480,8 @@ object CalculationEngine {
         attendanceBonus = attendanceBonus,
         festivalBonus = festivalBonus,
         advanceDeduction = advanceDeduction,
-        aponBazarDeduction = aponBazarDeduction
+        aponBazarDeduction = aponBazarDeduction,
+        otherDeduction = otherDeduction
     )
 
     fun calculateVariableEarnings(

@@ -104,7 +104,8 @@ object CalculationMappers {
         regularDutyDays = regularDutyDays,
         dayShiftDays = dayShiftDays,
         nightShiftDays = nightShiftDays,
-        holidayDutyDays = holidayDutyDays
+        holidayDutyDays = holidayDutyDays,
+        otherDeduction = otherDeduction
     )
 
     fun PaySlipBreakdownResult.toUiBreakdown(): PaySlipSummaryBreakdown = PaySlipSummaryBreakdown(
@@ -192,6 +193,23 @@ object CalculationMappers {
         totalEstimatedReceivable = totalEstimatedReceivable,
         noticePeriodDays = noticePeriodDays
     )
+
+    fun com.example.domain.calculation.PunchOtCalcResult.toUtilResult(): com.example.util.PunchOtCalculationResult =
+        com.example.util.PunchOtCalculationResult(
+            inMinutes = inMinutes,
+            outMinutes = outMinutes,
+            breakMinutes = breakMinutes,
+            regularDutyMinutes = regularDutyMinutes,
+            totalSpanMinutes = totalSpanMinutes,
+            netWorkedMinutes = netWorkedMinutes,
+            otMinutes = otMinutes,
+            otHours = otHours,
+            isCrossMidnight = isCrossMidnight,
+            suggestNightShift = suggestNightShift,
+            suggestNightBill = suggestNightBill,
+            suggestTiffinBill = suggestTiffinBill,
+            hasValidSpan = hasValidSpan
+        )
 
     fun AnnualMonthMetric.toCalcInput(): AnnualMonthCalcInput = AnnualMonthCalcInput(
         monthNumber = monthNumber,

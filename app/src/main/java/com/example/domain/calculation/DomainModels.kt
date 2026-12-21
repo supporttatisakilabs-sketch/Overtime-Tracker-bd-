@@ -83,8 +83,11 @@ data class DeductionCalcInput(
 
 data class DeductionTotals(
     val advanceDeduction: Double,
-    val aponBazarDeduction: Double
-)
+    val aponBazarDeduction: Double,
+    val otherDeduction: Double = 0.0
+) {
+    val total: Double get() = advanceDeduction + aponBazarDeduction + otherDeduction
+}
 
 data class ExpenseEntryInput(
     val category: String,
@@ -113,7 +116,8 @@ data class PaySlipBreakdownInput(
     val regularDutyDays: Int,
     val dayShiftDays: Int,
     val nightShiftDays: Int,
-    val holidayDutyDays: Int
+    val holidayDutyDays: Int,
+    val otherDeduction: Double = 0.0
 )
 
 data class PaySlipBreakdownResult(
@@ -122,6 +126,50 @@ data class PaySlipBreakdownResult(
     val totalDeductions: Double,
     val netPayable: Double,
     val totalDutyDays: Int
+)
+
+data class PunchOtCalcResult(
+    val inMinutes: Int,
+    val outMinutes: Int,
+    val breakMinutes: Int,
+    val regularDutyMinutes: Int,
+    val totalSpanMinutes: Int,
+    val netWorkedMinutes: Int,
+    val otMinutes: Int,
+    val otHours: Double,
+    val isCrossMidnight: Boolean,
+    val suggestNightShift: Boolean,
+    val suggestNightBill: Boolean,
+    val suggestTiffinBill: Boolean,
+    val hasValidSpan: Boolean
+)
+
+data class StatementOtRowCalcInput(
+    val isAbsent: Boolean,
+    val isLeaveOrOff: Boolean,
+    val isZeroOtHoliday: Boolean,
+    val otHours: Double,
+    val rate: Double,
+    val fallbackCalculatedAmount: Double
+)
+
+data class StatementOtTotals(
+    val totalOtHours: Double,
+    val totalOtAmount: Double
+)
+
+data class NightTiffinBillTotals(
+    val nightBillCount: Int,
+    val nightBillTotal: Double,
+    val tiffinBillCount: Int,
+    val tiffinBillTotal: Double
+)
+
+data class MonthlyCalculationAudit(
+    val effectiveAbsentDeduction: Double,
+    val deductionTotals: DeductionTotals,
+    val totalDeductions: Double,
+    val netEstimatedEarnings: Double
 )
 
 data class TargetBreakdownResult(

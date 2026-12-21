@@ -94,6 +94,9 @@ object DomainCalculationEngine {
     fun calculateOtAmount(hours: Double, hourlyRate: Double): Double =
         OvertimeRateKernel.calculateOtAmount(hours, hourlyRate)
 
+    fun auditOtAmount(hours: Double, hourlyRate: Double): ValidatedCalculationResult<Double> =
+        OvertimeRateKernel.auditOtAmount(hours, hourlyRate)
+
     fun calculateStatementRowOtAmount(
         isAbsent: Boolean,
         isLeaveOrOff: Boolean,
@@ -110,6 +113,33 @@ object DomainCalculationEngine {
         fallbackCalculatedAmount = fallbackCalculatedAmount
     )
 
+    fun summarizeStatementOtTotals(rows: List<StatementOtRowCalcInput>): StatementOtTotals =
+        OvertimeRateKernel.summarizeStatementOtTotals(rows)
+
+    fun calculateNightTiffinBillTotals(
+        records: List<OtRecordCalcInput>,
+        fallbackNightRate: Double,
+        fallbackTiffinRate: Double
+    ): NightTiffinBillTotals = OvertimeRateKernel.calculateNightTiffinBillTotals(
+        records = records,
+        fallbackNightRate = fallbackNightRate,
+        fallbackTiffinRate = fallbackTiffinRate
+    )
+
+    fun calculatePunchOt(
+        inMinutes: Int,
+        outMinutes: Int,
+        breakMinutes: Int,
+        regularDutyMinutes: Int,
+        isHolidayOrWeeklyOff: Boolean
+    ): PunchOtCalcResult = OvertimeRateKernel.calculatePunchOt(
+        inMinutes = inMinutes,
+        outMinutes = outMinutes,
+        breakMinutes = breakMinutes,
+        regularDutyMinutes = regularDutyMinutes,
+        isHolidayOrWeeklyOff = isHolidayOrWeeklyOff
+    )
+
     fun sumOtHours(records: List<OtRecordCalcInput>): Double =
         OvertimeRateKernel.sumOtHours(records)
 
@@ -122,9 +152,12 @@ object DomainCalculationEngine {
     fun calculatePieceRateAmount(pieceCount: Int, ratePerPiece: Double): Double =
         OvertimeRateKernel.calculatePieceRateAmount(pieceCount, ratePerPiece)
 
+    fun auditPieceRateTotals(records: List<PieceRateCalcInput>): ValidatedCalculationResult<PieceRateTotals> =
+        OvertimeRateKernel.auditPieceRateTotals(records)
+
     fun summarizePieceRateTotals(
         records: List<PieceRateCalcInput>,
-        clampNegativeValues: Boolean = false
+        clampNegativeValues: Boolean = true
     ): PieceRateTotals = OvertimeRateKernel.summarizePieceRateTotals(records, clampNegativeValues)
 
     fun calculateBillTotal(count: Int, ratePerUnit: Double): Double =
@@ -169,17 +202,49 @@ object DomainCalculationEngine {
     fun calculateAbsentDeduction(dailyAbsentRate: Double, absentDays: Int): Double =
         DeductionExpenseKernel.calculateAbsentDeduction(dailyAbsentRate, absentDays)
 
+    fun capAbsentDeduction(absentDeduction: Double, grossSalary: Double): Double =
+        DeductionExpenseKernel.capAbsentDeduction(absentDeduction, grossSalary)
+
+    fun auditDeductionsNormalized(deductions: List<DeductionCalcInput>): ValidatedCalculationResult<DeductionTotals> =
+        DeductionExpenseKernel.auditDeductionsNormalized(deductions)
+
+    fun summarizeDeductionsNormalized(deductions: List<DeductionCalcInput>): DeductionTotals =
+        DeductionExpenseKernel.summarizeDeductionsNormalized(deductions)
+
     fun summarizeMonthlyDeductionsStrict(deductions: List<DeductionCalcInput>): DeductionTotals =
         DeductionExpenseKernel.summarizeMonthlyDeductionsStrict(deductions)
 
     fun summarizeStatementDeductionsAbs(deductions: List<DeductionCalcInput>): DeductionTotals =
         DeductionExpenseKernel.summarizeStatementDeductionsAbs(deductions)
 
+    fun calculateStatementDeductionsTotal(deductions: List<DeductionCalcInput>): Double =
+        DeductionExpenseKernel.calculateStatementDeductionsTotal(deductions)
+
     fun calculateRawTotalDeductions(
         absentDeduction: Double,
         advanceDeduction: Double,
-        aponBazarDeduction: Double
-    ): Double = DeductionExpenseKernel.calculateRawTotalDeductions(absentDeduction, advanceDeduction, aponBazarDeduction)
+        aponBazarDeduction: Double,
+        otherDeduction: Double = 0.0
+    ): Double = DeductionExpenseKernel.calculateRawTotalDeductions(
+        absentDeduction = absentDeduction,
+        advanceDeduction = advanceDeduction,
+        aponBazarDeduction = aponBazarDeduction,
+        otherDeduction = otherDeduction
+    )
+
+    fun calculateCappedTotalDeductions(
+        grossSalary: Double,
+        absentDeduction: Double,
+        advanceDeduction: Double,
+        aponBazarDeduction: Double,
+        otherDeduction: Double = 0.0
+    ): Double = DeductionExpenseKernel.calculateCappedTotalDeductions(
+        grossSalary = grossSalary,
+        absentDeduction = absentDeduction,
+        advanceDeduction = advanceDeduction,
+        aponBazarDeduction = aponBazarDeduction,
+        otherDeduction = otherDeduction
+    )
 
     fun calculateTotalAllowancesAndExtras(
         attendanceBonus: Double,
@@ -202,6 +267,28 @@ object DomainCalculationEngine {
 
     fun computePaySlipBreakdown(input: PaySlipBreakdownInput): PaySlipBreakdownResult =
         DeductionExpenseKernel.computePaySlipBreakdown(input)
+
+    fun auditMonthlyDeductionsAndAbsentCap(
+        grossSalary: Double,
+        rawAbsentDeduction: Double,
+        deductions: List<DeductionCalcInput>,
+        totalOtAmount: Double,
+        nightBillTotal: Double,
+        tiffinBillTotal: Double,
+        totalPieceAmount: Double,
+        attendanceBonus: Double,
+        festivalBonus: Double
+    ): ValidatedCalculationResult<MonthlyCalculationAudit> = DeductionExpenseKernel.auditMonthlyDeductionsAndAbsentCap(
+        grossSalary = grossSalary,
+        rawAbsentDeduction = rawAbsentDeduction,
+        deductions = deductions,
+        totalOtAmount = totalOtAmount,
+        nightBillTotal = nightBillTotal,
+        tiffinBillTotal = tiffinBillTotal,
+        totalPieceAmount = totalPieceAmount,
+        attendanceBonus = attendanceBonus,
+        festivalBonus = festivalBonus
+    )
 
     fun calculatePersonalExpenseBreakdown(expenses: List<ExpenseEntryInput>): PersonalExpenseBreakdown =
         DeductionExpenseKernel.calculatePersonalExpenseBreakdown(expenses)
@@ -304,7 +391,8 @@ object DomainCalculationEngine {
         attendanceBonus: Double,
         festivalBonus: Double,
         advanceDeduction: Double,
-        aponBazarDeduction: Double
+        aponBazarDeduction: Double,
+        otherDeduction: Double = 0.0
     ): Double = FinancialSummaryKernel.calculateMonthlyNetEstimatedEarnings(
         grossSalary = grossSalary,
         absentDeduction = absentDeduction,
@@ -315,7 +403,8 @@ object DomainCalculationEngine {
         attendanceBonus = attendanceBonus,
         festivalBonus = festivalBonus,
         advanceDeduction = advanceDeduction,
-        aponBazarDeduction = aponBazarDeduction
+        aponBazarDeduction = aponBazarDeduction,
+        otherDeduction = otherDeduction
     )
 
     fun calculateVariableEarnings(

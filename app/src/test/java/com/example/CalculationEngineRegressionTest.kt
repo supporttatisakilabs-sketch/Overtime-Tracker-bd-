@@ -203,13 +203,18 @@ class CalculationEngineRegressionTest {
             DeductionCalcInput("APON_BAZAR", -200.0),
             DeductionCalcInput("OTHER", 300.0)
         )
+        // Unified rule: case-insensitive ADVANCE & APON_BAZAR, negative clamped to 0, unknown preserved in otherDeduction
         val strict = DomainCalculationEngine.summarizeMonthlyDeductionsStrict(deds)
-        assertEquals(500.0, strict.advanceDeduction, eps)
-        assertEquals(-200.0, strict.aponBazarDeduction, eps)
+        assertEquals(600.0, strict.advanceDeduction, eps)
+        assertEquals(0.0, strict.aponBazarDeduction, eps)
+        assertEquals(300.0, strict.otherDeduction, eps)
+        assertEquals(900.0, strict.total, eps)
 
         val absStmt = DomainCalculationEngine.summarizeStatementDeductionsAbs(deds)
-        assertEquals(900.0, absStmt.advanceDeduction, eps)
-        assertEquals(200.0, absStmt.aponBazarDeduction, eps)
+        assertEquals(600.0, absStmt.advanceDeduction, eps)
+        assertEquals(0.0, absStmt.aponBazarDeduction, eps)
+        assertEquals(300.0, absStmt.otherDeduction, eps)
+        assertEquals(900.0, absStmt.total, eps)
     }
 
     @Test

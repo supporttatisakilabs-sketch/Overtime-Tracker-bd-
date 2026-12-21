@@ -155,7 +155,9 @@ object FestivalBonusStore {
                     baseType = FestivalBonusBaseType.fromCode(obj.optString("baseType")),
                     percentage = obj.optInt("percentage", 100).coerceIn(0, 200),
                     serviceMonths = obj.optInt("serviceMonths", 12).coerceIn(0, 12),
-                    customAmount = obj.optDouble("customAmount", 0.0).coerceAtLeast(0.0),
+                    customAmount = com.example.domain.calculation.CalculationMath.finiteNonNegative(
+                        obj.optDouble("customAmount", 0.0)
+                    ),
                     note = obj.optString("note", "")
                 )
             }

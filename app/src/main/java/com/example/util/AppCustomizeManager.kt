@@ -224,7 +224,7 @@ object AppCustomizeManager {
         val cleanYear = LaborLawCalculator.toEnglishDigits(year).trim()
         if (cleanYear.isEmpty()) return 0.0
         val raw = annualGoalPrefs(context).getString("$KEY_ANNUAL_GOAL_PREFIX$cleanYear", null)
-        val parsed = raw?.toDoubleOrNull()?.coerceAtLeast(0.0) ?: 0.0
+        val parsed = raw?.toDoubleOrNull()?.let { com.example.domain.calculation.CalculationMath.finiteNonNegative(it) } ?: 0.0
         val currentMap = _annualGoalsByYearFlow.value
         if (currentMap[cleanYear] != parsed) {
             _annualGoalsByYearFlow.value = currentMap + (cleanYear to parsed)
@@ -235,7 +235,7 @@ object AppCustomizeManager {
     fun setAnnualIncomeGoal(context: Context, year: String, amount: Double) {
         val cleanYear = LaborLawCalculator.toEnglishDigits(year).trim()
         if (cleanYear.isEmpty()) return
-        val safeAmount = amount.coerceAtLeast(0.0)
+        val safeAmount = com.example.domain.calculation.CalculationMath.finiteNonNegative(amount)
         val editor = annualGoalPrefs(context).edit()
         if (safeAmount <= 0.0) {
             editor.remove("$KEY_ANNUAL_GOAL_PREFIX$cleanYear")

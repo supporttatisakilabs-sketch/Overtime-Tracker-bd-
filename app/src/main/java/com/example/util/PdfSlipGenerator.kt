@@ -254,15 +254,9 @@ object PdfSlipGenerator {
                 y += 66f
 
                 // 3-KPI Highlight Strip (Total Earnings / Deductions / Net Payable)
-                val totalDeductionsKpi = com.example.util.calculation.CalculationEngine.calculateRawTotalDeductions(
-                    absentDeduction = summary.absentDeduction,
-                    advanceDeduction = summary.advanceDeduction,
-                    aponBazarDeduction = summary.aponBazarDeduction
-                )
-                val totalEarningsKpi = com.example.util.calculation.CalculationEngine.calculatePdfKpiTotalEarnings(
-                    totalEstimatedEarnings = summary.totalEstimatedEarnings,
-                    totalDeductionsKpi = totalDeductionsKpi
-                )
+                val paySlipBreakdown = com.example.util.calculation.CalculationEngine.computePaySlipBreakdown(summary)
+                val totalDeductionsKpi = paySlipBreakdown.totalDeductions
+                val totalEarningsKpi = paySlipBreakdown.grossEarnings
                 val kpiGap = 10f
                 val kpiW = ((pageWidth - 88f) - kpiGap * 2f) / 3f
                 val kpiH = 44f
@@ -495,7 +489,10 @@ object PdfSlipGenerator {
                 }
 
                 // Section: Deductions
-                val hasDeductions = summary.absentDeduction > 0 || summary.advanceDeduction > 0 || summary.aponBazarDeduction > 0
+                val hasDeductions = paySlipBreakdown.effectiveAbsentDeduction > 0 ||
+                    summary.advanceDeduction > 0 ||
+                    summary.aponBazarDeduction > 0 ||
+                    summary.otherDeduction > 0
                 if (hasDeductions) {
                     ensureSpace(50f)
                     y += 6f
@@ -509,14 +506,14 @@ object PdfSlipGenerator {
                     drawBoxText(canvas, lctx.getString(R.string.pdf_deductions_title), 44f, y, pageWidth - 88f, colAlign)
                     y += 20f
 
-                    if (summary.absentDeduction > 0) {
+                    if (paySlipBreakdown.effectiveAbsentDeduction > 0) {
                         drawPdfRow(
                             lctx.getString(
                                 R.string.pdf_absent_deduction_fmt,
                                 summary.absentDays,
                                 String.format(Locale.US, "%.2f", summary.dailyAbsentRate)
                             ),
-                            summary.absentDeduction,
+                            paySlipBreakdown.effectiveAbsentDeduction,
                             isDeduction = true
                         )
                     }
@@ -525,6 +522,9 @@ object PdfSlipGenerator {
                     }
                     if (summary.aponBazarDeduction > 0) {
                         drawPdfRow(lctx.getString(R.string.pdf_apon_bazar_deduction_row), summary.aponBazarDeduction, isDeduction = true)
+                    }
+                    if (summary.otherDeduction > 0) {
+                        drawPdfRow(lctx.getString(R.string.pdf_col_deduction), summary.otherDeduction, isDeduction = true)
                     }
                 }
 

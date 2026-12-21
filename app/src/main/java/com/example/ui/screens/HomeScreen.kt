@@ -1642,7 +1642,7 @@ fun HomeScreen(
                                     shape = RoundedCornerShape(spacing.subCardRadius)
                                 ) {
                                     Column(modifier = Modifier.padding(pillCardPadding)) {
-                                        val advanceCount = deductions.count { it.type == "ADVANCE" }
+                                        val advanceCount = deductions.count { it.type.trim().equals("ADVANCE", ignoreCase = true) }
                                         Row(
                                             modifier = Modifier.fillMaxWidth(),
                                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -1696,7 +1696,7 @@ fun HomeScreen(
                                     shape = RoundedCornerShape(spacing.subCardRadius)
                                 ) {
                                     Column(modifier = Modifier.padding(pillCardPadding)) {
-                                        val aponCount = deductions.count { it.type == "APON_BAZAR" }
+                                        val aponCount = deductions.count { it.type.trim().equals("APON_BAZAR", ignoreCase = true) }
                                         Row(
                                             modifier = Modifier.fillMaxWidth(),
                                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -2424,7 +2424,7 @@ fun HomeScreen(
         if (selectedDeductionListType != null) {
             val currentType = selectedDeductionListType!!
             val isAdv = currentType == "ADVANCE"
-            val filteredList = deductions.filter { it.type == currentType }
+            val filteredList = deductions.filter { it.type.trim().equals(currentType, ignoreCase = true) }
             val dedTotals = com.example.util.calculation.CalculationEngine.summarizeMonthlyDeductionsStrict(filteredList)
             val totalAmt = if (isAdv) dedTotals.advanceDeduction else dedTotals.aponBazarDeduction
 

@@ -19,19 +19,23 @@ object FinancialSummaryKernel {
         attendanceBonus: Double,
         festivalBonus: Double,
         advanceDeduction: Double,
-        aponBazarDeduction: Double
+        aponBazarDeduction: Double,
+        otherDeduction: Double = 0.0
     ): Double {
-        val safeGross = CalculationMath.finiteOrZero(grossSalary)
-        val safeAbsent = CalculationMath.finiteOrZero(absentDeduction)
-        return (safeGross - safeAbsent).coerceAtLeast(0.0) +
-            CalculationMath.finiteOrZero(totalOtAmount) +
-            CalculationMath.finiteOrZero(nightBillTotal) +
-            CalculationMath.finiteOrZero(tiffinBillTotal) +
-            CalculationMath.finiteOrZero(totalPieceAmount) +
-            CalculationMath.finiteOrZero(attendanceBonus) +
-            CalculationMath.finiteOrZero(festivalBonus) -
-            CalculationMath.finiteOrZero(advanceDeduction) -
-            CalculationMath.finiteOrZero(aponBazarDeduction)
+        val safeGross = CalculationMath.finiteNonNegative(grossSalary)
+        val effectiveAbsent = DeductionExpenseKernel.capAbsentDeduction(absentDeduction, safeGross)
+        return CalculationMath.finiteOrZero(
+            (safeGross - effectiveAbsent) +
+                CalculationMath.finiteNonNegative(totalOtAmount) +
+                CalculationMath.finiteNonNegative(nightBillTotal) +
+                CalculationMath.finiteNonNegative(tiffinBillTotal) +
+                CalculationMath.finiteNonNegative(totalPieceAmount) +
+                CalculationMath.finiteNonNegative(attendanceBonus) +
+                CalculationMath.finiteNonNegative(festivalBonus) -
+                CalculationMath.finiteNonNegative(advanceDeduction) -
+                CalculationMath.finiteNonNegative(aponBazarDeduction) -
+                CalculationMath.finiteNonNegative(otherDeduction)
+        )
     }
 
     fun calculateVariableEarnings(
@@ -107,14 +111,10 @@ object FinancialSummaryKernel {
     ): SharePeriodCalcResult {
         var otHours = 0.0
         var otAmount = 0.0
-        var nightCount = 0
-        var tiffinCount = 0
-        var nightAmount = 0.0
-        var tiffinAmount = 0.0
         var absentCut = 0.0
 
         for (rec in otRecords) {
-            val h = CalculationMath.finiteOrZero(rec.otHours)
+            val h = CalculationMath.finiteNonNegative(rec.otHours)
             otHours += h
             val snap = rec.monthSnapshot
             val rate = OvertimeRateKernel.resolveSearchRecordOtRate(
@@ -125,16 +125,6 @@ object FinancialSummaryKernel {
                 )
             )
             otAmount += OvertimeRateKernel.calculateOtAmount(h, rate)
-            if (rec.hasNightBill) {
-                nightCount += 1
-                val snapNight = snap?.let { CalculationMath.finiteOrZero(it.nightBillRate) } ?: 0.0
-                nightAmount += if (snap != null && snapNight > 0.0) snapNight else CalculationMath.finiteOrZero(fallbackNightRate)
-            }
-            if (rec.hasTiffinBill) {
-                tiffinCount += 1
-                val snapTiffin = snap?.let { CalculationMath.finiteOrZero(it.tiffinBillRate) } ?: 0.0
-                tiffinAmount += if (snap != null && snapTiffin > 0.0) snapTiffin else CalculationMath.finiteOrZero(fallbackTiffinRate)
-            }
             if (rec.shiftType == "ABSENT") {
                 absentCut += DeductionExpenseKernel.resolveAbsentDailyRateForMonth(
                     monthSnapshot = snap,
@@ -143,20 +133,25 @@ object FinancialSummaryKernel {
             }
         }
 
-        val extras = nightAmount + tiffinAmount
-        val pieceAmount = OvertimeRateKernel.summarizePieceRateTotals(pieceRecords, clampNegativeValues = false).totalAmount
+        val bills = OvertimeRateKernel.calculateNightTiffinBillTotals(
+            records = otRecords,
+            fallbackNightRate = fallbackNightRate,
+            fallbackTiffinRate = fallbackTiffinRate
+        )
+        val extras = bills.nightBillTotal + bills.tiffinBillTotal
+        val pieceAmount = OvertimeRateKernel.summarizePieceRateTotals(pieceRecords, clampNegativeValues = true).totalAmount
         val totalDed = DeductionExpenseKernel.sumAllDeductionsRaw(deductions) + absentCut
         val netPeriodEarnings = otAmount + extras + pieceAmount - totalDed
 
         return SharePeriodCalcResult(
-            otHours = otHours,
-            otAmount = otAmount,
-            nightCount = nightCount,
-            tiffinCount = tiffinCount,
-            extras = extras,
+            otHours = CalculationMath.finiteOrZero(otHours),
+            otAmount = CalculationMath.finiteOrZero(otAmount),
+            nightCount = bills.nightBillCount,
+            tiffinCount = bills.tiffinBillCount,
+            extras = CalculationMath.finiteOrZero(extras),
             pieceAmount = pieceAmount,
-            totalDeductions = totalDed,
-            netPeriodEarnings = netPeriodEarnings
+            totalDeductions = CalculationMath.finiteOrZero(totalDed),
+            netPeriodEarnings = CalculationMath.finiteOrZero(netPeriodEarnings)
         )
     }
 

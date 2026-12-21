@@ -46,9 +46,8 @@ object CloudSyncDiagnostics {
         return if (trimmed.length <= maxLen) trimmed else trimmed.take(maxLen)
     }
 
-    fun clampNonNegDouble(value: Double): Double {
-        return if (value.isFinite() && value >= 0.0) value else 0.0
-    }
+    fun clampNonNegDouble(value: Double): Double =
+        com.example.domain.calculation.CalculationMath.finiteNonNegative(value)
 
     fun clampOtHours(value: Double): Double {
         return if (value.isFinite()) value.coerceIn(0.0, 24.0) else 0.0
@@ -89,7 +88,7 @@ object CloudSyncDiagnostics {
             is String -> value.trim().toDoubleOrNull()
             else -> null
         } ?: return null
-        return if (raw.isFinite() && raw >= 0.0) raw else 0.0
+        return com.example.domain.calculation.CalculationMath.finiteNonNegative(raw)
     }
 
     fun parseBooleanField(value: Any?): Boolean? {

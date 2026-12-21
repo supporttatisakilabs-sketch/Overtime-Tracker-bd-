@@ -1497,7 +1497,13 @@ fun OvertimeApp(
                                 currentTotalEarnings = summary.totalEstimatedEarnings,
                                 currentOtHours = summary.totalOtHours,
                                 grossSalary = summary.grossSalary,
-                                totalDeductions = summary.advanceDeduction + summary.aponBazarDeduction + summary.absentDeduction,
+                                totalDeductions = com.example.util.calculation.CalculationEngine.calculateCappedTotalDeductions(
+                                    grossSalary = summary.grossSalary,
+                                    absentDeduction = summary.absentDeduction,
+                                    advanceDeduction = summary.advanceDeduction,
+                                    aponBazarDeduction = summary.aponBazarDeduction,
+                                    otherDeduction = summary.otherDeduction
+                                ),
                                 isBonusCancelled = summary.isBonusCancelledDueToAbsent || summary.isBonusCancelledDueToLeave,
                                 onDismiss = { showTargetDialog = false },
                                 onSave = { newTarget ->

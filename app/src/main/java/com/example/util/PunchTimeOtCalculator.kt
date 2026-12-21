@@ -32,45 +32,13 @@ object PunchTimeOtCalculator {
         breakMinutes: Int = DEFAULT_BREAK_MINUTES,
         regularDutyMinutes: Int = DEFAULT_REGULAR_DUTY_MINUTES,
         isHolidayOrWeeklyOff: Boolean = false
-    ): PunchOtCalculationResult {
-        val safeIn = inMinutes.coerceIn(0, 1439)
-        val safeOut = outMinutes.coerceIn(0, 1439)
-        val safeBreak = breakMinutes.coerceAtLeast(0)
-        val safeDuty = if (isHolidayOrWeeklyOff) 0 else regularDutyMinutes.coerceAtLeast(0)
-
-        val isCrossMidnight = safeOut < safeIn
-        val totalSpan = when {
-            safeOut > safeIn -> safeOut - safeIn
-            safeOut < safeIn -> (1440 - safeIn) + safeOut
-            else -> 0
-        }
-
-        val hasValidSpan = totalSpan > 0 && totalSpan > safeBreak
-        val netWorked = (totalSpan - safeBreak).coerceAtLeast(0)
-        val otMinutes = (netWorked - safeDuty).coerceAtLeast(0)
-        val otHours = ((otMinutes / 60.0) * 100.0).roundToInt() / 100.0
-
-        val suggestNightShift = isCrossMidnight || safeIn >= 19 * 60
-        val suggestNightBill = hasValidSpan && (suggestNightShift || (isCrossMidnight && safeOut >= 2 * 60) || safeOut >= 23 * 60)
-        val endAbsoluteMinutes = safeIn + totalSpan
-        val suggestTiffinBill = hasValidSpan && !suggestNightShift && (endAbsoluteMinutes >= 21 * 60 || otMinutes >= 120)
-
-        return PunchOtCalculationResult(
-            inMinutes = safeIn,
-            outMinutes = safeOut,
-            breakMinutes = safeBreak,
-            regularDutyMinutes = safeDuty,
-            totalSpanMinutes = totalSpan,
-            netWorkedMinutes = netWorked,
-            otMinutes = otMinutes,
-            otHours = otHours,
-            isCrossMidnight = isCrossMidnight,
-            suggestNightShift = suggestNightShift,
-            suggestNightBill = suggestNightBill,
-            suggestTiffinBill = suggestTiffinBill,
-            hasValidSpan = hasValidSpan
-        )
-    }
+    ): PunchOtCalculationResult = com.example.util.calculation.CalculationEngine.calculatePunchOt(
+        inMinutes = inMinutes,
+        outMinutes = outMinutes,
+        breakMinutes = breakMinutes,
+        regularDutyMinutes = regularDutyMinutes,
+        isHolidayOrWeeklyOff = isHolidayOrWeeklyOff
+    )
 
     fun formatDurationCompact(totalMinutes: Int, isBnDigits: Boolean): String {
         val clamped = totalMinutes.coerceAtLeast(0)

@@ -140,6 +140,7 @@ class DomainArchitectureAndFormulaLeakTest {
         "Direct dailyAbsentRate multiplication" to Regex("""\bdailyAbsentRate\s*\*"""),
         "Inline absent + advance deduction sum" to Regex("""\babsentDeduction\s*\+\s*advanceDeduction\b"""),
         "Inline advance + aponBazar deduction sum" to Regex("""\badvanceDeduction\s*\+\s*aponBazarDeduction\b"""),
+        "Inline advance + aponBazar + absent deduction sum" to Regex("""\b[A-Za-z0-9_.]*advanceDeduction\s*\+\s*[A-Za-z0-9_.]*aponBazarDeduction\s*\+\s*[A-Za-z0-9_.]*absentDeduction\b"""),
         "Inline Quick OT gross + otTotal" to Regex("""\bgrossSalary\s*\+\s*otTotal\b"""),
         "Inline pieceRecords.sumOf" to Regex("""\bpieceRecords\.sumOf\b"""),
         "Inline rangePiece.sumOf" to Regex("""\brangePiece\.sumOf\b"""),
@@ -147,7 +148,10 @@ class DomainArchitectureAndFormulaLeakTest {
         "Inline weeklyDed.sumOf" to Regex("""\bweeklyDed\.sumOf\b"""),
         "Inline filteredRecords.sumOf { it.otHours }" to Regex("""\bfilteredRecords\.sumOf\s*\{\s*it\.otHours\s*\}"""),
         "Inline pieceAmount + allowancesAndBonuses" to Regex("""\bpieceAmount\s*\+\s*[A-Za-z0-9_.]*allowancesAndBonuses\b"""),
-        "Inline allowancesAndExtras + pieceAmount" to Regex("""\ballowancesAndExtras\s*\+\s*[A-Za-z0-9_.]*pieceAmount\b""")
+        "Inline allowancesAndExtras + pieceAmount" to Regex("""\ballowancesAndExtras\s*\+\s*[A-Za-z0-9_.]*pieceAmount\b"""),
+        "Inline punch-time OT rounding outside domain" to Regex("""\.roundToInt\(\)\s*/\s*100\.0\b"""),
+        "Inline PDF statement OT/piece/deduction running sum" to Regex("""\b(computedOtHoursSum|computedOtAmountSum|totalPieceEarnings|totalDeductionsAmt)\s*\+="""),
+        "Inline night/tiffin bill accumulator outside domain" to Regex("""\b(nightBillTotal|tiffinBillTotal)\s*\+=""")
     )
 
     private val forbiddenLiteralPatterns: List<Pair<String, Regex>> = listOf(
@@ -219,6 +223,29 @@ class DomainArchitectureAndFormulaLeakTest {
         assertTrue(
             "Superseded kernels must be removed from util/calculation; found $actualFiles",
             actualFiles == listOf("CalculationEngine.kt", "CalculationMappers.kt")
+        )
+    }
+
+    @Test
+    fun utilCalculationAdapter_hasZeroArithmeticOperators() {
+        val utilCalcDir = File(resolveMainJavaRoot(), "com/example/util/calculation")
+        val files = utilCalcDir.listFiles { f -> f.isFile && f.extension == "kt" }?.sortedBy { it.name }.orEmpty()
+        val arithmeticRegex = Regex("""(\s[+\-*/]\s|\+=|-=|\*=|/=)""")
+        val violations = mutableListOf<String>()
+
+        for (file in files) {
+            val cleaned = stripCommentsAndStrings(file.readText())
+            cleaned.lines().forEachIndexed { idx, line ->
+                val trimmed = line.trim()
+                if (trimmed.startsWith("package ") || trimmed.startsWith("import ")) return@forEachIndexed
+                if (arithmeticRegex.containsMatchIn(line)) {
+                    violations.add("${file.name}:${idx + 1} -> $trimmed")
+                }
+            }
+        }
+        assertTrue(
+            "Adapter and mapper files must contain zero arithmetic operators:\n${violations.joinToString("\n")}",
+            violations.isEmpty()
         )
     }
 
