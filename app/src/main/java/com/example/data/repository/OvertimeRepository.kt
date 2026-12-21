@@ -856,34 +856,25 @@ class OvertimeRepository(private val database: AppDatabase, private val context:
         lockedAt: Long,
         updatedAt: Long
     ): com.example.data.model.MonthlySalarySettings {
-        val otRate = LaborLawCalculator.getHourlyOtRate(profile)
-        val autoResult = if (!profile.isCustomSalary && profile.basicSalary > 0.0) {
-            LaborLawCalculator.calculateAutoAllowances(profile.basicSalary)
-        } else null
-        val allowances = if (autoResult != null) {
-            autoResult.houseRent + autoResult.medicalAllowance + autoResult.conveyanceAllowance + autoResult.foodAllowance
-        } else {
-            0.0
-        }
-        val gross = if (profile.basicSalary > 0.0) profile.basicSalary + allowances else 0.0
+        val wage = com.example.util.calculation.CalculationEngine.computeSnapshotWageBreakdown(profile)
 
         return com.example.data.model.MonthlySalarySettings(
             yearMonth = ym,
-            basicSalary = profile.basicSalary,
-            houseRent = if (profile.isCustomSalary || profile.basicSalary <= 0.0) 0.0 else (autoResult?.houseRent ?: 0.0),
-            medicalAllowance = if (profile.isCustomSalary || profile.basicSalary <= 0.0) 0.0 else (autoResult?.medicalAllowance ?: 0.0),
-            conveyanceAllowance = if (profile.isCustomSalary || profile.basicSalary <= 0.0) 0.0 else (autoResult?.conveyanceAllowance ?: 0.0),
-            foodAllowance = if (profile.isCustomSalary || profile.basicSalary <= 0.0) 0.0 else (autoResult?.foodAllowance ?: 0.0),
-            grossSalary = gross,
-            hourlyOtRate = otRate,
-            customOtRate = profile.customOtRate,
+            basicSalary = wage.basicSalary,
+            houseRent = wage.houseRent,
+            medicalAllowance = wage.medicalAllowance,
+            conveyanceAllowance = wage.conveyanceAllowance,
+            foodAllowance = wage.foodAllowance,
+            grossSalary = wage.grossSalary,
+            hourlyOtRate = wage.hourlyOtRate,
+            customOtRate = wage.customOtRate,
             monthlyOtTargetHours = profile.monthlyOtTargetHours,
             attendanceBonus = profile.attendanceBonus,
             maxAbsentForBonus = profile.maxAbsentForBonus,
             maxLeaveForBonus = profile.maxLeaveForBonus,
             nightBillRate = profile.nightBillRate,
             tiffinBillRate = profile.tiffinBillRate,
-            isCustomSalary = profile.isCustomSalary,
+            isCustomSalary = wage.isCustomSalary,
             userName = profile.userName,
             companyName = profile.companyName,
             designation = profile.designation,
@@ -1171,7 +1162,7 @@ class OvertimeRepository(private val database: AppDatabase, private val context:
             var anyUpdated = false
             database.withTransaction {
                 for (rec in records) {
-                    val newCalc = rec.otHours * newRate
+                    val newCalc = com.example.util.calculation.CalculationEngine.calculateOtAmount(rec.otHours, newRate)
                     if (rec.hourlyRateSnapshot != newRate || rec.calculatedAmount != newCalc) {
                         val updated = rec.copy(
                             hourlyRateSnapshot = newRate,

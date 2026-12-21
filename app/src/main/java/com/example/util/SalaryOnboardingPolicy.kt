@@ -44,25 +44,8 @@ object SalaryOnboardingPolicy {
      * Single source of truth for whether a user's salary & OT structure has been configured.
      * Matches ProfileScreen calculation so Home, Profile, and Startup Gate stay strictly consistent.
      */
-    fun isSalaryConfigured(profile: UserProfile): Boolean {
-        val displayGross = if (profile.isCustomSalary) {
-            profile.basicSalary
-        } else if (profile.basicSalary > 0.0) {
-            LaborLawCalculator.calculateAutoAllowances(profile.basicSalary).grossSalary
-        } else {
-            0.0
-        }
-
-        val effectiveHourlyOtRate = if (profile.isCustomSalary) {
-            profile.customOtRate
-        } else if (profile.basicSalary > 0.0) {
-            LaborLawCalculator.calculateFromGrossSalary(displayGross).otHourlyRate
-        } else {
-            0.0
-        }
-
-        return displayGross > 0.0 || effectiveHourlyOtRate > 0.0
-    }
+    fun isSalaryConfigured(profile: UserProfile): Boolean =
+        com.example.util.calculation.CalculationEngine.isSalaryConfigured(profile)
 
     /**
      * Overload checking both the root UserProfile and all saved MonthlySalarySettings snapshots
@@ -74,7 +57,7 @@ object SalaryOnboardingPolicy {
     ): Boolean {
         if (isSalaryConfigured(profile)) return true
         return monthSettings.any { ms ->
-            ms.basicSalary > 0.0 || ms.hourlyOtRate > 0.0 || ms.customOtRate > 0.0
+            com.example.util.calculation.CalculationEngine.isSnapshotSalaryConfigured(ms)
         }
     }
 

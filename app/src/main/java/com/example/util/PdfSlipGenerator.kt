@@ -254,8 +254,15 @@ object PdfSlipGenerator {
                 y += 66f
 
                 // 3-KPI Highlight Strip (Total Earnings / Deductions / Net Payable)
-                val totalDeductionsKpi = summary.absentDeduction + summary.advanceDeduction + summary.aponBazarDeduction
-                val totalEarningsKpi = summary.totalEstimatedEarnings + totalDeductionsKpi
+                val totalDeductionsKpi = com.example.util.calculation.CalculationEngine.calculateRawTotalDeductions(
+                    absentDeduction = summary.absentDeduction,
+                    advanceDeduction = summary.advanceDeduction,
+                    aponBazarDeduction = summary.aponBazarDeduction
+                )
+                val totalEarningsKpi = com.example.util.calculation.CalculationEngine.calculatePdfKpiTotalEarnings(
+                    totalEstimatedEarnings = summary.totalEstimatedEarnings,
+                    totalDeductionsKpi = totalDeductionsKpi
+                )
                 val kpiGap = 10f
                 val kpiW = ((pageWidth - 88f) - kpiGap * 2f) / 3f
                 val kpiH = 44f

@@ -152,15 +152,10 @@ object ShareSummaryCardGenerator {
         yearMonth: String,
         settingsByYm: Map<String, com.example.data.model.MonthlySalarySettings>,
         fallbackRate: Double
-    ): Double {
-        val snap = settingsByYm[yearMonth] ?: return fallbackRate
-        return when {
-            snap.isCustomSalary && snap.customOtRate > 0.0 -> snap.customOtRate
-            snap.hourlyOtRate > 0.0 -> snap.hourlyOtRate
-            snap.basicSalary > 0.0 -> (snap.basicSalary / LaborLawCalculator.STANDARD_MONTHLY_HOURS) * 2.0
-            else -> fallbackRate
-        }
-    }
+    ): Double = com.example.util.calculation.CalculationEngine.resolveHourlyRateForSnapshotOrFallback(
+        monthSnapshot = settingsByYm[yearMonth],
+        fallbackRate = fallbackRate
+    )
 
     fun buildSummaryData(
         period: ShareCardPeriod,
@@ -207,7 +202,11 @@ object ShareSummaryCardGenerator {
             val workDays = otRecords.count { it.shiftType != "ABSENT" && it.shiftType != "LEAVE" }
             val extras = summary.nightBillTotal + summary.tiffinBillTotal
             val bonuses = summary.attendanceBonus + summary.festivalBonus
-            val totalDed = summary.absentDeduction + summary.advanceDeduction + summary.aponBazarDeduction
+            val totalDed = com.example.util.calculation.CalculationEngine.calculateRawTotalDeductions(
+                absentDeduction = summary.absentDeduction,
+                advanceDeduction = summary.advanceDeduction,
+                aponBazarDeduction = summary.aponBazarDeduction
+            )
             val hasEntries = otRecords.isNotEmpty() || pieceRecords.isNotEmpty() || deductions.isNotEmpty() || summary.grossSalary > 0.0
             return ShareSummaryCardData(
                 period = period,
@@ -260,12 +259,11 @@ object ShareSummaryCardGenerator {
         val otHours = weeklyOt.sumOf { it.otHours }
         val otAmount = weeklyOt.sumOf { rec ->
             val recYm = LeaveBalanceAndHolidayCalculator.normalizeDateKey(rec.date).take(7).ifBlank { rec.yearMonth }
-            val rate = if (rec.hourlyRateSnapshot > 0.0) {
-                rec.hourlyRateSnapshot
-            } else {
-                resolveHourlyRateForMonth(recYm, settingsByYm, summary.hourlyOtRate)
-            }
-            rec.otHours * rate
+            val rate = com.example.util.calculation.CalculationEngine.resolveSearchRecordOtRate(
+                recordHourlyRateSnapshot = rec.hourlyRateSnapshot,
+                hourlyRateFallback = resolveHourlyRateForMonth(recYm, settingsByYm, summary.hourlyOtRate)
+            )
+            com.example.util.calculation.CalculationEngine.calculateOtAmount(rec.otHours, rate)
         }
 
         var nightCount = 0
@@ -288,7 +286,10 @@ object ShareSummaryCardGenerator {
                 tiffinAmount += tiffinRate
             }
             if (rec.shiftType == "ABSENT") {
-                val dailyRate = if (snap != null && snap.basicSalary > 0.0) snap.basicSalary / 30.0 else summary.dailyAbsentRate
+                val dailyRate = com.example.util.calculation.CalculationEngine.resolveAbsentDailyRateForMonth(
+                    monthSnapshot = snap,
+                    fallbackDailyRate = summary.dailyAbsentRate
+                )
                 absentCut += dailyRate
             }
         }

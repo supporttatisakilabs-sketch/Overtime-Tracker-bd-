@@ -112,32 +112,8 @@ data class PaySlipSummaryBreakdown(
     val totalDutyDays: Int
 )
 
-fun computePaySlipBreakdown(summary: MonthlySummaryState): PaySlipSummaryBreakdown {
-    val effectiveAbsentDeduction = summary.absentDeduction
-        .coerceAtMost(summary.grossSalary.coerceAtLeast(0.0))
-        .coerceAtLeast(0.0)
-    val totalDeductions = effectiveAbsentDeduction +
-        summary.advanceDeduction.coerceAtLeast(0.0) +
-        summary.aponBazarDeduction.coerceAtLeast(0.0)
-    val grossEarnings = summary.grossSalary.coerceAtLeast(0.0) +
-        summary.totalOtAmount.coerceAtLeast(0.0) +
-        summary.nightBillTotal.coerceAtLeast(0.0) +
-        summary.tiffinBillTotal.coerceAtLeast(0.0) +
-        summary.totalPieceAmount.coerceAtLeast(0.0) +
-        summary.attendanceBonus.coerceAtLeast(0.0) +
-        summary.festivalBonus.coerceAtLeast(0.0)
-    val totalDutyDays = summary.regularDutyDays +
-        summary.dayShiftDays +
-        summary.nightShiftDays +
-        summary.holidayDutyDays
-    return PaySlipSummaryBreakdown(
-        grossEarnings = grossEarnings,
-        effectiveAbsentDeduction = effectiveAbsentDeduction,
-        totalDeductions = totalDeductions,
-        netPayable = summary.totalEstimatedEarnings,
-        totalDutyDays = totalDutyDays
-    )
-}
+fun computePaySlipBreakdown(summary: MonthlySummaryState): PaySlipSummaryBreakdown =
+    com.example.util.calculation.CalculationEngine.computePaySlipBreakdown(summary)
 
 enum class PaySlipLedgerLineType {
     CUSTOM_TOTAL_SALARY,

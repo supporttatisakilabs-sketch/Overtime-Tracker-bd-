@@ -23,6 +23,7 @@ import com.example.util.AppToastType
 import com.example.util.CloudSyncDiagnosticState
 import com.example.util.CloudSyncDiagnostics
 import com.example.util.LaborLawCalculator
+import com.example.util.calculation.CalculationEngine
 import com.example.util.LanguageManager
 import com.example.util.LeaveBalanceAndHolidayCalculator
 import com.example.util.PaydayCountdownCalculator
@@ -934,7 +935,7 @@ class OvertimeViewModel(application: Application) : AndroidViewModel(application
             if (!repository.isMonthClearedOnce(currentCalendarYm)) {
                 val existingRunningYm = repository.getMonthlySalarySettingsOnce(currentCalendarYm)
                 val now = System.currentTimeMillis()
-                val otRate = LaborLawCalculator.getHourlyOtRate(updated)
+                val otRate = CalculationEngine.getHourlyOtRate(updated)
                 val snapshot = buildRunningMonthProfileUpdatedSnapshot(
                     currentCalendarYm = currentCalendarYm,
                     updatedProfile = updated,
@@ -1031,7 +1032,7 @@ class OvertimeViewModel(application: Application) : AndroidViewModel(application
                 shiftType = shiftType,
                 note = note,
                 hourlyRateSnapshot = effectiveRate,
-                calculatedAmount = otHours * effectiveRate,
+                calculatedAmount = CalculationEngine.calculateOtAmount(otHours, effectiveRate),
                 leaveCategory = sanitizedLeaveCategory
             )
             repository.insertOrUpdateOvertime(record)
@@ -1072,7 +1073,7 @@ class OvertimeViewModel(application: Application) : AndroidViewModel(application
             }
             val currentCalendarYm = SimpleDateFormat("yyyy-MM", Locale.US).format(Date())
             repository.ensureMonthSnapshotExists(ym, repository.getProfileOnce(), currentCalendarYm)
-            val total = pieceCount * ratePerPiece
+            val total = CalculationEngine.calculatePieceRateAmount(pieceCount, ratePerPiece)
             val record = PieceRateRecord(
                 date = date,
                 yearMonth = ym,
@@ -1740,13 +1741,7 @@ internal fun resolveEffectiveMonthProfile(
 internal fun resolveEffectiveHourlyOtRate(
     profile: UserProfile,
     monthSnapshot: MonthlySalarySettings?
-): Double {
-    return if (monthSnapshot != null && (monthSnapshot.hourlyOtRate > 0.0 || monthSnapshot.isCustomSalary || monthSnapshot.updatedAt > 0L)) {
-        monthSnapshot.hourlyOtRate
-    } else {
-        LaborLawCalculator.getHourlyOtRate(profile)
-    }
-}
+): Double = CalculationEngine.resolveEffectiveHourlyOtRate(profile, monthSnapshot)
 
 internal fun buildTargetUpdatedSnapshot(
     targetYm: String,
@@ -1763,32 +1758,25 @@ internal fun buildTargetUpdatedSnapshot(
         )
     }
     val isLocked = com.example.util.MonthLockPolicy.resolveIsMonthLocked(targetYm, null) && targetYm < currentCalendarYm
-    val otRate = LaborLawCalculator.getHourlyOtRate(baselineProfile)
-    val autoResult = if (!baselineProfile.isCustomSalary && baselineProfile.basicSalary > 0.0) {
-        LaborLawCalculator.calculateAutoAllowances(baselineProfile.basicSalary)
-    } else null
-    val allowances = if (autoResult != null) {
-        autoResult.houseRent + autoResult.medicalAllowance + autoResult.conveyanceAllowance + autoResult.foodAllowance
-    } else 0.0
-    val gross = if (baselineProfile.basicSalary > 0.0) baselineProfile.basicSalary + allowances else 0.0
+    val wage = CalculationEngine.computeSnapshotWageBreakdown(baselineProfile)
 
     return MonthlySalarySettings(
         yearMonth = targetYm,
-        basicSalary = baselineProfile.basicSalary,
-        houseRent = if (baselineProfile.isCustomSalary || baselineProfile.basicSalary <= 0.0) 0.0 else (autoResult?.houseRent ?: 0.0),
-        medicalAllowance = if (baselineProfile.isCustomSalary || baselineProfile.basicSalary <= 0.0) 0.0 else (autoResult?.medicalAllowance ?: 0.0),
-        conveyanceAllowance = if (baselineProfile.isCustomSalary || baselineProfile.basicSalary <= 0.0) 0.0 else (autoResult?.conveyanceAllowance ?: 0.0),
-        foodAllowance = if (baselineProfile.isCustomSalary || baselineProfile.basicSalary <= 0.0) 0.0 else (autoResult?.foodAllowance ?: 0.0),
-        grossSalary = gross,
-        hourlyOtRate = otRate,
-        customOtRate = baselineProfile.customOtRate,
+        basicSalary = wage.basicSalary,
+        houseRent = wage.houseRent,
+        medicalAllowance = wage.medicalAllowance,
+        conveyanceAllowance = wage.conveyanceAllowance,
+        foodAllowance = wage.foodAllowance,
+        grossSalary = wage.grossSalary,
+        hourlyOtRate = wage.hourlyOtRate,
+        customOtRate = wage.customOtRate,
         monthlyOtTargetHours = newTargetHours,
         attendanceBonus = baselineProfile.attendanceBonus,
         maxAbsentForBonus = baselineProfile.maxAbsentForBonus,
         maxLeaveForBonus = baselineProfile.maxLeaveForBonus,
         nightBillRate = baselineProfile.nightBillRate,
         tiffinBillRate = baselineProfile.tiffinBillRate,
-        isCustomSalary = baselineProfile.isCustomSalary,
+        isCustomSalary = wage.isCustomSalary,
         userName = baselineProfile.userName,
         companyName = baselineProfile.companyName,
         designation = baselineProfile.designation,
@@ -1807,32 +1795,25 @@ internal fun buildRunningMonthProfileUpdatedSnapshot(
     nowMillis: Long = System.currentTimeMillis()
 ): MonthlySalarySettings {
     val preservedTargetHours = existingRunningSnapshot?.monthlyOtTargetHours ?: updatedProfile.monthlyOtTargetHours
-    val otRate = LaborLawCalculator.getHourlyOtRate(updatedProfile)
-    val autoResult = if (!updatedProfile.isCustomSalary && updatedProfile.basicSalary > 0.0) {
-        LaborLawCalculator.calculateAutoAllowances(updatedProfile.basicSalary)
-    } else null
-    val allowances = if (autoResult != null) {
-        autoResult.houseRent + autoResult.medicalAllowance + autoResult.conveyanceAllowance + autoResult.foodAllowance
-    } else 0.0
-    val gross = if (updatedProfile.basicSalary > 0.0) updatedProfile.basicSalary + allowances else 0.0
+    val wage = CalculationEngine.computeSnapshotWageBreakdown(updatedProfile)
 
     return MonthlySalarySettings(
         yearMonth = currentCalendarYm,
-        basicSalary = updatedProfile.basicSalary,
-        houseRent = if (updatedProfile.isCustomSalary || updatedProfile.basicSalary <= 0.0) 0.0 else (autoResult?.houseRent ?: 0.0),
-        medicalAllowance = if (updatedProfile.isCustomSalary || updatedProfile.basicSalary <= 0.0) 0.0 else (autoResult?.medicalAllowance ?: 0.0),
-        conveyanceAllowance = if (updatedProfile.isCustomSalary || updatedProfile.basicSalary <= 0.0) 0.0 else (autoResult?.conveyanceAllowance ?: 0.0),
-        foodAllowance = if (updatedProfile.isCustomSalary || updatedProfile.basicSalary <= 0.0) 0.0 else (autoResult?.foodAllowance ?: 0.0),
-        grossSalary = gross,
-        hourlyOtRate = otRate,
-        customOtRate = updatedProfile.customOtRate,
+        basicSalary = wage.basicSalary,
+        houseRent = wage.houseRent,
+        medicalAllowance = wage.medicalAllowance,
+        conveyanceAllowance = wage.conveyanceAllowance,
+        foodAllowance = wage.foodAllowance,
+        grossSalary = wage.grossSalary,
+        hourlyOtRate = wage.hourlyOtRate,
+        customOtRate = wage.customOtRate,
         monthlyOtTargetHours = preservedTargetHours,
         attendanceBonus = updatedProfile.attendanceBonus,
         maxAbsentForBonus = updatedProfile.maxAbsentForBonus,
         maxLeaveForBonus = updatedProfile.maxLeaveForBonus,
         nightBillRate = updatedProfile.nightBillRate,
         tiffinBillRate = updatedProfile.tiffinBillRate,
-        isCustomSalary = updatedProfile.isCustomSalary,
+        isCustomSalary = wage.isCustomSalary,
         userName = updatedProfile.userName,
         companyName = updatedProfile.companyName,
         designation = updatedProfile.designation,
@@ -1883,8 +1864,12 @@ internal fun computeMonthlySummary(
 
     for (rec in otList) {
         totalOtHours += rec.otHours
-        val itemRate = if (isRunningOrFutureMonth) otRate else (if (rec.hourlyRateSnapshot > 0.0) rec.hourlyRateSnapshot else otRate)
-        totalOtAmount += rec.otHours * itemRate
+        val itemRate = CalculationEngine.resolveRecordHourlyOtRate(
+            isRunningOrFutureMonth = isRunningOrFutureMonth,
+            monthHourlyOtRate = otRate,
+            recordHourlyRateSnapshot = rec.hourlyRateSnapshot
+        )
+        totalOtAmount += CalculationEngine.calculateOtAmount(rec.otHours, itemRate)
         if (rec.hasNightBill) nightBillCount++
         if (rec.hasTiffinBill) tiffinBillCount++
     }
@@ -1892,8 +1877,8 @@ internal fun computeMonthlySummary(
     val effectiveNightRate = if (hasSnapshot) monthSnapshot!!.nightBillRate else profile.nightBillRate
     val effectiveTiffinRate = if (hasSnapshot) monthSnapshot!!.tiffinBillRate else profile.tiffinBillRate
 
-    val nightBillTotal = nightBillCount * effectiveNightRate
-    val tiffinBillTotal = tiffinBillCount * effectiveTiffinRate
+    val nightBillTotal = CalculationEngine.calculateBillTotal(nightBillCount, effectiveNightRate)
+    val tiffinBillTotal = CalculationEngine.calculateBillTotal(tiffinBillCount, effectiveTiffinRate)
 
     var totalPieceAmount = 0.0
     for (p in pieceList) {
@@ -1910,39 +1895,26 @@ internal fun computeMonthlySummary(
     val leaveDays = attendanceCounts.leaveDays
     val absentDays = attendanceCounts.absentDays
 
-    val effHouseRent: Double
-    val effMedical: Double
-    val effConveyance: Double
-    val effFood: Double
-
-    val allowances = if (baseBasic <= 0.0 || isCustom) {
-        effHouseRent = 0.0
-        effMedical = 0.0
-        effConveyance = 0.0
-        effFood = 0.0
-        0.0
-    } else if (hasSnapshot && monthSnapshot!!.houseRent > 0.0) {
-        effHouseRent = monthSnapshot.houseRent
-        effMedical = monthSnapshot.medicalAllowance
-        effConveyance = monthSnapshot.conveyanceAllowance
-        effFood = monthSnapshot.foodAllowance
-        effHouseRent + effMedical + effConveyance + effFood
-    } else {
-        val auto = LaborLawCalculator.calculateAutoAllowances(baseBasic)
-        effHouseRent = auto.houseRent
-        effMedical = auto.medicalAllowance
-        effConveyance = auto.conveyanceAllowance
-        effFood = auto.foodAllowance
-        effHouseRent + effMedical + effConveyance + effFood
-    }
-
-    val grossSalary = if (hasSnapshot && monthSnapshot!!.grossSalary > 0.0) {
-        monthSnapshot.grossSalary
-    } else if (baseBasic > 0.0) {
-        baseBasic + allowances
-    } else {
-        0.0
-    }
+    val monthlyAllowances = CalculationEngine.resolveMonthlyAllowances(
+        baseBasic = baseBasic,
+        isCustomSalary = isCustom,
+        monthSnapshot = monthSnapshot
+    )
+    val effHouseRent = monthlyAllowances.houseRent
+    val effMedical = monthlyAllowances.medicalAllowance
+    val effConveyance = monthlyAllowances.conveyanceAllowance
+    val effFood = monthlyAllowances.foodAllowance
+    val allowances = CalculationEngine.sumAllowances(
+        houseRent = effHouseRent,
+        medicalAllowance = effMedical,
+        conveyanceAllowance = effConveyance,
+        foodAllowance = effFood
+    )
+    val grossSalary = CalculationEngine.resolveMonthlyGrossSalary(
+        baseBasic = baseBasic,
+        allowancesTotal = allowances,
+        monthSnapshot = monthSnapshot
+    )
 
     val snapshotHasAnyIdentity = hasSnapshot && (
         monthSnapshot!!.userName.isNotBlank() ||
@@ -1960,23 +1932,24 @@ internal fun computeMonthlySummary(
     val allowedAbsents = if (hasSnapshot) monthSnapshot!!.maxAbsentForBonus else profile.maxAbsentForBonus
     val allowedLeaves = if (hasSnapshot) monthSnapshot!!.maxLeaveForBonus else profile.maxLeaveForBonus
     val bonusRate = if (hasSnapshot) monthSnapshot!!.attendanceBonus else profile.attendanceBonus
-    val isAbsentPenalty = absentDays > allowedAbsents
-    val isLeavePenalty = allowedLeaves != null && leaveDays > allowedLeaves
-    val isBonusCancelledDueToAbsent = (baseBasic > 0.0 && bonusRate > 0.0) && isAbsentPenalty
-    val isBonusCancelledDueToLeave = (baseBasic > 0.0 && bonusRate > 0.0) && isLeavePenalty
-    val attendanceBonus = if (baseBasic > 0.0 && !isAbsentPenalty && !isLeavePenalty) bonusRate else 0.0
+    val bonusEval = CalculationEngine.evaluateAttendanceBonus(
+        baseBasic = baseBasic,
+        bonusRate = bonusRate,
+        absentDays = absentDays,
+        allowedAbsents = allowedAbsents,
+        leaveDays = leaveDays,
+        allowedLeaves = allowedLeaves
+    )
+    val isBonusCancelledDueToAbsent = bonusEval.isCancelledDueToAbsent
+    val isBonusCancelledDueToLeave = bonusEval.isCancelledDueToLeave
+    val attendanceBonus = bonusEval.effectiveBonus
 
-    // Labor law absent deduction: calculated from month's basic salary (Basic / 30)
-    val dailyAbsentRate = if (baseBasic > 0.0) baseBasic / 30.0 else 0.0
-    val absentDeduction = if (dailyAbsentRate > 0.0 && absentDays > 0) {
-        dailyAbsentRate * absentDays
-    } else {
-        0.0
-    }
+    val dailyAbsentRate = CalculationEngine.calculateDailyBasicWage(baseBasic)
+    val absentDeduction = CalculationEngine.calculateAbsentDeduction(dailyAbsentRate, absentDays)
 
     val advanceDeduction = deductionList.filter { it.type == "ADVANCE" }.sumOf { it.amount }
     val aponBazarDeduction = deductionList.filter { it.type == "APON_BAZAR" }.sumOf { it.amount }
-    val festivalBonus = com.example.util.FestivalBonusCalculator.calculateBonusAmount(
+    val festivalBonus = CalculationEngine.calculateFestivalBonusAmount(
         entry = festivalBonusEntry,
         basicSalary = baseBasic,
         grossSalary = grossSalary
@@ -1985,9 +1958,18 @@ internal fun computeMonthlySummary(
         festivalBonusEntry.bonusType.code
     } else ""
 
-    val totalEstimatedEarnings = (grossSalary - absentDeduction).coerceAtLeast(0.0) +
-        totalOtAmount + nightBillTotal + tiffinBillTotal + totalPieceAmount + attendanceBonus + festivalBonus -
-        advanceDeduction - aponBazarDeduction
+    val totalEstimatedEarnings = CalculationEngine.calculateMonthlyNetEstimatedEarnings(
+        grossSalary = grossSalary,
+        absentDeduction = absentDeduction,
+        totalOtAmount = totalOtAmount,
+        nightBillTotal = nightBillTotal,
+        tiffinBillTotal = tiffinBillTotal,
+        totalPieceAmount = totalPieceAmount,
+        attendanceBonus = attendanceBonus,
+        festivalBonus = festivalBonus,
+        advanceDeduction = advanceDeduction,
+        aponBazarDeduction = aponBazarDeduction
+    )
 
     val targetHours = if (hasSnapshot) monthSnapshot!!.monthlyOtTargetHours else profile.monthlyOtTargetHours
     val progress = if (targetHours > 0) (totalOtHours / targetHours).coerceIn(0.0, 1.0).toFloat() else 0f
@@ -2135,66 +2117,24 @@ fun calculateTargetBreakdown(
     currentOtHours: Double,
     totalOtAmount: Double,
     hourlyOtRate: Double
-): TargetBreakdown {
-    val safeOtHours = currentOtHours.coerceAtLeast(0.0)
-    val safeTotalAmount = totalOtAmount.coerceAtLeast(0.0)
-    if (targetHours <= 0.0) {
-        return TargetBreakdown(
-            isTargetCompleted = false,
-            remainingTargetHours = 0.0,
-            targetAchievedHours = safeOtHours,
-            targetAchievedAmount = safeTotalAmount,
-            extraOtHoursBeyondTarget = 0.0,
-            extraOtAmountBeyondTarget = 0.0
-        )
-    }
-    val eps = 1e-6
-    val isCompleted = (targetHours - safeOtHours) <= eps
-    if (!isCompleted) {
-        val remaining = (targetHours - safeOtHours).coerceAtLeast(0.0)
-        return TargetBreakdown(
-            isTargetCompleted = false,
-            remainingTargetHours = if (remaining <= eps) 0.0 else remaining,
-            targetAchievedHours = safeOtHours,
-            targetAchievedAmount = safeTotalAmount,
-            extraOtHoursBeyondTarget = 0.0,
-            extraOtAmountBeyondTarget = 0.0
-        )
-    }
-    val cappedTargetAmount = if (hourlyOtRate > 0.0) {
-        minOf(targetHours * hourlyOtRate, safeTotalAmount)
-    } else {
-        0.0
-    }
-    val rawExtraHours = (safeOtHours - targetHours).coerceAtLeast(0.0)
-    val extraHours = if (rawExtraHours <= eps) 0.0 else rawExtraHours
-    val rawExtraAmount = if (extraHours > 0.0) {
-        (safeTotalAmount - cappedTargetAmount).coerceAtLeast(0.0)
-    } else {
-        0.0
-    }
-    val extraAmount = if (rawExtraAmount <= eps) 0.0 else rawExtraAmount
-    return TargetBreakdown(
-        isTargetCompleted = true,
-        remainingTargetHours = 0.0,
-        targetAchievedHours = targetHours,
-        targetAchievedAmount = cappedTargetAmount,
-        extraOtHoursBeyondTarget = extraHours,
-        extraOtAmountBeyondTarget = extraAmount
-    )
-}
+): TargetBreakdown = CalculationEngine.calculateTargetBreakdown(
+    targetHours = targetHours,
+    currentOtHours = currentOtHours,
+    totalOtAmount = totalOtAmount,
+    hourlyOtRate = hourlyOtRate
+)
 
 fun calculateProjectedTotalAtTarget(
     totalEstimatedEarnings: Double,
     targetHours: Double,
     currentOtHours: Double,
     hourlyOtRate: Double
-): Double {
-    if (targetHours <= 0.0) return totalEstimatedEarnings
-    val remainingHours = (targetHours - currentOtHours).coerceAtLeast(0.0)
-    val remainingOtEarnings = if (hourlyOtRate > 0.0) remainingHours * hourlyOtRate else 0.0
-    return totalEstimatedEarnings + remainingOtEarnings
-}
+): Double = CalculationEngine.calculateProjectedTotalAtTarget(
+    totalEstimatedEarnings = totalEstimatedEarnings,
+    targetHours = targetHours,
+    currentOtHours = currentOtHours,
+    hourlyOtRate = hourlyOtRate
+)
 
 suspend fun executeGuardedSignOut(
     isBn: Boolean,
@@ -2302,7 +2242,7 @@ internal fun buildIncrementUpdatedProfile(
             customOtRate = safeOt
         )
     } else {
-        val auto = LaborLawCalculator.calculateAutoAllowances(safeBasic)
+        val auto = CalculationEngine.calculateAutoAllowances(safeBasic)
         current.copy(
             basicSalary = auto.basicSalary,
             houseRent = auto.houseRent,

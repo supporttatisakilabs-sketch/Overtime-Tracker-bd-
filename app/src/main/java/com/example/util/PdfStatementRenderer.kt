@@ -687,18 +687,19 @@ internal object PdfStatementRenderer {
                 }
 
                 // 3. OT Hours & 4. Amount cells
-                val rate = if (isRunningMonth) {
-                    summary.hourlyOtRate
-                } else {
-                    if (record.hourlyRateSnapshot > 0.0) record.hourlyRateSnapshot else summary.hourlyOtRate
-                }
-                val rowOtAmount = if (isAbsent || ((isLeaveOrOff || isZeroOtHoliday) && record.otHours <= 0.0)) {
-                    0.0
-                } else if (rate > 0.0) {
-                    record.otHours * rate
-                } else {
-                    record.calculatedAmount
-                }
+                val rate = com.example.util.calculation.CalculationEngine.resolveRecordHourlyOtRate(
+                    isRunningOrFutureMonth = isRunningMonth,
+                    monthHourlyOtRate = summary.hourlyOtRate,
+                    recordHourlyRateSnapshot = record.hourlyRateSnapshot
+                )
+                val rowOtAmount = com.example.util.calculation.CalculationEngine.calculateStatementRowOtAmount(
+                    isAbsent = isAbsent,
+                    isLeaveOrOff = isLeaveOrOff,
+                    isZeroOtHoliday = isZeroOtHoliday,
+                    otHours = record.otHours,
+                    rate = rate,
+                    fallbackCalculatedAmount = record.calculatedAmount
+                )
 
                 if (!isAbsent && !isLeaveOrOff && !isZeroOtHoliday) {
                     computedOtHoursSum += record.otHours

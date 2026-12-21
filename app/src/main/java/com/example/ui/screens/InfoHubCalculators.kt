@@ -95,13 +95,13 @@ fun QuickOtCalculatorSection(
 
     val allowanceResult = remember(parsedSalary, isGrossMode) {
         if (isGrossMode) {
-            LaborLawCalculator.calculateFromGrossSalary(parsedSalary)
+            com.example.util.calculation.CalculationEngine.calculateFromGrossSalary(parsedSalary)
         } else {
-            LaborLawCalculator.calculateAutoAllowances(parsedSalary)
+            com.example.util.calculation.CalculationEngine.calculateAutoAllowances(parsedSalary)
         }
     }
     val otTotal = remember(parsedHours, allowanceResult.otHourlyRate) {
-        LaborLawCalculator.calculateOtAmount(parsedHours, allowanceResult.otHourlyRate)
+        com.example.util.calculation.CalculationEngine.calculateOtAmount(parsedHours, allowanceResult.otHourlyRate)
     }
     val grandTotal = allowanceResult.grossSalary + otTotal
 
@@ -517,7 +517,11 @@ fun PaySlipAndServiceSection(
                                 summary.attendanceBonus
                             }
                             slipBonusInput = LaborLawCalculator.formatEditableNumber(bonus)
-                            val totalDed = summary.absentDeduction + summary.advanceDeduction + summary.aponBazarDeduction
+                            val totalDed = com.example.util.calculation.CalculationEngine.calculateRawTotalDeductions(
+                                absentDeduction = summary.absentDeduction,
+                                advanceDeduction = summary.advanceDeduction,
+                                aponBazarDeduction = summary.aponBazarDeduction
+                            )
                             slipDeductionsInput = LaborLawCalculator.formatEditableNumber(totalDed)
                             if (bonus > 0.0 || totalDed > 0.0) {
                                 showOptionalAdjustments = true

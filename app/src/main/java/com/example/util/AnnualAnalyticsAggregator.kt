@@ -118,13 +118,17 @@ object AnnualAnalyticsAggregator {
                 val workDays = otList.count {
                     it.shiftType != "ABSENT" && it.shiftType != "LEAVE"
                 }
-                val extrasAndBonuses = summary.nightBillTotal +
-                    summary.tiffinBillTotal +
-                    summary.attendanceBonus +
-                    summary.festivalBonus
-                val totalDeductions = summary.absentDeduction +
-                    summary.advanceDeduction +
-                    summary.aponBazarDeduction
+                val extrasAndBonuses = com.example.util.calculation.CalculationEngine.calculateAnnualExtrasAndBonuses(
+                    nightBillTotal = summary.nightBillTotal,
+                    tiffinBillTotal = summary.tiffinBillTotal,
+                    attendanceBonus = summary.attendanceBonus,
+                    festivalBonus = summary.festivalBonus
+                )
+                val totalDeductions = com.example.util.calculation.CalculationEngine.calculateRawTotalDeductions(
+                    absentDeduction = summary.absentDeduction,
+                    advanceDeduction = summary.advanceDeduction,
+                    aponBazarDeduction = summary.aponBazarDeduction
+                )
                 AnnualMonthMetric(
                     monthNumber = monthNum,
                     yearMonth = ym,
@@ -143,10 +147,8 @@ object AnnualAnalyticsAggregator {
         }
     }
 
-    fun computeMomChangePercent(currentValue: Double, previousValue: Double?): Double? {
-        if (previousValue == null || previousValue <= 0.0) return null
-        return ((currentValue - previousValue) / previousValue) * 100.0
-    }
+    fun computeMomChangePercent(currentValue: Double, previousValue: Double?): Double? =
+        com.example.util.calculation.CalculationEngine.calculateMomChangePercent(currentValue, previousValue)
 
     fun getMomChangeForMonth(
         metrics: List<AnnualMonthMetric>,
@@ -192,17 +194,15 @@ object AnnualAnalyticsAggregator {
             computeMomChangePercent(latestActive.totalIncome, prevForLatest?.totalIncome)
         } else null
 
-        val safeGoal = annualGoalAmount.coerceAtLeast(0.0)
-        val goalFraction = if (safeGoal > 0.0) {
-            (totalIncome / safeGoal).coerceIn(0.0, 1.0).toFloat()
-        } else 0f
-        val goalPct = if (safeGoal > 0.0) {
-            (totalIncome / safeGoal) * 100.0
-        } else 0.0
-        val goalRemaining = if (safeGoal > 0.0) {
-            (safeGoal - totalIncome).coerceAtLeast(0.0)
-        } else 0.0
-        val goalReached = safeGoal > 0.0 && totalIncome >= safeGoal
+        val goalMetrics = com.example.util.calculation.CalculationEngine.calculateGoalMetrics(
+            totalIncome = totalIncome,
+            annualGoalAmount = annualGoalAmount
+        )
+        val safeGoal = goalMetrics.goalAmount
+        val goalFraction = goalMetrics.goalProgressFraction
+        val goalPct = goalMetrics.goalPercent
+        val goalRemaining = goalMetrics.goalRemainingAmount
+        val goalReached = goalMetrics.isGoalReached
 
         return AnnualSummaryInsights(
             activeMonthsCount = activeCount,

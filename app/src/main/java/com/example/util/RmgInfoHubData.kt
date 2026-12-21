@@ -122,7 +122,7 @@ object RmgInfoCatalog {
         @StringRes rolesRes: Int,
         basic: Double
     ): RmgGradeInfo {
-        val calc = LaborLawCalculator.calculateAutoAllowances(basic)
+        val calc = com.example.util.calculation.CalculationEngine.calculateAutoAllowances(basic)
         return RmgGradeInfo(
             gradeNumber = number,
             titleRes = titleRes,
@@ -208,123 +208,30 @@ object InfoHubCalculator {
         paidOtAmount: Double,
         paidNetSalary: Double,
         customOtRate: Double? = null
-    ): PaySlipComparisonResult {
-        val safeBasic = basicSalary.coerceAtLeast(0.0)
-        val safeHours = otHours.coerceAtLeast(0.0)
-        val safeBonus = bonusAmount.coerceAtLeast(0.0)
-        val safeDeductions = deductionsAmount.coerceAtLeast(0.0)
-        val resolvedGross = if (grossSalary > 0.0) {
-            grossSalary
-        } else if (safeBasic > 0.0) {
-            LaborLawCalculator.calculateAutoAllowances(safeBasic).grossSalary
-        } else {
-            0.0
-        }
+    ): PaySlipComparisonResult = com.example.util.calculation.CalculationEngine.comparePaySlip(
+        basicSalary = basicSalary,
+        grossSalary = grossSalary,
+        otHours = otHours,
+        bonusAmount = bonusAmount,
+        deductionsAmount = deductionsAmount,
+        paidOtAmount = paidOtAmount,
+        paidNetSalary = paidNetSalary,
+        customOtRate = customOtRate
+    )
 
-        val hourlyOtRate = if (customOtRate != null && customOtRate > 0.0) {
-            customOtRate
-        } else if (safeBasic > 0.0) {
-            (safeBasic / LaborLawCalculator.STANDARD_MONTHLY_HOURS) * 2.0
-        } else {
-            0.0
-        }
-
-        val expectedOt = hourlyOtRate * safeHours
-        val expectedNet = (resolvedGross + expectedOt + safeBonus - safeDeductions).coerceAtLeast(0.0)
-
-        if (resolvedGross <= 0.0 && expectedOt <= 0.0 && paidNetSalary <= 0.0 && paidOtAmount <= 0.0) {
-            return PaySlipComparisonResult(
-                expectedHourlyOtRate = hourlyOtRate,
-                expectedOtAmount = 0.0,
-                expectedGross = 0.0,
-                expectedNetPayable = 0.0,
-                paidNetAmount = 0.0,
-                differenceAmount = 0.0,
-                otDifferenceAmount = 0.0,
-                status = PaySlipMatchStatus.EMPTY
-            )
-        }
-
-        val otDiff = if (paidOtAmount > 0.0) paidOtAmount - expectedOt else 0.0
-        val effectivePaidNet = if (paidNetSalary > 0.0) {
-            paidNetSalary
-        } else if (paidOtAmount > 0.0) {
-            (resolvedGross + paidOtAmount + safeBonus - safeDeductions).coerceAtLeast(0.0)
-        } else {
-            0.0
-        }
-
-        val diff = if (effectivePaidNet > 0.0) effectivePaidNet - expectedNet else 0.0
-        val status = when {
-            effectivePaidNet <= 0.0 && paidOtAmount <= 0.0 -> PaySlipMatchStatus.EMPTY
-            abs(diff) <= 5.0 -> PaySlipMatchStatus.MATCH
-            diff < 0.0 -> PaySlipMatchStatus.UNDERPAID
-            else -> PaySlipMatchStatus.OVERPAID
-        }
-
-        return PaySlipComparisonResult(
-            expectedHourlyOtRate = hourlyOtRate,
-            expectedOtAmount = expectedOt,
-            expectedGross = resolvedGross,
-            expectedNetPayable = expectedNet,
-            paidNetAmount = effectivePaidNet,
-            differenceAmount = diff,
-            otDifferenceAmount = otDiff,
-            status = status
-        )
-    }
-
-    /**
-     * Bangladesh Labour Act 2006 (Sections 26 & 27):
-     * - Resignation: 5 to <10 completed years = 14 days basic wages per year; >=10 years = 30 days basic wages per year; <5 years = 0.
-     * - Termination by Employer / Retrenchment (>=1 completed year): 30 days basic wages per year.
-     * - Earned Leave Encashment: remaining EL days * (daily wage based on gross / 30).
-     */
     fun calculateServiceBenefit(
         basicSalary: Double,
         grossSalary: Double,
         completedYears: Int,
         earnedLeaveDays: Double,
         separationType: SeparationType
-    ): ServiceBenefitResult {
-        val safeBasic = basicSalary.coerceAtLeast(0.0)
-        val resolvedGross = if (grossSalary > 0.0) {
-            grossSalary
-        } else if (safeBasic > 0.0) {
-            LaborLawCalculator.calculateAutoAllowances(safeBasic).grossSalary
-        } else {
-            0.0
-        }
-        val safeYears = completedYears.coerceAtLeast(0)
-        val safeElDays = earnedLeaveDays.coerceAtLeast(0.0)
-
-        val dailyBasic = safeBasic / 30.0
-        val dailyGross = resolvedGross / 30.0
-
-        val daysPerYear = when (separationType) {
-            SeparationType.RESIGNATION -> when {
-                safeYears >= 10 -> 30
-                safeYears >= 5 -> 14
-                else -> 0
-            }
-            SeparationType.TERMINATION -> if (safeYears >= 1) 30 else 0
-        }
-
-        val serviceBenefit = dailyBasic * daysPerYear * safeYears
-        val elEncashment = dailyGross * safeElDays
-        val total = serviceBenefit + elEncashment
-        val noticeDays = if (separationType == SeparationType.RESIGNATION) 60 else 30
-
-        return ServiceBenefitResult(
-            dailyBasicRate = dailyBasic,
-            dailyGrossRate = dailyGross,
-            benefitDaysPerYear = daysPerYear,
-            serviceBenefitAmount = serviceBenefit,
-            earnedLeaveEncashment = elEncashment,
-            totalEstimatedReceivable = total,
-            noticePeriodDays = noticeDays
-        )
-    }
+    ): ServiceBenefitResult = com.example.util.calculation.CalculationEngine.calculateServiceBenefit(
+        basicSalary = basicSalary,
+        grossSalary = grossSalary,
+        completedYears = completedYears,
+        earnedLeaveDays = earnedLeaveDays,
+        separationType = separationType
+    )
 
     fun matchesLaborLawSearch(
         searchableChunks: List<String>,

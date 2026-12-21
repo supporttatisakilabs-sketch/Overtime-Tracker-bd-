@@ -1,97 +1,35 @@
 package com.example.util
 
 import com.example.data.model.UserProfile
+import com.example.util.calculation.CalculationEngine
+import com.example.util.calculation.WagePolicy
 import java.text.DecimalFormat
 import java.util.Locale
 
+/**
+ * Backward-compatible facade preserving formatting/parsing helpers and delegating
+ * ALL financial formulas directly to [CalculationEngine] (SSOT).
+ */
 object LaborLawCalculator {
 
-    const val STANDARD_MONTHLY_HOURS = 208.0 // 26 days * 8 hours
-    const val HOUSE_RENT_RATE = 0.50
-    const val STANDARD_MEDICAL_ALLOWANCE = 1000.0
-    const val STANDARD_CONVEYANCE_ALLOWANCE = 730.0
-    const val STANDARD_FOOD_ALLOWANCE = 1500.0
-    const val STANDARD_FIXED_ALLOWANCES =
-        STANDARD_MEDICAL_ALLOWANCE + STANDARD_CONVEYANCE_ALLOWANCE + STANDARD_FOOD_ALLOWANCE // 3230.0
+    const val STANDARD_MONTHLY_HOURS = WagePolicy.STANDARD_MONTHLY_HOURS
+    const val HOUSE_RENT_RATE = WagePolicy.HOUSE_RENT_RATE
+    const val STANDARD_MEDICAL_ALLOWANCE = WagePolicy.STANDARD_MEDICAL_ALLOWANCE
+    const val STANDARD_CONVEYANCE_ALLOWANCE = WagePolicy.STANDARD_CONVEYANCE_ALLOWANCE
+    const val STANDARD_FOOD_ALLOWANCE = WagePolicy.STANDARD_FOOD_ALLOWANCE
+    const val STANDARD_FIXED_ALLOWANCES = WagePolicy.STANDARD_FIXED_ALLOWANCES
 
-    /**
-     * Calculate hourly overtime rate according to Bangladesh Labor Act 2006 (Section 108)
-     * Regular hourly rate = Basic / 208
-     * Overtime hourly rate = (Basic / 208) * 2 = Basic / 104
-     */
-    fun getHourlyOtRate(profile: UserProfile): Double {
-        return if (profile.isCustomSalary) {
-            if (profile.customOtRate > 0.0) profile.customOtRate else 0.0
-        } else {
-            (profile.basicSalary / STANDARD_MONTHLY_HOURS) * 2.0
-        }
-    }
+    fun getHourlyOtRate(profile: UserProfile): Double =
+        CalculationEngine.getHourlyOtRate(profile)
 
-    /**
-     * Standard RMG minimum wage gazette breakdown from Basic Salary (Draft 2026).
-     * All allowances appear only when basicSalary > 0.0; empty/zero input yields 0.0.
-     */
-    fun calculateAutoAllowances(basicSalary: Double): AutoAllowanceResult {
-        if (basicSalary <= 0.0) {
-            return AutoAllowanceResult(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
-        }
-        val houseRent = basicSalary * HOUSE_RENT_RATE
-        val medical = STANDARD_MEDICAL_ALLOWANCE
-        val conveyance = STANDARD_CONVEYANCE_ALLOWANCE
-        val food = STANDARD_FOOD_ALLOWANCE
-        val gross = basicSalary + houseRent + medical + conveyance + food
-        val otRate = (basicSalary / STANDARD_MONTHLY_HOURS) * 2.0
+    fun calculateAutoAllowances(basicSalary: Double): AutoAllowanceResult =
+        CalculationEngine.calculateAutoAllowances(basicSalary)
 
-        return AutoAllowanceResult(
-            basicSalary = basicSalary,
-            houseRent = houseRent,
-            medicalAllowance = medical,
-            conveyanceAllowance = conveyance,
-            foodAllowance = food,
-            grossSalary = gross,
-            otHourlyRate = otRate
-        )
-    }
+    fun calculateFromGrossSalary(grossSalary: Double): AutoAllowanceResult =
+        CalculationEngine.calculateFromGrossSalary(grossSalary)
 
-    /**
-     * Standard RMG minimum wage gazette breakdown from Gross Salary (Draft 2026):
-     * Fixed Allowances = Medical (1000) + Conveyance (730) + Food (1500) = 3230
-     * Gross = Basic + (Basic * 0.50) + 3230 = 1.5 * Basic + 3230
-     * Basic = (Gross - 3230) / 1.5
-     */
-    fun calculateFromGrossSalary(grossSalary: Double): AutoAllowanceResult {
-        if (grossSalary <= 0.0) {
-            return AutoAllowanceResult(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
-        }
-        val fixedAllowances = STANDARD_FIXED_ALLOWANCES
-        val basic = if (grossSalary > fixedAllowances) {
-            (grossSalary - fixedAllowances) / 1.5
-        } else {
-            grossSalary / 1.5
-        }
-        val houseRent = basic * HOUSE_RENT_RATE
-        val medical = STANDARD_MEDICAL_ALLOWANCE
-        val conveyance = STANDARD_CONVEYANCE_ALLOWANCE
-        val food = STANDARD_FOOD_ALLOWANCE
-        val otRate = (basic / STANDARD_MONTHLY_HOURS) * 2.0
-
-        return AutoAllowanceResult(
-            basicSalary = basic,
-            houseRent = houseRent,
-            medicalAllowance = medical,
-            conveyanceAllowance = conveyance,
-            foodAllowance = food,
-            grossSalary = grossSalary,
-            otHourlyRate = otRate
-        )
-    }
-
-    /**
-     * Calculate OT amount for given hours and rate
-     */
-    fun calculateOtAmount(hours: Double, hourlyRate: Double): Double {
-        return hours * hourlyRate
-    }
+    fun calculateOtAmount(hours: Double, hourlyRate: Double): Double =
+        CalculationEngine.calculateOtAmount(hours, hourlyRate)
 
     /**
      * Format number to Bengali or English string with currency symbol

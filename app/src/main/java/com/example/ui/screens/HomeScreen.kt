@@ -996,7 +996,11 @@ fun HomeScreen(
                             val isPastMonthTarget = selectedMonth < currentCalendarYm
                             val projectedTotal = summary.projectedTotalAtTarget
                             val isNegativeProjected = projectedTotal < 0.0
-                            val totalDeductions = summary.advanceDeduction + summary.aponBazarDeduction + summary.absentDeduction
+                            val totalDeductions = com.example.util.calculation.CalculationEngine.calculateRawTotalDeductions(
+                                absentDeduction = summary.absentDeduction,
+                                advanceDeduction = summary.advanceDeduction,
+                                aponBazarDeduction = summary.aponBazarDeduction
+                            )
                             val isBonusCancelled = summary.isBonusCancelledDueToAbsent || summary.isBonusCancelledDueToLeave
 
                             val projectedBgColor = when {
@@ -1333,8 +1337,18 @@ fun HomeScreen(
 
             // Grouped Breakdown Cards: (1) Allowances & Extras, (2) Deductions & Advances
             item(key = "home_grouped_breakdown") {
-                val allowancesTotal = summary.attendanceBonus + summary.nightBillTotal + summary.tiffinBillTotal + summary.totalPieceAmount + summary.festivalBonus
-                val deductionsTotal = summary.advanceDeduction + summary.aponBazarDeduction + summary.absentDeduction
+                val allowancesTotal = com.example.util.calculation.CalculationEngine.calculateTotalAllowancesAndExtras(
+                    attendanceBonus = summary.attendanceBonus,
+                    nightBillTotal = summary.nightBillTotal,
+                    tiffinBillTotal = summary.tiffinBillTotal,
+                    totalPieceAmount = summary.totalPieceAmount,
+                    festivalBonus = summary.festivalBonus
+                )
+                val deductionsTotal = com.example.util.calculation.CalculationEngine.calculateRawTotalDeductions(
+                    absentDeduction = summary.absentDeduction,
+                    advanceDeduction = summary.advanceDeduction,
+                    aponBazarDeduction = summary.aponBazarDeduction
+                )
 
                 Column(verticalArrangement = Arrangement.spacedBy(spacing.sectionGap)) {
                     // Group 1: Allowances & Extras
@@ -1986,9 +2000,16 @@ fun HomeScreen(
                             } else {
                                 val currentCalendarYm = SimpleDateFormat("yyyy-MM", Locale.US).format(Date())
                                 val isRunningMonth = record.yearMonth >= currentCalendarYm
-                                val itemRate = if (isRunningMonth) summary.hourlyOtRate else (if (record.hourlyRateSnapshot > 0.0) record.hourlyRateSnapshot else summary.hourlyOtRate)
+                                val itemRate = com.example.util.calculation.CalculationEngine.resolveRecordHourlyOtRate(
+                                    isRunningOrFutureMonth = isRunningMonth,
+                                    monthHourlyOtRate = summary.hourlyOtRate,
+                                    recordHourlyRateSnapshot = record.hourlyRateSnapshot
+                                )
                                 AutoFitSingleLineText(
-                                    text = LaborLawCalculator.formatCurrency(record.otHours * itemRate, isBnDigits),
+                                    text = LaborLawCalculator.formatCurrency(
+                                        com.example.util.calculation.CalculationEngine.calculateOtAmount(record.otHours, itemRate),
+                                        isBnDigits
+                                    ),
                                     fontWeight = FontWeight.Bold,
                                     style = MaterialTheme.typography.titleSmall,
                                     maxFontSize = spacing.adaptiveSp(16f, 14f, 13f),

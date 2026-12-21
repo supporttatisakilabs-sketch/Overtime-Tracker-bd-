@@ -883,13 +883,19 @@ object GlobalSearchEngine {
                 "WEEKLY_OFF" -> lctx.getString(R.string.short_off)
                 else -> "${LaborLawCalculator.formatNumber(record.otHours, isBnDigits)} ${lctx.getString(R.string.hours_unit)}"
             }
-            val effectiveRate = if (record.hourlyRateSnapshot > 0.0) record.hourlyRateSnapshot else hourlyRateFallback
+            val effectiveRate = com.example.util.calculation.CalculationEngine.resolveSearchRecordOtRate(
+                recordHourlyRateSnapshot = record.hourlyRateSnapshot,
+                hourlyRateFallback = hourlyRateFallback
+            )
             val amountText = if (record.shiftType == "ABSENT") {
                 shiftLabel
             } else if (record.calculatedAmount > 0.0) {
                 LaborLawCalculator.formatCurrency(record.calculatedAmount, isBnDigits)
             } else {
-                LaborLawCalculator.formatCurrency(record.otHours * effectiveRate, isBnDigits)
+                LaborLawCalculator.formatCurrency(
+                    com.example.util.calculation.CalculationEngine.calculateOtAmount(record.otHours, effectiveRate),
+                    isBnDigits
+                )
             }
             val subPieces = buildList {
                 add(shiftLabel)

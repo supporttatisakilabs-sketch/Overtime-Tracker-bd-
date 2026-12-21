@@ -727,13 +727,12 @@ fun PersonalExpenseSummaryCard(
     modifier: Modifier = Modifier
 ) {
     val spacing = ResponsiveUtils.rememberAppSpacing()
-    val totalAmount = remember(expenses) { expenses.sumOf { it.amount } }
-    val remittanceTotal = remember(expenses) {
-        expenses.filter { it.category == "HOME_REMITTANCE" }.sumOf { it.amount }
+    val expenseBreakdown = remember(expenses) {
+        com.example.util.calculation.CalculationEngine.calculatePersonalExpenseBreakdown(expenses)
     }
-    val savingsTotal = remember(expenses) {
-        expenses.filter { it.category == "SAVINGS" }.sumOf { it.amount }
-    }
+    val totalAmount = expenseBreakdown.totalAmount
+    val remittanceTotal = expenseBreakdown.remittanceTotal
+    val savingsTotal = expenseBreakdown.savingsTotal
 
     Card(
         shape = RoundedCornerShape(spacing.cardRadius),
@@ -1398,16 +1397,13 @@ fun PaySlipPersonalBudgetCard(
     var expanded by rememberSaveable(collapsible) {
         mutableStateOf(!collapsible || initiallyExpanded)
     }
-    val remittance = remember(personalExpenses) {
-        personalExpenses.filter { it.category == "HOME_REMITTANCE" }.sumOf { it.amount }
+    val expenseBreakdown = remember(personalExpenses) {
+        com.example.util.calculation.CalculationEngine.calculatePersonalExpenseBreakdown(personalExpenses)
     }
-    val savings = remember(personalExpenses) {
-        personalExpenses.filter { it.category == "SAVINGS" }.sumOf { it.amount }
-    }
-    val living = remember(personalExpenses) {
-        personalExpenses.filter { it.category != "HOME_REMITTANCE" && it.category != "SAVINGS" }.sumOf { it.amount }
-    }
-    val remainingCash = factoryNetPay - remittance - savings - living
+    val remittance = expenseBreakdown.remittanceTotal
+    val savings = expenseBreakdown.savingsTotal
+    val living = expenseBreakdown.livingTotal
+    val remainingCash = com.example.util.calculation.CalculationEngine.calculateRemainingCash(factoryNetPay, expenseBreakdown)
 
     val isDark = androidx.compose.foundation.isSystemInDarkTheme()
     val cardBg = if (isDark) com.example.ui.theme.SlateCardDark else com.example.ui.theme.SlateCardLight

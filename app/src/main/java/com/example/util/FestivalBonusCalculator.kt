@@ -48,21 +48,11 @@ object FestivalBonusCalculator {
         entry: FestivalBonusEntry?,
         basicSalary: Double,
         grossSalary: Double
-    ): Double {
-        if (entry == null || !entry.isEnabled) return 0.0
-        if (entry.baseType == FestivalBonusBaseType.CUSTOM) {
-            return entry.customAmount.coerceAtLeast(0.0)
-        }
-        val base = when (entry.baseType) {
-            FestivalBonusBaseType.BASIC -> basicSalary.coerceAtLeast(0.0)
-            FestivalBonusBaseType.GROSS -> grossSalary.coerceAtLeast(0.0)
-            FestivalBonusBaseType.CUSTOM -> 0.0
-        }
-        if (base <= 0.0) return 0.0
-        val tenureFactor = entry.serviceMonths.coerceIn(0, 12) / 12.0
-        val rateFactor = entry.percentage.coerceIn(0, 200) / 100.0
-        return round(base * rateFactor * tenureFactor)
-    }
+    ): Double = com.example.util.calculation.CalculationEngine.calculateFestivalBonusAmount(
+        entry = entry,
+        basicSalary = basicSalary,
+        grossSalary = grossSalary
+    )
 }
 
 object FestivalBonusStore {

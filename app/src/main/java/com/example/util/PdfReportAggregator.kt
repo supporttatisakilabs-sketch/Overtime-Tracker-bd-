@@ -246,9 +246,7 @@ object PdfReportAggregator {
 
         val profileFallbackOtRate = when {
             effectiveFallbackSummary.hourlyOtRate > 0.0 -> effectiveFallbackSummary.hourlyOtRate
-            effectiveProfile.isCustomSalary && effectiveProfile.customOtRate > 0.0 -> effectiveProfile.customOtRate
-            effectiveProfile.basicSalary > 0.0 -> (effectiveProfile.basicSalary / LaborLawCalculator.STANDARD_MONTHLY_HOURS) * 2.0
-            else -> 0.0
+            else -> com.example.util.calculation.CalculationEngine.getHourlyOtRate(effectiveProfile)
         }
         val profileFallbackNightRate = if (effectiveFallbackSummary.effectiveNightRate > 0.0) {
             effectiveFallbackSummary.effectiveNightRate
@@ -262,10 +260,8 @@ object PdfReportAggregator {
         }
         val profileFallbackAbsentRate = if (effectiveFallbackSummary.dailyAbsentRate > 0.0) {
             effectiveFallbackSummary.dailyAbsentRate
-        } else if (effectiveProfile.basicSalary > 0.0) {
-            effectiveProfile.basicSalary / 30.0
         } else {
-            0.0
+            com.example.util.calculation.CalculationEngine.calculateDailyBasicWage(effectiveProfile.basicSalary)
         }
 
         rangeOt.forEach { rec ->
@@ -273,15 +269,16 @@ object PdfReportAggregator {
                 .take(7)
                 .ifBlank { rec.yearMonth }
             val snap = settingsByYm[recYm]
-            val monthOtRate = when {
-                rec.hourlyRateSnapshot > 0.0 -> rec.hourlyRateSnapshot
-                snap != null && snap.isCustomSalary && snap.customOtRate > 0.0 -> snap.customOtRate
-                snap != null && snap.hourlyOtRate > 0.0 -> snap.hourlyOtRate
-                snap != null && snap.basicSalary > 0.0 -> (snap.basicSalary / LaborLawCalculator.STANDARD_MONTHLY_HOURS) * 2.0
-                else -> profileFallbackOtRate
-            }
+            val monthOtRate = com.example.util.calculation.CalculationEngine.resolveDateRangeRecordOtRate(
+                recordHourlyRateSnapshot = rec.hourlyRateSnapshot,
+                monthSnapshot = snap,
+                profileFallbackRate = profileFallbackOtRate
+            )
             totalOtHours += rec.otHours.coerceAtLeast(0.0)
-            totalOtAmount += rec.otHours.coerceAtLeast(0.0) * monthOtRate
+            totalOtAmount += com.example.util.calculation.CalculationEngine.calculateOtAmount(
+                hours = rec.otHours.coerceAtLeast(0.0),
+                hourlyRate = monthOtRate
+            )
 
             if (rec.hasNightBill) {
                 nightBillCount += 1
@@ -300,11 +297,10 @@ object PdfReportAggregator {
                 "LEAVE" -> leaveDays += 1
                 "ABSENT" -> {
                     absentDays += 1
-                    absentDeduction += if (snap != null && snap.basicSalary > 0.0) {
-                        snap.basicSalary / 30.0
-                    } else {
-                        profileFallbackAbsentRate
-                    }
+                    absentDeduction += com.example.util.calculation.CalculationEngine.resolveAbsentDailyRateForMonth(
+                        monthSnapshot = snap,
+                        fallbackDailyRate = profileFallbackAbsentRate
+                    )
                 }
                 else -> regularDutyDays += 1
             }
@@ -319,15 +315,27 @@ object PdfReportAggregator {
             .filter { it.type.equals("APON_BAZAR", ignoreCase = true) }
             .sumOf { kotlin.math.abs(it.amount) }
 
-        val totalVariableEarnings = totalOtAmount + nightBillTotal + tiffinBillTotal + totalPieceAmount
-        val totalDeductions = absentDeduction + advanceDeduction + aponBazarDeduction
-        val netStatementTotal = totalVariableEarnings - totalDeductions
+        val totalVariableEarnings = com.example.util.calculation.CalculationEngine.calculateVariableEarnings(
+            totalOtAmount = totalOtAmount,
+            nightBillTotal = nightBillTotal,
+            tiffinBillTotal = tiffinBillTotal,
+            totalPieceAmount = totalPieceAmount
+        )
+        val totalDeductions = com.example.util.calculation.CalculationEngine.calculateRawTotalDeductions(
+            absentDeduction = absentDeduction,
+            advanceDeduction = advanceDeduction,
+            aponBazarDeduction = aponBazarDeduction
+        )
+        val netStatementTotal = com.example.util.calculation.CalculationEngine.calculateStatementNetTotal(
+            totalVariableEarnings = totalVariableEarnings,
+            totalDeductions = totalDeductions
+        )
         val totalDutyDays = regularDutyDays + dayShiftDays + nightShiftDays + holidayDutyDays
 
-        val effectiveAvgOtRate = if (totalOtHours > 0.0) totalOtAmount / totalOtHours else profileFallbackOtRate
-        val effectiveNightRate = if (nightBillCount > 0) nightBillTotal / nightBillCount else profileFallbackNightRate
-        val effectiveTiffinRate = if (tiffinBillCount > 0) tiffinBillTotal / tiffinBillCount else profileFallbackTiffinRate
-        val effectiveAbsentRate = if (absentDays > 0) absentDeduction / absentDays else profileFallbackAbsentRate
+        val effectiveAvgOtRate = com.example.util.calculation.CalculationEngine.calculateEffectiveAverageRate(totalOtAmount, totalOtHours, profileFallbackOtRate)
+        val effectiveNightRate = com.example.util.calculation.CalculationEngine.calculateEffectiveAverageRate(nightBillTotal, nightBillCount.toDouble(), profileFallbackNightRate)
+        val effectiveTiffinRate = com.example.util.calculation.CalculationEngine.calculateEffectiveAverageRate(tiffinBillTotal, tiffinBillCount.toDouble(), profileFallbackTiffinRate)
+        val effectiveAbsentRate = com.example.util.calculation.CalculationEngine.calculateEffectiveAverageRate(absentDeduction, absentDays.toDouble(), profileFallbackAbsentRate)
 
         val statementSummary = MonthlySummaryState(
             companyName = fallbackSummary.companyName.ifBlank { profile.companyName },

@@ -177,20 +177,13 @@ fun ProfileScreen(
 
     val autoResult = remember(profile.basicSalary, profile.isCustomSalary) {
         if (profile.isCustomSalary) {
-            LaborLawCalculator.calculateFromGrossSalary(0.0)
+            com.example.util.calculation.CalculationEngine.calculateFromGrossSalary(0.0)
         } else {
-            val gross = if (profile.basicSalary > 0.0) {
-                LaborLawCalculator.calculateAutoAllowances(profile.basicSalary).grossSalary
-            } else 0.0
-            LaborLawCalculator.calculateFromGrossSalary(gross)
+            com.example.util.calculation.CalculationEngine.calculateAutoAllowances(profile.basicSalary)
         }
     }
-    val displayGross = if (profile.isCustomSalary) profile.basicSalary else autoResult.grossSalary
-    val effectiveHourlyOtRate: Double? = if (profile.isCustomSalary) {
-        profile.customOtRate.takeIf { it > 0.0 }
-    } else {
-        autoResult.otHourlyRate.takeIf { it > 0.0 }
-    }
+    val displayGross = com.example.util.calculation.CalculationEngine.computeDisplayGross(profile)
+    val effectiveHourlyOtRate: Double? = com.example.util.calculation.CalculationEngine.getHourlyOtRate(profile).takeIf { it > 0.0 }
 
     Box(modifier = Modifier.fillMaxSize()) {
         LazyColumn(

@@ -102,8 +102,12 @@ fun OtListScreen(
 
     val totalHours = records.sumOf { it.otHours }
     val totalAmount = records.sumOf { record ->
-        val itemRate = if (isRunningMonth) hourlyRate else (if (record.hourlyRateSnapshot > 0.0) record.hourlyRateSnapshot else hourlyRate)
-        record.otHours * itemRate
+        val itemRate = com.example.util.calculation.CalculationEngine.resolveRecordHourlyOtRate(
+            isRunningOrFutureMonth = isRunningMonth,
+            monthHourlyOtRate = hourlyRate,
+            recordHourlyRateSnapshot = record.hourlyRateSnapshot
+        )
+        com.example.util.calculation.CalculationEngine.calculateOtAmount(record.otHours, itemRate)
     }
 
     Scaffold(
@@ -554,9 +558,16 @@ fun OtListScreen(
                                         color = MaterialTheme.colorScheme.error
                                     )
                                 } else {
-                                    val itemRate = if (isRunningMonth) hourlyRate else (if (record.hourlyRateSnapshot > 0.0) record.hourlyRateSnapshot else hourlyRate)
+                                    val itemRate = com.example.util.calculation.CalculationEngine.resolveRecordHourlyOtRate(
+                                        isRunningOrFutureMonth = isRunningMonth,
+                                        monthHourlyOtRate = hourlyRate,
+                                        recordHourlyRateSnapshot = record.hourlyRateSnapshot
+                                    )
                                     AutoFitSingleLineText(
-                                        text = LaborLawCalculator.formatCurrency(record.otHours * itemRate, isBnDigits),
+                                        text = LaborLawCalculator.formatCurrency(
+                                            com.example.util.calculation.CalculationEngine.calculateOtAmount(record.otHours, itemRate),
+                                            isBnDigits
+                                        ),
                                         fontWeight = FontWeight.Bold,
                                         style = MaterialTheme.typography.titleSmall,
                                         maxFontSize = spacing.adaptiveSp(16f, 14f, 13f),
