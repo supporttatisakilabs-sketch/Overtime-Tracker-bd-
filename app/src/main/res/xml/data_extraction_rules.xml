@@ -10,6 +10,7 @@
         <include domain="sharedpref" path="overtime_locale_prefs.xml" />
         <include domain="sharedpref" path="app_update_prefs.xml" />
         <include domain="sharedpref" path="app_customize_prefs.xml" />
+        <include domain="sharedpref" path="annual_analytics_prefs.xml" />
         <include domain="sharedpref" path="festival_bonus_store.xml" />
     </cloud-backup>
 
@@ -23,6 +24,7 @@
         <include domain="sharedpref" path="overtime_locale_prefs.xml" />
         <include domain="sharedpref" path="app_update_prefs.xml" />
         <include domain="sharedpref" path="app_customize_prefs.xml" />
+        <include domain="sharedpref" path="annual_analytics_prefs.xml" />
         <include domain="sharedpref" path="festival_bonus_store.xml" />
         <include domain="sharedpref" path="overtime_auth_prefs.xml" />
     </device-transfer>

@@ -2,9 +2,11 @@ package com.example
 
 import android.content.Context
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
@@ -752,7 +754,7 @@ class AppCustomizeAndOtListTest {
         composeTestRule.onNodeWithTag("app_customize_payday_mode_window")
             .performScrollTo()
             .assertIsDisplayed()
-        composeTestRule.onNodeWithTag("app_customize_payday_hidden_note")
+        composeTestRule.onNodeWithTag("app_customize_payday_hidden_note", useUnmergedTree = true)
             .performScrollTo()
             .assertIsDisplayed()
 
@@ -762,7 +764,7 @@ class AppCustomizeAndOtListTest {
         composeTestRule.waitForIdle()
 
         assertEquals(PaydayDisplayMode.FULL_MONTH, AppCustomizeManager.getPaydayDisplayMode(context))
-        assertTrue(composeTestRule.onAllNodesWithTag("app_customize_payday_hidden_note").fetchSemanticsNodes().isEmpty())
+        assertTrue(composeTestRule.onAllNodesWithTag("app_customize_payday_hidden_note", useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
     }
 
     @Test
@@ -1273,6 +1275,7 @@ class AppCustomizeAndOtListTest {
     }
 
     @Test
+    @Config(sdk = [36], qualifiers = "w411dp-h915dp")
     fun trashManagementDialog_rendersLiveHmsCountdownAcrossLocales_andAutoPurgesOnExpiry() {
         listOf("en", "bn", "hi", "ta", "ar").forEach { tag ->
             val lctx = LanguageManager.getLocalizedContext(context, tag)
@@ -1306,30 +1309,33 @@ class AppCustomizeAndOtListTest {
         var purgeCallCount = 0
         var trashList by mutableStateOf(listOf(activeItem, expiringItem))
 
+        val bnContext = LanguageManager.getLocalizedContext(context, "bn")
         composeTestRule.setContent {
-            MaterialTheme {
-                TrashManagementDialog(
-                    trashItems = trashList,
-                    effectiveLang = "bn",
-                    onRestore = {},
-                    onDeletePermanently = {},
-                    onClearAll = {},
-                    onPurgeExpired = {
-                        purgeCallCount++
-                        trashList = trashList.filterNot { it.id == 2L }
-                    },
-                    onDismiss = {},
-                    nowProvider = { fakeNow }
-                )
+            CompositionLocalProvider(LocalContext provides bnContext) {
+                MaterialTheme {
+                    TrashManagementDialog(
+                        trashItems = trashList,
+                        effectiveLang = "bn",
+                        onRestore = {},
+                        onDeletePermanently = {},
+                        onClearAll = {},
+                        onPurgeExpired = {
+                            purgeCallCount++
+                            trashList = trashList.filterNot { it.id == 2L }
+                        },
+                        onDismiss = {},
+                        nowProvider = { fakeNow }
+                    )
+                }
             }
         }
         composeTestRule.waitForIdle()
 
         // Both cards initially show live HH:MM:SS in Bengali digits
-        composeTestRule.onNodeWithTag("trash_countdown_1")
+        composeTestRule.onNodeWithTag("trash_countdown_1", useUnmergedTree = true)
             .assertIsDisplayed()
             .assertTextContains("বাকি ২৩:৫৯:৪৫")
-        composeTestRule.onNodeWithTag("trash_countdown_2")
+        composeTestRule.onNodeWithTag("trash_countdown_2", useUnmergedTree = true)
             .assertIsDisplayed()
             .assertTextContains("বাকি ০০:০০:০২")
 
@@ -1339,10 +1345,10 @@ class AppCustomizeAndOtListTest {
         composeTestRule.waitForIdle()
 
         assertEquals(1, purgeCallCount)
-        composeTestRule.onNodeWithTag("trash_countdown_1")
+        composeTestRule.onNodeWithTag("trash_countdown_1", useUnmergedTree = true)
             .assertIsDisplayed()
             .assertTextContains("বাকি ২৩:৫৯:৪৩")
-        assertTrue(composeTestRule.onAllNodesWithTag("trash_countdown_2").fetchSemanticsNodes().isEmpty())
+        assertTrue(composeTestRule.onAllNodesWithTag("trash_countdown_2", useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
 
         // Expiring remaining item transitions cleanly to empty state
         trashList = listOf(
@@ -1350,10 +1356,11 @@ class AppCustomizeAndOtListTest {
         )
         composeTestRule.waitForIdle()
         assertEquals(2, purgeCallCount)
-        assertTrue(composeTestRule.onAllNodesWithTag("trash_countdown_1").fetchSemanticsNodes().isEmpty())
+        assertTrue(composeTestRule.onAllNodesWithTag("trash_countdown_1", useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
         assertTrue(
             composeTestRule.onAllNodesWithText(
-                LanguageManager.getLocalizedContext(context, "bn").getString(R.string.trash_empty_title)
+                bnContext.getString(R.string.trash_empty_title),
+                useUnmergedTree = true
             ).fetchSemanticsNodes().isNotEmpty()
         )
     }

@@ -771,7 +771,7 @@ class SilentAutoSignInStepTests {
             "-keep class com.example.data.auth.SilentSignInOutcome { *; }",
             "-keep class com.example.data.auth.SilentSignInOutcome\$* { *; }",
             "-keep class com.example.OvertimeApp { <init>(); public *; }",
-            "-keep class com.example.AppCheckInstaller { *; }"
+            "-keep class com.example.AppCheckInstaller { public *; }"
         )
         for (fragment in requiredFragments) {
             assertTrue("Missing ProGuard rule fragment: $fragment", rulesText.contains(fragment))

@@ -250,6 +250,10 @@ object GeneralInterstitialAdManager {
     }
 
     fun openAdInspector(context: Context, onResult: (String?) -> Unit) {
+        if (!BuildConfig.DEBUG) {
+            onResult(null)
+            return
+        }
         val activity = context.findActivity()
         if (activity == null) {
             onResult("Activity unavailable for Ad Inspector")

@@ -455,10 +455,11 @@ class Stage2CalculatorsAndSyncTest {
         assertNotNull("proguard-rules.pro must exist", proguardFile)
         val rules = proguardFile!!.readText()
 
-        // 1. Debug/verbose log stripping (keep Log.w/e intact)
+        // 1. Debug/verbose/info log stripping (keep Log.w/e intact)
         assertTrue(rules.contains("-assumenosideeffects class android.util.Log"))
         assertTrue(rules.contains("public static int v(...)"))
         assertTrue(rules.contains("public static int d(...)"))
+        assertTrue(rules.contains("public static int i(...)"))
         assertFalse(rules.contains("public static int e(...)"))
         assertFalse(rules.contains("public static int w(...)"))
 
@@ -467,11 +468,14 @@ class Stage2CalculatorsAndSyncTest {
             "Overly broad data.local.** wildcard should not expose Room DAO queries",
             rules.contains("-keep class com.example.data.local.** { *; }")
         )
-        assertTrue(rules.contains("@androidx.room.Database"))
+        assertFalse(
+            "Redundant data.model.** wildcard should be removed (entities are kept via @Entity)",
+            rules.contains("-keep class com.example.data.model.** { *; }")
+        )
+        assertTrue(rules.contains("-keep class * extends androidx.room.RoomDatabase"))
         assertTrue(rules.contains("@androidx.room.Entity"))
         assertTrue(rules.contains("@androidx.room.Dao"))
         assertTrue(rules.contains("@androidx.room.TypeConverter"))
-        assertTrue(rules.contains("-keep class com.example.data.model.** { *; }"))
 
         // 3. Reflection/enum/crash-deobfuscation & SDK protections
         assertTrue(rules.contains("-keepclassmembers enum *"))

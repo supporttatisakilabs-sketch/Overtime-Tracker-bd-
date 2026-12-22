@@ -21,28 +21,28 @@
 #-renamesourcefileattribute SourceFile
 
 # Firebase App Check, Core, Auth, Firestore, Tasks & Google Play Integrity
--keep class com.google.firebase.appcheck.** { *; }
+# (Firebase/Play Services AARs ship consumer ProGuard rules; keep targeted public APIs & exception names)
+-keep class com.google.firebase.appcheck.FirebaseAppCheck { public *; }
+-keep class com.google.firebase.appcheck.AppCheckToken { public *; }
+-keep class com.google.firebase.appcheck.playintegrity.PlayIntegrityAppCheckProviderFactory { public *; }
 -keep class * extends com.google.firebase.appcheck.FirebaseAppCheckException { *; }
--keep class com.google.android.play.core.integrity.** { *; }
 -keep class * extends com.google.android.play.core.integrity.StandardIntegrityException { *; }
 -keepnames class com.google.android.gms.common.api.ApiException
 -keepnames class com.google.firebase.FirebaseApiNotAvailableException
--keep class com.google.firebase.FirebaseApp { *; }
--keep class com.google.firebase.FirebaseException { *; }
--keep class com.google.firebase.FirebaseNetworkException { *; }
+-keep class com.google.firebase.FirebaseApp { public *; }
+-keep class com.google.firebase.FirebaseException { public *; }
+-keep class com.google.firebase.FirebaseNetworkException { public *; }
 -keep class com.google.firebase.auth.FirebaseAuth { public *; }
 -keep class com.google.firebase.auth.FirebaseUser { public *; }
 -keep class com.google.firebase.auth.GoogleAuthProvider { public *; }
 -keep class com.google.firebase.auth.AuthResult { public *; }
 -keep class com.google.firebase.auth.AuthCredential { public *; }
 -keep class * extends com.google.firebase.auth.FirebaseAuthException { public *; }
--keep class com.google.firebase.firestore.** { *; }
--keep class com.google.android.gms.tasks.** { *; }
+-keep class com.google.firebase.firestore.FirebaseFirestore { public *; }
+-keep class com.google.firebase.firestore.FirebaseFirestoreException { public *; }
+-keep class com.google.firebase.firestore.Source { public *; }
 
-# Room Database & Data Models Protection (R8 Full Mode Safe — allows DAO SQL impl obfuscation)
--keep @androidx.room.Database class * extends androidx.room.RoomDatabase {
-    <init>(...);
-}
+# Room Database & Entities Protection (R8 Full Mode Safe — allows DAO impl obfuscation; models use org.json, not reflection)
 -keep class * extends androidx.room.RoomDatabase {
     <init>(...);
 }
@@ -54,8 +54,6 @@
 -keepclassmembers class * {
     @androidx.room.TypeConverter <methods>;
 }
--keep class com.example.data.model.** { *; }
--keepclassmembers class com.example.data.model.** { *; }
 
 # Preserve Kotlin/Java Enum values() & valueOf() under R8 Full Mode
 -keepclassmembers enum * {
@@ -68,11 +66,12 @@
 -keepattributes SourceFile,LineNumberTable
 -renamesourcefileattribute SourceFile
 
-# Strip Debug/Verbose Logs in Release Builds (prevents FCM token / UID leakage; keeps Log.w / Log.e)
+# Strip Debug/Verbose/Info Logs in Release Builds (prevents token/sync info leakage; keeps Log.w / Log.e)
 -assumenosideeffects class android.util.Log {
     public static boolean isLoggable(java.lang.String, int);
     public static int v(...);
     public static int d(...);
+    public static int i(...);
 }
 
 # Kotlin Coroutines (consumer rules in coroutines.pro handle volatile AFU fields & Dispatchers)
@@ -143,12 +142,12 @@
 -keep class com.example.data.auth.SilentSignInOutcome { *; }
 -keep class com.example.data.auth.SilentSignInOutcome$* { *; }
 -keep class com.example.OvertimeApp { <init>(); public *; }
--keep class com.example.AppCheckInstaller { *; }
+-keep class com.example.AppCheckInstaller { public *; }
 
 # Firebase Cloud Messaging & Background Alarm/Boot Entry Points
 -keep class com.google.firebase.messaging.FirebaseMessaging { public *; }
 -keep class com.google.firebase.messaging.RemoteMessage { public *; }
--keep class com.example.receiver.MyFirebaseMessagingService { *; }
+-keep class com.example.receiver.MyFirebaseMessagingService { <init>(); public *; }
 -keep class com.example.receiver.BootReceiver { <init>(); public *; }
 -keep class com.example.receiver.NotificationReceiver { <init>(); public *; }
 -keep class com.example.receiver.TrashAutoDeleteReceiver { <init>(); public *; }
