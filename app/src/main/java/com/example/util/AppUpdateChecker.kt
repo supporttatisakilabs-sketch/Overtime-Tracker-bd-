@@ -44,9 +44,19 @@ data class AppUpdateInfo(
         val remote = localizedDescs[tag]?.takeIf { it.isNotBlank() }
         if (remote != null) return remote
         val lctx = LanguageManager.getLocalizedContext(context, tag)
-        return lctx.getString(
-            if (isForceUpdate) R.string.update_force_desc_fallback else R.string.update_optional_desc_fallback
-        )
+        return if (isForceUpdate) {
+            AppIdentity.resolveString(
+                lctx,
+                R.string.update_force_desc_fallback,
+                AppIdentity.BrandedTextSurface.UPDATE_FORCE_DESC_FALLBACK
+            )
+        } else {
+            AppIdentity.resolveString(
+                lctx,
+                R.string.update_optional_desc_fallback,
+                AppIdentity.BrandedTextSurface.UPDATE_OPTIONAL_DESC_FALLBACK
+            )
+        }
     }
 
     fun getEffectiveUpdateBtnText(context: Context, langTag: String): String {

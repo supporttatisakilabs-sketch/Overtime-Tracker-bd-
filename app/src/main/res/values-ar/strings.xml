@@ -1,8 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- App Identity -->
-    <string name="app_name">Overtime Tracker BD</string>
-    <string name="app_display_name">متتبع العمل الإضافي BD</string>
+    <!-- App Identity (app_name & app_display_name are auto-generated from app_identity.properties) -->
 
     <!-- Common Actions & Units -->
     <string name="ok">حسناً</string>
@@ -176,7 +174,7 @@
     <string name="card_id_colon_fmt">رقم البطاقة / الهوية: %1$s</string>
     <string name="net_payable_salary">صافي الراتب المستحق:</string>
     <string name="download_pdf">تنزيل PDF</string>
-    <string name="pdf_info_note">يحتوي ملف PDF الذي تم تنزيله على التفصيل الكامل للراتب الأساسي وبدل السكن والطبي والحضور والإضافي والبدل الليلي والخصومات، بإعداد Overtime Tracker BD.</string>
+    <string name="pdf_info_note">يحتوي ملف PDF الذي تم تنزيله على التفصيل الكامل للراتب الأساسي وبدل السكن والطبي والحضور والإضافي والبدل الليلي والخصومات، بإعداد %1$s.</string>
     <string name="share_pay_slip">مشاركة القسيمة</string>
     <string name="share_slip_chooser">مشاركة قسيمة الراتب</string>
     <string name="delete_piece_title">حذف سجل القطعة؟</string>
@@ -199,10 +197,10 @@
     <string name="slip_share_advance_deduction_fmt">💸 خصم السلفة: - %1$s</string>
     <string name="slip_share_apon_deduction_fmt">🛒 خصم أبون بازار: - %1$s</string>
     <string name="slip_share_net_payable_fmt">✅ *إجمالي الراتب المستحق:* %1$s</string>
-    <string name="slip_share_footer">_تم الإنشاء بواسطة تطبيق Overtime Tracker BD_</string>
+    <string name="slip_share_footer">_تم الإنشاء بواسطة تطبيق %1$s_</string>
 
     <!-- PDF Pay Slip Generator -->
-    <string name="pdf_generated_by">تم الإنشاء بواسطة Overtime Tracker BD</string>
+    <string name="pdf_generated_by">تم الإنشاء بواسطة %1$s</string>
     <string name="pdf_total_duty_fmt">إجمالي الدوام: %1$d أيام | ليلي: %2$d أيام</string>
     <string name="pdf_attendance_shift_title">ملخص الحضور والمناوبات:</string>
     <string name="pdf_bonus_cancelled_paren"> (تم إلغاء المكافأة)</string>
@@ -449,8 +447,8 @@
     <string name="update_new_version_badge">إصدار جديد</string>
     <string name="update_force_title_fallback">التحديث مطلوب!</string>
     <string name="update_optional_title_fallback">يتوفر تحديث جديد!</string>
-    <string name="update_force_desc_fallback">يتوفر إصدار جديد من Overtime Tracker BD مع تحسينات مهمة. يرجى التحديث من متجر Google Play للمتابعة.</string>
-    <string name="update_optional_desc_fallback">يتوفر تحديث جديد لـ Overtime Tracker BD. حدّث الآن للاستمتاع بأحدث الميزات وتحسينات الأداء.</string>
+    <string name="update_force_desc_fallback">يتوفر إصدار جديد من %1$s مع تحسينات مهمة. يرجى التحديث من متجر Google Play للمتابعة.</string>
+    <string name="update_optional_desc_fallback">يتوفر تحديث جديد لـ %1$s. حدّث الآن للاستمتاع بأحدث الميزات وتحسينات الأداء.</string>
     <string name="update_force_hint">💡 يجب تحديث التطبيق للمتابعة. قم بتثبيت أحدث إصدار رسمي من متجر Google Play.</string>
     <string name="update_optional_hint">💡 يمكنك الاستمرار في استخدام التطبيق، لكن يوصى بالتحديث للحصول على الميزات الجديدة وإصلاح الأخطاء.</string>
     <string name="update_btn_play_store_fallback">التحديث من متجر Google Play</string>
@@ -472,10 +470,10 @@
     <string name="notif_channel_daily_desc">إشعارات يومية لتسجيل العمل الإضافي وسجلات الدوام</string>
     <string name="notif_reminder_1_title">🕒 سجل عملك الإضافي اليوم الآن ✅</string>
     <string name="notif_reminder_1_body">كم ساعة عمل إضافي عملت اليوم؟ سجل الآن لمعرفة أرباحك الإضافية. 💰</string>
-    <string name="notif_reminder_1_subtext">تذكير الإضافي اليومي • Overtime Tracker BD</string>
+    <string name="notif_reminder_1_subtext">تذكير الإضافي اليومي • %1$s</string>
     <string name="notif_reminder_2_title">🌙 تحقق من دوام وإضافي اليوم</string>
     <string name="notif_reminder_2_body">هل سجلت دوامك وعملك الإضافي لليوم؟ راجع السجلات الآن لضمان دقة الراتب. ✍️</string>
-    <string name="notif_reminder_2_subtext">فحص الدوام اليومي • Overtime Tracker BD</string>
+    <string name="notif_reminder_2_subtext">فحص الدوام اليومي • %1$s</string>
     <string name="notif_channel_fcm_name">الإعلانات والإشعارات</string>
     <string name="notif_channel_fcm_desc">التحديثات والإعلانات المهمة</string>
 

@@ -43,6 +43,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
 import com.example.ui.components.AutoFitSingleLineText
 import com.example.ui.theme.SuccessGreen
+import com.example.util.AppIdentity
 import com.example.util.AppToastManager
 import com.example.util.LanguageManager
 import com.example.util.PrivacySecurityConfig
@@ -261,7 +262,10 @@ fun PrivacySecurityDialog(
                         }
 
                         Text(
-                            text = stringResource(R.string.privacy_security_dialog_desc),
+                            text = AppIdentity.formatTemplate(
+                                template = stringResource(R.string.privacy_security_dialog_desc),
+                                brandName = AppIdentity.canonicalName
+                            ),
                             style = MaterialTheme.typography.bodySmall,
                             lineHeight = 18.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant

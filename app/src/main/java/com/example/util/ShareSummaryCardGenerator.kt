@@ -381,7 +381,13 @@ object ShareSummaryCardGenerator {
             lctx.getString(R.string.pdf_kpi_total_earnings)
         }
         lines.add("*$headlineLabel:* ${LaborLawCalculator.formatCurrency(data.headlineAmount, isBnDigits)}")
-        lines.add(lctx.getString(R.string.slip_share_footer))
+        lines.add(
+            AppIdentity.resolveString(
+                lctx,
+                R.string.slip_share_footer,
+                AppIdentity.BrandedTextSurface.SLIP_SHARE_FOOTER
+            )
+        )
         return lines.joinToString("\n")
     }
 
@@ -573,7 +579,17 @@ object ShareSummaryCardGenerator {
             paint.color = Color.rgb(100, 116, 139)
             paint.textSize = 23f
             paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
-            drawTextBox(lctx.getString(R.string.pdf_generated_by), 84f, height - 66f, width - 168f, Layout.Alignment.ALIGN_CENTER)
+            drawTextBox(
+                AppIdentity.resolveString(
+                    lctx,
+                    R.string.pdf_generated_by,
+                    AppIdentity.BrandedTextSurface.PDF_GENERATED_BY
+                ),
+                84f,
+                height - 66f,
+                width - 168f,
+                Layout.Alignment.ALIGN_CENTER
+            )
 
             // Cleanup stale share cards from cache
             context.cacheDir.listFiles { _, name -> name.startsWith("share_card_") && name.endsWith(".png") }

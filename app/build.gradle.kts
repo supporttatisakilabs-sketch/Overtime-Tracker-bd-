@@ -1,4 +1,15 @@
 import com.google.gms.googleservices.GoogleServicesPlugin.MissingGoogleServicesStrategy
+import java.io.File
+import org.gradle.api.DefaultTask
+import org.gradle.api.GradleException
+import org.gradle.api.file.DirectoryProperty
+import org.gradle.api.file.RegularFileProperty
+import org.gradle.api.tasks.CacheableTask
+import org.gradle.api.tasks.InputFile
+import org.gradle.api.tasks.OutputDirectory
+import org.gradle.api.tasks.PathSensitive
+import org.gradle.api.tasks.PathSensitivity
+import org.gradle.api.tasks.TaskAction
 
 plugins {
   alias(libs.plugins.android.application)
@@ -7,6 +18,227 @@ plugins {
   alias(libs.plugins.secrets)
   alias(libs.plugins.google.services)
 }
+
+fun readAppIdentityProperties(file: File): Map<String, String> {
+  if (!file.exists()) {
+    throw GradleException("Missing centralized identity config: ${file.absolutePath}")
+  }
+  val map = linkedMapOf<String, String>()
+  file.bufferedReader(Charsets.UTF_8).useLines { lines ->
+    lines.forEachIndexed { idx, rawLine ->
+      val line = rawLine.removePrefix("\uFEFF").trim()
+      if (line.isEmpty() || line.startsWith("#") || line.startsWith("!")) return@forEachIndexed
+      val sep = line.indexOf('=')
+      if (sep <= 0) {
+        throw GradleException("Invalid entry in ${file.name} at line ${idx + 1}: expected key=value")
+      }
+      val key = line.substring(0, sep).trim()
+      val value = line.substring(sep + 1)
+      map[key] = value
+    }
+  }
+  return map
+}
+
+fun validateIdentityValue(key: String, value: String) {
+  if (value.isBlank()) {
+    throw GradleException("App identity key '$key' must not be blank.")
+  }
+  if (value != value.trim()) {
+    throw GradleException("App identity key '$key' must not have leading or trailing whitespace.")
+  }
+  val codePoints = value.codePointCount(0, value.length)
+  if (codePoints !in 1..30 || value.length > 30) {
+    throw GradleException(
+      "App identity key '$key' exceeds Google Play 30-character title limit (chars=${value.length}, codePoints=$codePoints): '$value'"
+    )
+  }
+  var i = 0
+  while (i < value.length) {
+    val cp = value.codePointAt(i)
+    if (Character.isISOControl(cp) || cp == '\n'.code || cp == '\r'.code || cp == '\t'.code) {
+      throw GradleException("App identity key '$key' contains forbidden control character/newline.")
+    }
+    val type = Character.getType(cp)
+    val isEmojiLike =
+      type == Character.OTHER_SYMBOL.toInt() ||
+        type == Character.SURROGATE.toInt() ||
+        cp in 0x1F000..0x1FAFF ||
+        cp in 0x2600..0x27BF ||
+        cp in 0xFE00..0xFE0F ||
+        cp == 0x200D
+    if (isEmojiLike) {
+      throw GradleException("App identity key '$key' contains forbidden emoji/symbol character.")
+    }
+    i += Character.charCount(cp)
+  }
+}
+
+fun escapeJavaString(value: String): String =
+  buildString(value.length + 4) {
+    for (ch in value) {
+      when (ch) {
+        '\\' -> append("\\\\")
+        '"' -> append("\\\"")
+        '\n' -> append("\\n")
+        '\r' -> append("\\r")
+        '\t' -> append("\\t")
+        else -> append(ch)
+      }
+    }
+  }
+
+@CacheableTask
+abstract class GenerateAppIdentityResourcesTask : DefaultTask() {
+  @get:InputFile
+  @get:PathSensitive(PathSensitivity.RELATIVE)
+  abstract val configFile: RegularFileProperty
+
+  @get:OutputDirectory
+  abstract val outputDir: DirectoryProperty
+
+  @TaskAction
+  fun generate() {
+    val file = configFile.get().asFile
+    if (!file.exists()) {
+      throw GradleException("Missing centralized identity config: ${file.absolutePath}")
+    }
+    val map = linkedMapOf<String, String>()
+    file.bufferedReader(Charsets.UTF_8).useLines { lines ->
+      lines.forEachIndexed { idx, rawLine ->
+        val line = rawLine.removePrefix("\uFEFF").trim()
+        if (line.isEmpty() || line.startsWith("#") || line.startsWith("!")) return@forEachIndexed
+        val sep = line.indexOf('=')
+        if (sep <= 0) {
+          throw GradleException("Invalid entry in ${file.name} at line ${idx + 1}: expected key=value")
+        }
+        map[line.substring(0, sep).trim()] = line.substring(sep + 1)
+      }
+    }
+
+    val schemaVersion = map["schemaVersion"]?.trim()
+    if (schemaVersion != "1") {
+      throw GradleException("Unsupported app_identity.properties schemaVersion='$schemaVersion' (expected '1').")
+    }
+
+    val canonicalName = map["identity.canonicalName"]
+      ?: throw GradleException("Missing 'identity.canonicalName' in app_identity.properties.")
+    validate("identity.canonicalName", canonicalName)
+
+    val localeMap = linkedMapOf(
+      "en" to "values",
+      "bn" to "values-bn",
+      "hi" to "values-hi",
+      "ta" to "values-ta",
+      "ar" to "values-ar",
+    )
+
+    val displayNames = linkedMapOf<String, String>()
+    for ((lang, _) in localeMap) {
+      val key = "identity.displayName.$lang"
+      val value = map[key] ?: throw GradleException("Missing '$key' in app_identity.properties.")
+      validate(key, value)
+      displayNames[lang] = value
+    }
+
+    val outRoot = outputDir.get().asFile
+    if (outRoot.exists()) {
+      outRoot.deleteRecursively()
+    }
+    val escapedCanonical = escapeAndroidXml(canonicalName)
+    for ((lang, folderName) in localeMap) {
+      val dir = File(outRoot, folderName)
+      dir.mkdirs()
+      val escapedDisplay = escapeAndroidXml(displayNames.getValue(lang))
+      val xml = buildString {
+        appendLine("<?xml version=\"1.0\" encoding=\"utf-8\"?>")
+        appendLine("<!-- AUTO-GENERATED from app_identity.properties by GenerateAppIdentityResourcesTask. Do not edit. -->")
+        appendLine("<resources>")
+        appendLine("    <string name=\"app_name\" translatable=\"false\">$escapedCanonical</string>")
+        appendLine("    <string name=\"app_display_name\" translatable=\"false\">$escapedDisplay</string>")
+        appendLine("</resources>")
+      }
+      File(dir, "app_identity.xml").writeText(xml, Charsets.UTF_8)
+    }
+  }
+
+  private fun validate(key: String, value: String) {
+    if (value.isBlank()) {
+      throw GradleException("App identity key '$key' must not be blank.")
+    }
+    if (value != value.trim()) {
+      throw GradleException("App identity key '$key' must not have leading or trailing whitespace.")
+    }
+    val codePoints = value.codePointCount(0, value.length)
+    if (codePoints !in 1..30 || value.length > 30) {
+      throw GradleException(
+        "App identity key '$key' exceeds Google Play 30-character title limit (chars=${value.length}, codePoints=$codePoints): '$value'"
+      )
+    }
+    var i = 0
+    while (i < value.length) {
+      val cp = value.codePointAt(i)
+      if (Character.isISOControl(cp) || cp == '\n'.code || cp == '\r'.code || cp == '\t'.code) {
+        throw GradleException("App identity key '$key' contains forbidden control character/newline.")
+      }
+      val type = Character.getType(cp)
+      val isEmojiLike =
+        type == Character.OTHER_SYMBOL.toInt() ||
+          type == Character.SURROGATE.toInt() ||
+          cp in 0x1F000..0x1FAFF ||
+          cp in 0x2600..0x27BF ||
+          cp in 0xFE00..0xFE0F ||
+          cp == 0x200D
+      if (isEmojiLike) {
+        throw GradleException("App identity key '$key' contains forbidden emoji/symbol character.")
+      }
+      i += Character.charCount(cp)
+    }
+  }
+
+  private fun escapeAndroidXml(raw: String): String =
+    buildString(raw.length + 8) {
+      raw.forEachIndexed { idx, ch ->
+        when {
+          idx == 0 && (ch == '@' || ch == '?') -> {
+            append('\\')
+            append(ch)
+          }
+          ch == '&' -> append("&amp;")
+          ch == '<' -> append("&lt;")
+          ch == '>' -> append("&gt;")
+          ch == '\'' -> append("\\'")
+          ch == '"' -> append("\\\"")
+          ch == '\\' -> append("\\\\")
+          else -> append(ch)
+        }
+      }
+    }
+}
+
+val appIdentityConfigFile = rootProject.layout.projectDirectory.file("app_identity.properties").asFile
+val appIdentityValues = readAppIdentityProperties(appIdentityConfigFile)
+if (appIdentityValues["schemaVersion"]?.trim() != "1") {
+  throw GradleException("Unsupported app_identity.properties schemaVersion (expected '1').")
+}
+val appCanonicalName = appIdentityValues["identity.canonicalName"]
+  ?: throw GradleException("Missing 'identity.canonicalName' in app_identity.properties.")
+val appDisplayNameEn = appIdentityValues["identity.displayName.en"]
+  ?: throw GradleException("Missing 'identity.displayName.en' in app_identity.properties.")
+val appDisplayNameBn = appIdentityValues["identity.displayName.bn"]
+  ?: throw GradleException("Missing 'identity.displayName.bn' in app_identity.properties.")
+val appDisplayNameHi = appIdentityValues["identity.displayName.hi"]
+  ?: throw GradleException("Missing 'identity.displayName.hi' in app_identity.properties.")
+val appDisplayNameTa = appIdentityValues["identity.displayName.ta"]
+  ?: throw GradleException("Missing 'identity.displayName.ta' in app_identity.properties.")
+val appDisplayNameAr = appIdentityValues["identity.displayName.ar"]
+  ?: throw GradleException("Missing 'identity.displayName.ar' in app_identity.properties.")
+validateIdentityValue("identity.canonicalName", appCanonicalName)
+validateIdentityValue("identity.displayName.en", appDisplayNameEn)
+validateIdentityValue("identity.displayName.bn", appDisplayNameBn)
+validateIdentityValue("identity.displayName.hi", appDisplayNameHi)
+validateIdentityValue("identity.displayName.ta", appDisplayNameTa)
+validateIdentityValue("identity.displayName.ar", appDisplayNameAr)
 
 android {
   namespace = "com.example"
@@ -18,6 +250,13 @@ android {
     targetSdk = 36
     versionCode = 44
     versionName = "1.1.12"
+
+    buildConfigField("String", "APP_NAME", "\"${escapeJavaString(appCanonicalName)}\"")
+    buildConfigField("String", "APP_DISPLAY_NAME_EN", "\"${escapeJavaString(appDisplayNameEn)}\"")
+    buildConfigField("String", "APP_DISPLAY_NAME_BN", "\"${escapeJavaString(appDisplayNameBn)}\"")
+    buildConfigField("String", "APP_DISPLAY_NAME_HI", "\"${escapeJavaString(appDisplayNameHi)}\"")
+    buildConfigField("String", "APP_DISPLAY_NAME_TA", "\"${escapeJavaString(appDisplayNameTa)}\"")
+    buildConfigField("String", "APP_DISPLAY_NAME_AR", "\"${escapeJavaString(appDisplayNameAr)}\"")
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
@@ -72,6 +311,19 @@ android {
     language {
       enableSplit = false
     }
+  }
+}
+
+androidComponents {
+  onVariants { variant ->
+    val taskName = "generate${variant.name.replaceFirstChar { it.uppercase() }}AppIdentityResources"
+    val identityTask = tasks.register<GenerateAppIdentityResourcesTask>(taskName) {
+      configFile.set(rootProject.layout.projectDirectory.file("app_identity.properties"))
+    }
+    variant.sources.res?.addGeneratedSourceDirectory(
+      identityTask,
+      GenerateAppIdentityResourcesTask::outputDir,
+    )
   }
 }
 

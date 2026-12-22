@@ -143,7 +143,11 @@ internal object PdfStatementRenderer {
         paint.textSize = 9f
         paint.typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
 
-        val generatedBy = lctx.getString(R.string.pdf_generated_by)
+        val generatedBy = AppIdentity.resolveString(
+            lctx,
+            R.string.pdf_generated_by,
+            AppIdentity.BrandedTextSurface.PDF_GENERATED_BY
+        )
         val pageText = lctx.getString(R.string.pdf_page_fmt, pageNumber)
         val combined = "$generatedBy  •  $pageText"
 

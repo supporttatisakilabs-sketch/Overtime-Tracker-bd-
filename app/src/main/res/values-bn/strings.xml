@@ -1,8 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- App Identity -->
-    <string name="app_name">Overtime Tracker BD</string>
-    <string name="app_display_name">ওভারটাইম ট্র্যাকার বিডি</string>
+    <!-- App Identity (app_name & app_display_name are auto-generated from app_identity.properties) -->
 
     <!-- Common Actions & Units -->
     <string name="ok">ঠিক আছে</string>
@@ -176,7 +174,7 @@
     <string name="card_id_colon_fmt">কার্ড / আইডি নং: %1$s</string>
     <string name="net_payable_salary">মোট প্রদেয় বেতন:</string>
     <string name="download_pdf">পিডিএফ ডাউনলোড করুন</string>
-    <string name="pdf_info_note">ডাউনলোড করা PDF ফাইলে মূল বেতন, বাড়িভাড়া, চিকিৎসা ভাতা, হাজিরা, ওভারটাইম, নাইট বিল ও কর্তনের সব হিসাব, ওভারটাইম ট্র্যাকার বিডি দ্বারা প্রস্তুতকৃত কপি থাকবে।</string>
+    <string name="pdf_info_note">ডাউনলোড করা PDF ফাইলে মূল বেতন, বাড়িভাড়া, চিকিৎসা ভাতা, হাজিরা, ওভারটাইম, নাইট বিল ও কর্তনের সব হিসাব, %1$s দ্বারা প্রস্তুতকৃত কপি থাকবে।</string>
     <string name="share_pay_slip">স্লিপ শেয়ার করুন</string>
     <string name="share_slip_chooser">বেতন স্লিপ শেয়ার করুন</string>
     <string name="delete_piece_title">পিস রেট রেকর্ড মুছবেন?</string>
@@ -199,10 +197,10 @@
     <string name="slip_share_advance_deduction_fmt">💸 অগ্রিম কর্তন: - %1$s</string>
     <string name="slip_share_apon_deduction_fmt">🛒 আপন বাজার কর্তন: - %1$s</string>
     <string name="slip_share_net_payable_fmt">✅ *মোট প্রদেয় বেতন:* %1$s</string>
-    <string name="slip_share_footer">_ওভারটাইম ট্র্যাকার বিডি অ্যাপ দ্বারা প্রস্তুতকৃত_</string>
+    <string name="slip_share_footer">_%1$s অ্যাপ দ্বারা প্রস্তুতকৃত_</string>
 
     <!-- PDF Pay Slip Generator -->
-    <string name="pdf_generated_by">ওভারটাইম ট্র্যাকার বিডি দ্বারা প্রস্তুতকৃত</string>
+    <string name="pdf_generated_by">%1$s দ্বারা প্রস্তুতকৃত</string>
     <string name="pdf_total_duty_fmt">মোট ডিউটি দিন: %1$d দিন | নাইট: %2$d দিন</string>
     <string name="pdf_attendance_shift_title">হাজিরা ও শিফট বিবরণ:</string>
     <string name="pdf_bonus_cancelled_paren"> (হাজিরা বোনাস বাতিল)</string>
@@ -449,8 +447,8 @@
     <string name="update_new_version_badge">নতুন ভার্সন</string>
     <string name="update_force_title_fallback">নতুন আপডেট আবশ্যক!</string>
     <string name="update_optional_title_fallback">নতুন আপডেট উপলব্ধ!</string>
-    <string name="update_force_desc_fallback">ওভারটাইম ট্র্যাকার বিডি অ্যাপটিতে নতুন ফিচার ও গুরুত্বপূর্ণ সংশোধন যুক্ত করা হয়েছে। অ্যাপটি ব্যবহার চালিয়ে যেতে অনুগ্রহ করে গুগল প্লে-স্টোর থেকে এখনই আপডেট করে নিন।</string>
-    <string name="update_optional_desc_fallback">ওভারটাইম ট্র্যাকার বিডি অ্যাপের নতুন ভার্সন এসেছে। নতুন সুবিধা ও স্মুথ পারফরম্যান্স পেতে অনুগ্রহ করে অ্যাপটি আপডেট করে নিন।</string>
+    <string name="update_force_desc_fallback">%1$s অ্যাপটিতে নতুন ফিচার ও গুরুত্বপূর্ণ সংশোধন যুক্ত করা হয়েছে। অ্যাপটি ব্যবহার চালিয়ে যেতে অনুগ্রহ করে গুগল প্লে-স্টোর থেকে এখনই আপডেট করে নিন।</string>
+    <string name="update_optional_desc_fallback">%1$s অ্যাপের নতুন ভার্সন এসেছে। নতুন সুবিধা ও স্মুথ পারফরম্যান্স পেতে অনুগ্রহ করে অ্যাপটি আপডেট করে নিন।</string>
     <string name="update_force_hint">💡 আপডেট সম্পন্ন না করা পর্যন্ত অ্যাপটি ব্যবহার করা যাবে না। গুগল প্লে-স্টোর থেকে নিরাপদ ও সর্বশেষ ভার্সন ইন্সটল করুন।</string>
     <string name="update_optional_hint">💡 এখনই আপডেট না করলেও অ্যাপটি ব্যবহার করতে পারবেন, তবে নতুন ফিচার পেতে আপডেট করে নেওয়া উত্তম।</string>
     <string name="update_btn_play_store_fallback">গুগল প্লে-স্টোর থেকে আপডেট করুন</string>
@@ -472,10 +470,10 @@
     <string name="notif_channel_daily_desc">ওভারটাইম ও ডিউটির দৈনিক হিসাব রাখার নোটিফিকেশন</string>
     <string name="notif_reminder_1_title">🕒 আজকের ওভারটাইম এন্ট্রি করুন এখনই ✅</string>
     <string name="notif_reminder_1_body">আজ কত ঘণ্টা ওভারটাইম করেছেন? এখনই এন্ট্রি করে আজকের অতিরিক্ত আয়ের হিসাব দেখে নিন। 💰</string>
-    <string name="notif_reminder_1_subtext">দৈনিক ওভারটাইম রিমাইন্ডার • Overtime Tracker BD</string>
+    <string name="notif_reminder_1_subtext">দৈনিক ওভারটাইম রিমাইন্ডার • %1$s</string>
     <string name="notif_reminder_2_title">🌙 আজকের ডিউটি ও ওটি হিসাব যাচাই করুন</string>
     <string name="notif_reminder_2_body">আজকের ডিউটি, ওভারটাইম এন্ট্রি কি সম্পন্ন হয়েছে? মাসিক বেতন নির্ভুল রাখতে এখনই রেকর্ড যাচাই করুন। ✍️</string>
-    <string name="notif_reminder_2_subtext">দৈনিক হিসাব যাচাই • Overtime Tracker BD</string>
+    <string name="notif_reminder_2_subtext">দৈনিক হিসাব যাচাই • %1$s</string>
     <string name="notif_channel_fcm_name">গুরুত্বপূর্ণ ঘোষণা ও বার্তা</string>
     <string name="notif_channel_fcm_desc">ফায়ারবেস থেকে পাঠানো নোটিশ ও বিশেষ নোটিফিকেশন</string>
 

@@ -71,6 +71,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -79,8 +80,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.os.ConfigurationCompat
 import com.example.BuildConfig
 import com.example.R
+import com.example.util.AppIdentity
 import com.example.ui.theme.EmeraldHeroEndDark
 import com.example.ui.theme.EmeraldHeroEndLight
 import com.example.ui.theme.EmeraldHeroStartDark
@@ -1097,8 +1100,17 @@ fun PaySlipActionDock(
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
+                    val pdfInfoLangTag = ConfigurationCompat
+                        .getLocales(LocalConfiguration.current)[0]
+                        ?.toLanguageTag()
                     Text(
-                        text = stringResource(R.string.pdf_info_note),
+                        text = AppIdentity.formatTemplate(
+                            template = stringResource(R.string.pdf_info_note),
+                            brandName = AppIdentity.brandNameFor(
+                                AppIdentity.BrandedTextSurface.PDF_INFO_NOTE,
+                                pdfInfoLangTag
+                            )
+                        ),
                         fontSize = spacing.adaptiveSp(12f, 11f, 10.5f),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         lineHeight = spacing.adaptiveSp(16.5f, 15f, 14f)

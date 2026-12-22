@@ -1,8 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- App Identity -->
-    <string name="app_name">Overtime Tracker BD</string>
-    <string name="app_display_name">ओवरटाइम ट्रैकर बीडी</string>
+    <!-- App Identity (app_name & app_display_name are auto-generated from app_identity.properties) -->
 
     <!-- Common Actions & Units -->
     <string name="ok">ठीक है</string>
@@ -176,7 +174,7 @@
     <string name="card_id_colon_fmt">कार्ड / आईडी नंबर: %1$s</string>
     <string name="net_payable_salary">कुल देय वेतन:</string>
     <string name="download_pdf">PDF डाउनलोड करें</string>
-    <string name="pdf_info_note">डाउनलोड की गई PDF फ़ाइल में मूल वेतन, मकान किराया, चिकित्सा, उपस्थिति, ओवरटाइम, नाइट बिल और कटौती का पूरा विवरण होगा, जो ओवरटाइम ट्रैकर बीडी द्वारा तैयार किया गया है।</string>
+    <string name="pdf_info_note">डाउनलोड की गई PDF फ़ाइल में मूल वेतन, मकान किराया, चिकित्सा, उपस्थिति, ओवरटाइम, नाइट बिल और कटौती का पूरा विवरण होगा, जो %1$s द्वारा तैयार किया गया है।</string>
     <string name="share_pay_slip">पे-स्लिप शेयर करें</string>
     <string name="share_slip_chooser">पे-स्लिप शेयर करें</string>
     <string name="delete_piece_title">पीस रेट रिकॉर्ड हटाएं?</string>
@@ -199,10 +197,10 @@
     <string name="slip_share_advance_deduction_fmt">💸 एडवांस कटौती: - %1$s</string>
     <string name="slip_share_apon_deduction_fmt">🛒 अपॉन बाज़ार कटौती: - %1$s</string>
     <string name="slip_share_net_payable_fmt">✅ *कुल देय वेतन:* %1$s</string>
-    <string name="slip_share_footer">_ओवरटाइम ट्रैकर बीडी ऐप द्वारा तैयार_</string>
+    <string name="slip_share_footer">_%1$s ऐप द्वारा तैयार_</string>
 
     <!-- PDF Pay Slip Generator -->
-    <string name="pdf_generated_by">ओवरटाइम ट्रैकर बीडी द्वारा तैयार</string>
+    <string name="pdf_generated_by">%1$s द्वारा तैयार</string>
     <string name="pdf_total_duty_fmt">कुल ड्यूटी: %1$d दिन | नाइट: %2$d दिन</string>
     <string name="pdf_attendance_shift_title">उपस्थिति और शिफ्ट सारांश:</string>
     <string name="pdf_bonus_cancelled_paren"> (बोनस रद्द)</string>
@@ -449,8 +447,8 @@
     <string name="update_new_version_badge">नया संस्करण</string>
     <string name="update_force_title_fallback">अपडेट आवश्यक है!</string>
     <string name="update_optional_title_fallback">नया अपडेट उपलब्ध है!</string>
-    <string name="update_force_desc_fallback">महत्वपूर्ण सुधारों के साथ ओवरटाइम ट्रैकर बीडी का नया संस्करण उपलब्ध है। जारी रखने के लिए कृपया Google Play Store से अपडेट करें।</string>
-    <string name="update_optional_desc_fallback">ओवरटाइम ट्रैकर बीडी का नया अपडेट उपलब्ध है। नवीनतम सुविधाओं और बेहतर प्रदर्शन के लिए अभी अपडेट करें।</string>
+    <string name="update_force_desc_fallback">महत्वपूर्ण सुधारों के साथ %1$s का नया संस्करण उपलब्ध है। जारी रखने के लिए कृपया Google Play Store से अपडेट करें।</string>
+    <string name="update_optional_desc_fallback">%1$s का नया अपडेट उपलब्ध है। नवीनतम सुविधाओं और बेहतर प्रदर्शन के लिए अभी अपडेट करें।</string>
     <string name="update_force_hint">💡 जारी रखने के लिए ऐप अपडेट करना आवश्यक है। Google Play Store से नवीनतम आधिकारिक संस्करण इंस्टॉल करें।</string>
     <string name="update_optional_hint">💡 आप ऐप का उपयोग जारी रख सकते हैं, लेकिन नई सुविधाओं और सुधारों के लिए अपडेट करना बेहतर है।</string>
     <string name="update_btn_play_store_fallback">Google Play Store से अपडेट करें</string>
@@ -472,10 +470,10 @@
     <string name="notif_channel_daily_desc">अपना ओवरटाइम और ड्यूटी रिकॉर्ड दर्ज करने के लिए दैनिक सूचनाएं</string>
     <string name="notif_reminder_1_title">🕒 आज का ओवरटाइम अभी दर्ज करें ✅</string>
     <string name="notif_reminder_1_body">आज आपने कितने घंटे ओवरटाइम किया? अपनी अतिरिक्त आय देखने के लिए अभी दर्ज करें। 💰</string>
-    <string name="notif_reminder_1_subtext">दैनिक ओवरटाइम रिमाइंडर • Overtime Tracker BD</string>
+    <string name="notif_reminder_1_subtext">दैनिक ओवरटाइम रिमाइंडर • %1$s</string>
     <string name="notif_reminder_2_title">🌙 आज की ड्यूटी और ओटी जांचें</string>
     <string name="notif_reminder_2_body">क्या आपने आज की ड्यूटी और ओवरटाइम दर्ज कर लिया है? सटीक वेतन के लिए अभी रिकॉर्ड जांचें। ✍️</string>
-    <string name="notif_reminder_2_subtext">दैनिक ड्यूटी जांच • Overtime Tracker BD</string>
+    <string name="notif_reminder_2_subtext">दैनिक ड्यूटी जांच • %1$s</string>
     <string name="notif_channel_fcm_name">घोषणाएं व सूचनाएं</string>
     <string name="notif_channel_fcm_desc">महत्वपूर्ण अपडेट और घोषणाएं</string>
 

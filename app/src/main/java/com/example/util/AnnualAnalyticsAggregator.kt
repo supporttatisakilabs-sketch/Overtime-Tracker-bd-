@@ -298,7 +298,13 @@ object AnnualAnalyticsAggregator {
             )
         }
         lines.add("-------------------------------")
-        lines.add(lctx.getString(R.string.slip_share_footer))
+        lines.add(
+            AppIdentity.resolveString(
+                lctx,
+                R.string.slip_share_footer,
+                AppIdentity.BrandedTextSurface.SLIP_SHARE_FOOTER
+            )
+        )
         return lines.joinToString("\n")
     }
 }

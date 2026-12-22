@@ -78,14 +78,22 @@ class NotificationReceiver : BroadcastReceiver() {
                     reminderType == 1 -> Tuple(
                         localizedCtx.getString(R.string.notif_reminder_1_title),
                         localizedCtx.getString(R.string.notif_reminder_1_body),
-                        localizedCtx.getString(R.string.notif_reminder_1_subtext),
+                        com.example.util.AppIdentity.resolveString(
+                            localizedCtx,
+                            R.string.notif_reminder_1_subtext,
+                            com.example.util.AppIdentity.BrandedTextSurface.NOTIF_REMINDER_1_SUBTEXT
+                        ),
                         ReminderScheduler.REQUEST_CODE_715,
                         true
                     )
                     else -> Tuple(
                         localizedCtx.getString(R.string.notif_reminder_2_title),
                         localizedCtx.getString(R.string.notif_reminder_2_body),
-                        localizedCtx.getString(R.string.notif_reminder_2_subtext),
+                        com.example.util.AppIdentity.resolveString(
+                            localizedCtx,
+                            R.string.notif_reminder_2_subtext,
+                            com.example.util.AppIdentity.BrandedTextSurface.NOTIF_REMINDER_2_SUBTEXT
+                        ),
                         ReminderScheduler.REQUEST_CODE_930,
                         false
                     )
