@@ -242,6 +242,7 @@
     <string name="pdf_downloaded_fmt">PDF பதிவிறக்கப்பட்டது: %1$s</string>
     <string name="pdf_open_chooser">PDF திறக்கவும்</string>
     <string name="pdf_no_viewer">PDF திறக்க எந்த செயலியும் இல்லை</string>
+    <string name="pdf_no_data_found_toast">தரவு எதுவும் கிடைக்கவில்லை</string>
 
     <!-- Profile & Settings Screen -->
     <string name="profile_header_title">சுயவிவரம் &amp; சம்பள அமைப்பு</string>

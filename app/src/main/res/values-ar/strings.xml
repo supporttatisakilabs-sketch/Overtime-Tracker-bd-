@@ -242,6 +242,7 @@
     <string name="pdf_downloaded_fmt">تم تنزيل PDF: %1$s</string>
     <string name="pdf_open_chooser">فتح PDF</string>
     <string name="pdf_no_viewer">لم يتم العثور على تطبيق لعرض PDF</string>
+    <string name="pdf_no_data_found_toast">لم يتم العثور على بيانات</string>
 
     <!-- Profile & Settings Screen -->
     <string name="profile_header_title">الملف الشخصي وإعدادات الراتب</string>

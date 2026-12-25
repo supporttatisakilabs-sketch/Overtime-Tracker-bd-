@@ -242,6 +242,7 @@
     <string name="pdf_downloaded_fmt">PDF downloaded: %1$s</string>
     <string name="pdf_open_chooser">Open PDF</string>
     <string name="pdf_no_viewer">No PDF viewer app found</string>
+    <string name="pdf_no_data_found_toast">No data found</string>
 
     <!-- Profile & Settings Screen -->
     <string name="profile_header_title">Profile &amp; Salary Setup</string>

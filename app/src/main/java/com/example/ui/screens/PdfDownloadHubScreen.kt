@@ -50,6 +50,7 @@ import com.example.util.FestivalBonusEntry
 import com.example.util.GeneralInterstitialAdManager
 import com.example.util.InterstitialAdGatePolicy
 import com.example.util.LanguageManager
+import com.example.util.PdfDataAvailabilityChecker
 import com.example.util.PdfMultiScopeGenerator
 import com.example.util.PdfReportAggregator
 import com.example.util.PdfSlipGenerator
@@ -246,15 +247,30 @@ fun PdfDownloadHubScreen(
                                         )
                                         val diagMsg = InterstitialAdGatePolicy.formatDebugDiagnostic(outcome)
                                         debugAdDiagnostic = diagMsg
-                                        diagMsg?.let { AppToastManager.showInfo(it) }
 
-                                        isGeneratingPdf = true
                                         val useLiveSummary = targetMonth == selectedMonth &&
                                             targetMonth !in clearedMonths &&
                                             allOtRecords.isEmpty() &&
                                             allPieceRecords.isEmpty() &&
                                             allDeductions.isEmpty()
+                                        val isTargetMonthCleared = targetMonth in clearedMonths ||
+                                            (targetMonth == selectedMonth && summary.isMonthCleared)
+
                                         if (useLiveSummary) {
+                                            val hasData = PdfDataAvailabilityChecker.hasMonthlyData(
+                                                isMonthCleared = isTargetMonthCleared,
+                                                otRecords = otRecords,
+                                                pieceRecords = pieceRecords,
+                                                deductions = deductions,
+                                                festivalBonusAmount = summary.festivalBonus
+                                            )
+                                            if (!hasData) {
+                                                val lctx = LanguageManager.getLocalizedContext(context, lang)
+                                                AppToastManager.showInfo(lctx.getString(R.string.pdf_no_data_found_toast))
+                                                return@launch
+                                            }
+                                            diagMsg?.let { AppToastManager.showInfo(it) }
+                                            isGeneratingPdf = true
                                             PdfSlipGenerator.generateAndDownloadPdf(
                                                 context = context,
                                                 profile = profile,
@@ -277,6 +293,20 @@ fun PdfDownloadHubScreen(
                                                 festivalBonusesByMonth = festivalBonusesByMonth,
                                                 clearedMonths = clearedMonths
                                             )
+                                            val hasData = PdfDataAvailabilityChecker.hasMonthlyData(
+                                                isMonthCleared = isTargetMonthCleared || payload.summary.isMonthCleared,
+                                                otRecords = payload.otRecords,
+                                                pieceRecords = payload.pieceRecords,
+                                                deductions = payload.deductions,
+                                                festivalBonusAmount = payload.summary.festivalBonus
+                                            )
+                                            if (!hasData) {
+                                                val lctx = LanguageManager.getLocalizedContext(context, lang)
+                                                AppToastManager.showInfo(lctx.getString(R.string.pdf_no_data_found_toast))
+                                                return@launch
+                                            }
+                                            diagMsg?.let { AppToastManager.showInfo(it) }
+                                            isGeneratingPdf = true
                                             PdfSlipGenerator.generateAndDownloadPdf(
                                                 context = context,
                                                 profile = profile,
@@ -308,9 +338,7 @@ fun PdfDownloadHubScreen(
                                         )
                                         val diagMsg = InterstitialAdGatePolicy.formatDebugDiagnostic(outcome)
                                         debugAdDiagnostic = diagMsg
-                                        diagMsg?.let { AppToastManager.showInfo(it) }
 
-                                        isGeneratingPdf = true
                                         val payload = PdfReportAggregator.buildDateRangeStatementPayload(
                                             startDate = startDate,
                                             endDate = endDate,
@@ -323,6 +351,13 @@ fun PdfDownloadHubScreen(
                                             allDeductions = allDeductions.ifEmpty { deductions },
                                             clearedMonths = clearedMonths
                                         )
+                                        if (!PdfDataAvailabilityChecker.hasDateRangeData(payload)) {
+                                            val lctx = LanguageManager.getLocalizedContext(context, lang)
+                                            AppToastManager.showInfo(lctx.getString(R.string.pdf_no_data_found_toast))
+                                            return@launch
+                                        }
+                                        diagMsg?.let { AppToastManager.showInfo(it) }
+                                        isGeneratingPdf = true
                                         PdfMultiScopeGenerator.generateDateRangeStatementPdf(
                                             context = context,
                                             profile = profile,
@@ -349,21 +384,37 @@ fun PdfDownloadHubScreen(
                                         )
                                         val diagMsg = InterstitialAdGatePolicy.formatDebugDiagnostic(outcome)
                                         debugAdDiagnostic = diagMsg
-                                        diagMsg?.let { AppToastManager.showInfo(it) }
 
-                                        isGeneratingPdf = true
+                                        val effectiveAllOt = allOtRecords.ifEmpty { otRecords }
+                                        val effectiveAllPiece = allPieceRecords.ifEmpty { pieceRecords }
+                                        val effectiveAllDed = allDeductions.ifEmpty { deductions }
                                         val goalAmount = AppCustomizeManager.getAnnualIncomeGoal(context, targetYear)
                                         val metrics = AnnualAnalyticsAggregator.aggregateYear(
                                             targetYear = targetYear,
                                             currentCalendarYm = currentCalendarYm,
                                             profile = profile,
                                             allMonthSettings = allMonthSettings,
-                                            allOtRecords = allOtRecords.ifEmpty { otRecords },
-                                            allPieceRecords = allPieceRecords.ifEmpty { pieceRecords },
-                                            allDeductions = allDeductions.ifEmpty { deductions },
+                                            allOtRecords = effectiveAllOt,
+                                            allPieceRecords = effectiveAllPiece,
+                                            allDeductions = effectiveAllDed,
                                             festivalBonusesByMonth = festivalBonusesByMonth,
                                             clearedMonths = clearedMonths
                                         )
+                                        if (!PdfDataAvailabilityChecker.hasAnnualData(
+                                                targetYear = targetYear,
+                                                allOtRecords = effectiveAllOt,
+                                                allPieceRecords = effectiveAllPiece,
+                                                allDeductions = effectiveAllDed,
+                                                annualMetrics = metrics,
+                                                clearedMonths = clearedMonths
+                                            )
+                                        ) {
+                                            val lctx = LanguageManager.getLocalizedContext(context, lang)
+                                            AppToastManager.showInfo(lctx.getString(R.string.pdf_no_data_found_toast))
+                                            return@launch
+                                        }
+                                        diagMsg?.let { AppToastManager.showInfo(it) }
+                                        isGeneratingPdf = true
                                         val insights = AnnualAnalyticsAggregator.computeInsights(
                                             metrics = metrics,
                                             annualGoalAmount = goalAmount

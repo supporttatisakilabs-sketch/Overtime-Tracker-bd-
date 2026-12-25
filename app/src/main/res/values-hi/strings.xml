@@ -242,6 +242,7 @@
     <string name="pdf_downloaded_fmt">PDF डाउनलोड हो गया: %1$s</string>
     <string name="pdf_open_chooser">PDF खोलें</string>
     <string name="pdf_no_viewer">PDF खोलने के लिए कोई ऐप नहीं मिला</string>
+    <string name="pdf_no_data_found_toast">कोई डेटा नहीं मिला</string>
 
     <!-- Profile & Settings Screen -->
     <string name="profile_header_title">प्रोफ़ाइल और वेतन सेटअप</string>
