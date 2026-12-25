@@ -1,12 +1,17 @@
 import com.google.gms.googleservices.GoogleServicesPlugin.MissingGoogleServicesStrategy
 import java.io.File
+import java.util.zip.ZipFile
 import org.gradle.api.DefaultTask
 import org.gradle.api.GradleException
 import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.file.RegularFileProperty
+import org.gradle.api.provider.ListProperty
 import org.gradle.api.tasks.CacheableTask
+import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.InputFile
+import org.gradle.api.tasks.Optional
 import org.gradle.api.tasks.OutputDirectory
+import org.gradle.api.tasks.OutputFile
 import org.gradle.api.tasks.PathSensitive
 import org.gradle.api.tasks.PathSensitivity
 import org.gradle.api.tasks.TaskAction
@@ -216,6 +221,102 @@ abstract class GenerateAppIdentityResourcesTask : DefaultTask() {
     }
 }
 
+abstract class VerifyReleaseR8ReadinessTask : DefaultTask() {
+  @get:InputFile
+  @get:PathSensitive(PathSensitivity.RELATIVE)
+  abstract val aabFile: RegularFileProperty
+
+  @get:InputFile
+  @get:PathSensitive(PathSensitivity.RELATIVE)
+  abstract val mappingFile: RegularFileProperty
+
+  @get:InputFile
+  @get:PathSensitive(PathSensitivity.RELATIVE)
+  abstract val seedsFile: RegularFileProperty
+
+  @get:InputFile
+  @get:PathSensitive(PathSensitivity.RELATIVE)
+  abstract val proguardRulesFile: RegularFileProperty
+
+  @get:Input
+  abstract val requiredSeedClasses: ListProperty<String>
+
+  @get:OutputFile
+  abstract val reportFile: RegularFileProperty
+
+  @TaskAction
+  fun verify() {
+    val mapping = mappingFile.get().asFile
+    val missing = File(mapping.parentFile, "missing_rules.txt")
+    if (missing.exists() && missing.readText(Charsets.UTF_8).isNotBlank()) {
+      val preview = missing.readLines(Charsets.UTF_8).take(20).joinToString("\n")
+      throw GradleException("R8 missing_rules.txt is non-empty:\n$preview")
+    }
+    if (!mapping.exists()) {
+      throw GradleException("R8 mapping.txt not found: ${mapping.absolutePath}")
+    }
+    var pgMapId: String? = null
+    var pgMapHash: String? = null
+    mapping.bufferedReader(Charsets.UTF_8).use { reader ->
+      repeat(30) {
+        val line = reader.readLine() ?: return@use
+        if (line.startsWith("# pg_map_id:")) pgMapId = line.substringAfter(":").trim()
+        if (line.startsWith("# pg_map_hash:")) pgMapHash = line.substringAfter(":").trim()
+      }
+    }
+    if (pgMapId.isNullOrBlank() || pgMapHash.isNullOrBlank()) {
+      throw GradleException("R8 mapping.txt is missing pg_map_id or pg_map_hash metadata required by Play Console.")
+    }
+
+    val aab = aabFile.get().asFile
+    if (!aab.exists()) {
+      throw GradleException("Release AAB not found: ${aab.absolutePath}")
+    }
+    val hasEmbeddedMap: Boolean
+    val totalDexBytes: Long
+    ZipFile(aab).use { zip ->
+      hasEmbeddedMap = zip.getEntry("BUNDLE-METADATA/com.android.tools.build.obfuscation/proguard.map") != null
+      totalDexBytes = zip.entries().asSequence()
+        .filter { it.name.startsWith("base/dex/") && it.name.endsWith(".dex") }
+        .sumOf { it.size.coerceAtLeast(0L) }
+    }
+    if (!hasEmbeddedMap) {
+      throw GradleException("Release AAB does not embed BUNDLE-METADATA/com.android.tools.build.obfuscation/proguard.map.")
+    }
+
+    val seedsText = seedsFile.get().asFile.readText(Charsets.UTF_8)
+    val missingSeeds = requiredSeedClasses.get().filterNot { seedsText.contains(it) }
+    if (missingSeeds.isNotEmpty()) {
+      throw GradleException("Required entry points missing from seeds.txt: ${missingSeeds.joinToString(", ")}")
+    }
+
+    val keepDirectiveRegex = Regex("^\\s*-(keep|keepclassmembers|keepnames)\\b")
+    val keepCount = proguardRulesFile.get().asFile.readLines(Charsets.UTF_8).count { keepDirectiveRegex.containsMatchIn(it) }
+
+    val summary = buildString {
+      appendLine("R8_READINESS=PASS")
+      appendLine("AAB_BYTES=${aab.length()}")
+      appendLine("DEX_BYTES=$totalDexBytes")
+      appendLine("MAPPING_BYTES=${mapping.length()}")
+      appendLine("KEEP_DIRECTIVES=$keepCount")
+      appendLine("PG_MAP_ID=$pgMapId")
+      appendLine("PG_MAP_HASH=$pgMapHash")
+      appendLine("MISSING_RULES=EMPTY")
+      appendLine("EMBEDDED_PROGUARD_MAP=TRUE")
+      appendLine("REQUIRED_SEEDS_OK=${requiredSeedClasses.get().size}")
+    }
+    val out = reportFile.get().asFile
+    out.parentFile?.mkdirs()
+    out.writeText(summary, Charsets.UTF_8)
+    logger.lifecycle(
+      "R8 readiness verified: AAB=${"%.2f".format(aab.length() / 1_048_576.0)}MB, " +
+        "DEX=${"%.2f".format(totalDexBytes / 1_048_576.0)}MB, " +
+        "MAPPING=${"%.2f".format(mapping.length() / 1_048_576.0)}MB, " +
+        "KEEP_DIRECTIVES=$keepCount, MISSING_RULES=EMPTY, EMBEDDED_MAP=TRUE, PG_MAP_ID=$pgMapId"
+    )
+  }
+}
+
 val appIdentityConfigFile = rootProject.layout.projectDirectory.file("app_identity.properties").asFile
 val appIdentityValues = readAppIdentityProperties(appIdentityConfigFile)
 if (appIdentityValues["schemaVersion"]?.trim() != "1") {
@@ -325,6 +426,28 @@ androidComponents {
       GenerateAppIdentityResourcesTask::outputDir,
     )
   }
+}
+
+tasks.register<VerifyReleaseR8ReadinessTask>("verifyReleaseR8Readiness") {
+  group = "verification"
+  description = "Verifies R8 missing_rules, Play Console crash mapping metadata, embedded proguard.map, and critical seeds."
+  dependsOn("bundleRelease")
+  aabFile.set(layout.buildDirectory.file("outputs/bundle/release/app-release.aab"))
+  mappingFile.set(layout.buildDirectory.file("outputs/mapping/release/mapping.txt"))
+  seedsFile.set(layout.buildDirectory.file("outputs/mapping/release/seeds.txt"))
+  proguardRulesFile.set(layout.projectDirectory.file("proguard-rules.pro"))
+  requiredSeedClasses.set(
+    listOf(
+      "com.example.OvertimeApp",
+      "com.example.AppCheckInstaller",
+      "com.example.receiver.MyFirebaseMessagingService",
+      "com.example.receiver.BootReceiver",
+      "com.example.receiver.NotificationReceiver",
+      "com.example.receiver.TrashAutoDeleteReceiver",
+      "com.google.firebase.appcheck.playintegrity.PlayIntegrityAppCheckProviderFactory",
+    )
+  )
+  reportFile.set(layout.buildDirectory.file("outputs/r8-verification/r8-readiness-report.txt"))
 }
 
 // Configure the Secrets Gradle Plugin to use .env and .env.example files

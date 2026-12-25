@@ -54,7 +54,7 @@
     <!-- Bottom Navigation -->
     <string name="tab_home">Home</string>
     <string name="tab_ot_list">OT List</string>
-    <string name="tab_piece_rate">Piece &amp; Slip</string>
+    <string name="tab_piece_rate">Piece Rate</string>
     <string name="tab_info">Info</string>
     <string name="tab_profile">Profile</string>
 
@@ -793,7 +793,7 @@
 
     <string name="search_crumb_home">Home</string>
     <string name="search_crumb_ot_list">OT List</string>
-    <string name="search_crumb_piece_slip">Piece &amp; Slip</string>
+    <string name="search_crumb_piece_slip">Piece Rate</string>
     <string name="search_crumb_info">Info Hub</string>
     <string name="search_crumb_profile">Profile</string>
     <string name="search_crumb_settings">Profile › Settings</string>
@@ -1350,4 +1350,9 @@
     <string name="restore_month_needs_profile_setup_toast">%1$s un-cleared. Please configure your salary structure to begin.</string>
     <string name="pdf_cleared_month_badge">Cleared (Zero Report)</string>
     <string name="festival_bonus_cleared_month_note">This month was cleared. Restore the month first to add or edit Festival Bonus.</string>
+
+    <!-- Dedicated PDF Download Hub -->
+    <string name="pdf_hub_card_title">PDF Download &amp; Reports</string>
+    <string name="pdf_hub_card_subtitle">Pay Slip, Bonus, Budget &amp; Annual Analytics</string>
+    <string name="pdf_hub_open_btn">Open</string>
 </resources>

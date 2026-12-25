@@ -19,6 +19,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.EventNote
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -97,6 +98,7 @@ fun HomeScreen(
     onSetMonthLock: (Boolean) -> Unit = {},
     onModalSheetVisibilityChanged: (Boolean) -> Unit = {},
     onOpenGlobalSearch: () -> Unit = {},
+    onOpenPdfHub: () -> Unit = {},
     annualEarnedLeave: EarnedLeaveSummary = EarnedLeaveSummary(),
     onOpenServiceBenefit: (() -> Unit)? = null,
     paydayCountdown: PaydayCountdownResult? = null,
@@ -180,20 +182,51 @@ fun HomeScreen(
 
     Box(modifier = Modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize()) {
-            // Permanent Top Search Pill anchored at the very top of HomeScreen
+            // Permanent Top Search Pill + PDF Hub quick button anchored at the very top of HomeScreen
             Surface(
                 color = MaterialTheme.colorScheme.background,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                HomeGlobalSearchPill(
-                    onClick = onOpenGlobalSearch,
-                    modifier = Modifier.padding(
-                        start = spacing.screenH,
-                        end = spacing.screenH,
-                        top = spacing.screenV,
-                        bottom = spacing.rowGapSm
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(
+                            start = spacing.screenH,
+                            end = spacing.screenH,
+                            top = spacing.screenV,
+                            bottom = spacing.rowGapSm
+                        ),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(spacing.gridGap)
+                ) {
+                    HomeGlobalSearchPill(
+                        onClick = onOpenGlobalSearch,
+                        modifier = Modifier.weight(1f)
                     )
-                )
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.78f),
+                        border = BorderStroke(
+                            width = 1.dp,
+                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)
+                        ),
+                        modifier = Modifier.size(48.dp)
+                    ) {
+                        IconButton(
+                            onClick = onOpenPdfHub,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .testTag("home_topbar_pdf_hub_btn")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.PictureAsPdf,
+                                contentDescription = stringResource(R.string.tab_pay_slip),
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(spacing.iconLg)
+                            )
+                        }
+                    }
+                }
             }
 
             LazyColumn(
@@ -1328,6 +1361,93 @@ fun HomeScreen(
                                     textAlign = TextAlign.Center,
                                     color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.78f),
                                     modifier = Modifier.fillMaxWidth()
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Dedicated PDF Download & Reports Hub shortcut card
+            item(key = "home_pdf_hub_card") {
+                Surface(
+                    shape = RoundedCornerShape(spacing.cardRadius),
+                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.42f),
+                    border = BorderStroke(
+                        width = 1.dp,
+                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)
+                    ),
+                    tonalElevation = 1.dp,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(spacing.cardRadius))
+                        .clickable(onClick = onOpenPdfHub)
+                        .heightIn(min = 64.dp)
+                        .testTag("home_pdf_hub_card")
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = spacing.cardPadding, vertical = spacing.rowGapMd),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(spacing.rowGapMd)
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(spacing.subCardRadius),
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(44.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Default.PictureAsPdf,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onPrimary,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            }
+                        }
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            AutoFitSingleLineText(
+                                text = stringResource(R.string.pdf_hub_card_title),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxFontSize = spacing.adaptiveSp(14.5f, 13.5f, 12.5f),
+                                minFontSize = 10.sp
+                            )
+                            Text(
+                                text = stringResource(R.string.pdf_hub_card_subtitle),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                AutoFitSingleLineText(
+                                    text = stringResource(R.string.pdf_hub_open_btn),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    maxFontSize = 12.sp,
+                                    minFontSize = 9.5.sp
+                                )
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(15.dp)
                                 )
                             }
                         }

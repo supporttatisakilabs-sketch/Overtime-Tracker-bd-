@@ -54,7 +54,7 @@
     <!-- Bottom Navigation -->
     <string name="tab_home">হোম</string>
     <string name="tab_ot_list">ওটি খাতা</string>
-    <string name="tab_piece_rate">পিস রেট ও স্লিপ</string>
+    <string name="tab_piece_rate">পিস রেট</string>
     <string name="tab_info">তথ্য</string>
     <string name="tab_profile">প্রোফাইল</string>
 
@@ -792,7 +792,7 @@
 
     <string name="search_crumb_home">হোম</string>
     <string name="search_crumb_ot_list">ওটি তালিকা</string>
-    <string name="search_crumb_piece_slip">পিস ও স্লিপ</string>
+    <string name="search_crumb_piece_slip">পিস রেট</string>
     <string name="search_crumb_info">তথ্য ও হিসাব</string>
     <string name="search_crumb_profile">প্রোফাইল</string>
     <string name="search_crumb_settings">প্রোফাইল › সেটিংস</string>
@@ -1349,4 +1349,9 @@
     <string name="restore_month_needs_profile_setup_toast">%1$s মাসটি সচল হয়েছে। হিসাবের জন্য অনুগ্রহ করে প্রোফাইলে মূল বেতন সেট করুন।</string>
     <string name="pdf_cleared_month_badge">মুছে ফেলা মাস (শূন্য রিপোর্ট)</string>
     <string name="festival_bonus_cleared_month_note">এই মাসের হিসাব মুছে ফেলা হয়েছে। উৎসব বোনাস যোগ বা পরিবর্তন করতে আগে মাসটি ফিরিয়ে আনুন।</string>
+
+    <!-- Dedicated PDF Download Hub -->
+    <string name="pdf_hub_card_title">পিডিএফ ডাউনলোড ও রিপোর্ট</string>
+    <string name="pdf_hub_card_subtitle">পে-স্লিপ, বোনাস, বাজেট ও বাৎসরিক অ্যানালিটিক্স</string>
+    <string name="pdf_hub_open_btn">খুলুন</string>
 </resources>

@@ -2,6 +2,9 @@ package com.example
 
 import androidx.activity.ComponentActivity
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -236,29 +239,53 @@ class ClearMonthUiTest {
     @Test
     fun pieceRateScreen_clearedPastMonth_showsBannersOnBothTabs_keepsZeroPdfEnabled_andBlocksBonusEditor() {
         var restoreClicks = 0
+        var showPdfHub by mutableStateOf(false)
 
         composeTestRule.setContent {
             MaterialTheme {
-                com.example.ui.screens.PieceRateScreen(
-                    selectedMonth = "2026-02",
-                    pieceRecords = emptyList(),
-                    profile = UserProfile(userName = "Worker", basicSalary = 12000.0),
-                    summary = MonthlySummaryState(
-                        isMonthCleared = true,
-                        isLocked = false,
-                        totalEstimatedEarnings = 0.0
-                    ),
-                    lang = "en",
-                    onAddPieceClick = {},
-                    onDeletePieceClick = {},
-                    clearedMonths = setOf("2026-02"),
-                    onRestoreMonthFromProfile = { restoreClicks += 1 }
-                )
+                if (!showPdfHub) {
+                    com.example.ui.screens.PieceRateScreen(
+                        selectedMonth = "2026-02",
+                        pieceRecords = emptyList(),
+                        profile = UserProfile(userName = "Worker", basicSalary = 12000.0),
+                        summary = MonthlySummaryState(
+                            isMonthCleared = true,
+                            isLocked = false,
+                            totalEstimatedEarnings = 0.0
+                        ),
+                        lang = "en",
+                        onAddPieceClick = {},
+                        onDeletePieceClick = {},
+                        clearedMonths = setOf("2026-02"),
+                        onRestoreMonthFromProfile = { restoreClicks += 1 }
+                    )
+                } else {
+                    com.example.ui.screens.PdfDownloadHubScreen(
+                        selectedMonth = "2026-02",
+                        profile = UserProfile(userName = "Worker", basicSalary = 12000.0),
+                        summary = MonthlySummaryState(
+                            isMonthCleared = true,
+                            isLocked = false,
+                            totalEstimatedEarnings = 0.0
+                        ),
+                        lang = "en",
+                        clearedMonths = setOf("2026-02"),
+                        onRestoreMonthFromProfile = { restoreClicks += 1 }
+                    )
+                }
             }
         }
         composeTestRule.waitForIdle()
 
-        // Tab 0: Piece Rate Ledger
+        // Pure Piece Rate Screen (no top TabRow)
+        assertTrue(
+            "PieceRateScreen must not render obsolete slip_tab_button",
+            composeTestRule.onAllNodesWithTag("slip_tab_button").fetchSemanticsNodes().isEmpty()
+        )
+        assertTrue(
+            "PieceRateScreen must not render obsolete piece_tab_button",
+            composeTestRule.onAllNodesWithTag("piece_tab_button").fetchSemanticsNodes().isEmpty()
+        )
         composeTestRule.onNodeWithTag("piece_cleared_month_banner").assertIsDisplayed()
         composeTestRule.onNodeWithTag("piece_restore_month_button").assertIsDisplayed()
         assertTrue(
@@ -270,8 +297,8 @@ class ClearMonthUiTest {
             composeTestRule.onAllNodesWithTag("piece_locked_banner").fetchSemanticsNodes().isEmpty()
         )
 
-        // Switch to Tab 1: PDF Download & Pay Slip
-        composeTestRule.onNodeWithTag("slip_tab_button").performClick()
+        // Switch to standalone PDF Download Hub
+        showPdfHub = true
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithTag("payslip_cleared_month_banner").assertIsDisplayed()

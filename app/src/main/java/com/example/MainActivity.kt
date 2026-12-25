@@ -26,6 +26,8 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -58,17 +60,17 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ReceiptLong
-import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
 import androidx.compose.material.icons.filled.AccessTimeFilled
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.outlined.AccessTime
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Inventory2
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -129,6 +131,7 @@ import com.example.ui.screens.LanguagePickerBottomSheet
 import com.example.ui.screens.MissingOtDetector
 import com.example.ui.screens.MissingOtReminderDialog
 import com.example.ui.screens.OtListScreen
+import com.example.ui.screens.PdfDownloadHubScreen
 import com.example.ui.screens.PieceRateScreen
 import com.example.ui.screens.ProfileScreen
 import com.example.ui.screens.QuickOtEntryDialog
@@ -464,8 +467,7 @@ fun OvertimeApp(
     var profileHighlightTriggerId by rememberSaveable { mutableIntStateOf(0) }
     var showLanguagePicker by remember { mutableStateOf(false) }
     var showGlobalSearch by rememberSaveable { mutableStateOf(false) }
-    var pieceRequestedSubTab by rememberSaveable { mutableStateOf<Int?>(null) }
-    var pieceRequestedSubTabTriggerId by rememberSaveable { mutableIntStateOf(0) }
+    var showPdfHubScreen by rememberSaveable { mutableStateOf(false) }
     var infoRequestedWorkspace by rememberSaveable { mutableStateOf<InfoHubWorkspace?>(null) }
     var infoRequestedLawTopicId by rememberSaveable { mutableStateOf<String?>(null) }
     var infoRequestedSlipSubTab by rememberSaveable { mutableStateOf<Int?>(null) }
@@ -481,6 +483,7 @@ fun OvertimeApp(
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_STOP && latestPrivacyEnabled && !latestIsExternalAuthFlow) {
                 isStealthSessionUnlocked = false
+                showPdfHubScreen = false
             }
             if (event == Lifecycle.Event.ON_START) {
                 viewModel.triggerAutoSyncOnForeground()
@@ -554,14 +557,22 @@ fun OvertimeApp(
         hasForceUpdate = hasForceUpdate
     )
 
+    LaunchedEffect(currentUser?.uid) {
+        showPdfHubScreen = false
+    }
+    LaunchedEffect(showGlobalSearch) {
+        if (showGlobalSearch) showPdfHubScreen = false
+    }
+
     // Consume back press while post-sign-in cloud restore loading gate is visible
     BackHandler(enabled = shouldShowPostSignInGate) {}
 
-    // Back handling: Return to Home if on secondary tab when no in-screen sheet/panel is open
-    BackHandler(enabled = startupPhase is StartupPhase.WorkspaceReady && !shouldShowPostSignInGate && currentTab != 0 && !showGlobalSearch && !showQuickOtDialog && !showMissingOtDialog && !showMissingSalaryDialog && !showPieceDialog && !showTargetDialog && !showSearchPaydayDialog && !showLanguagePicker && !showShareCardSheet) {
+    // Back handling: Return to Home if on secondary tab when no in-screen sheet/panel/hub is open
+    BackHandler(enabled = startupPhase is StartupPhase.WorkspaceReady && !shouldShowPostSignInGate && currentTab != 0 && !showPdfHubScreen && !showGlobalSearch && !showQuickOtDialog && !showMissingOtDialog && !showMissingSalaryDialog && !showPieceDialog && !showTargetDialog && !showSearchPaydayDialog && !showLanguagePicker && !showShareCardSheet) {
         currentTab = 0
     }
     val isAnyStartupBlockerOrOverlayOpen = showGlobalSearch ||
+        showPdfHubScreen ||
         showQuickOtDialog ||
         showMissingOtDialog ||
         showMissingSalaryDialog ||
@@ -730,6 +741,7 @@ fun OvertimeApp(
     // Only true window-level dialogs and modal bottom sheets cover the bottom banner;
     // in-screen content panels (Salary Guide, Quick OT, Missing OT, Piece, Target) stay above bottomBar.
     val isAnyOverlayOccludingBanner = showLanguagePicker ||
+        showPdfHubScreen ||
         showSearchPaydayDialog ||
         isHomeSheetOpen ||
         isProfileSheetOpen ||
@@ -922,7 +934,10 @@ fun OvertimeApp(
                                     )
                                 }
                                 OutlinedButton(
-                                    onClick = { isStealthSessionUnlocked = false },
+                                    onClick = {
+                                        showPdfHubScreen = false
+                                        isStealthSessionUnlocked = false
+                                    },
                                     shape = RoundedCornerShape(10.dp),
                                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                                     colors = ButtonDefaults.outlinedButtonColors(
@@ -1059,7 +1074,7 @@ fun OvertimeApp(
                             modifier = Modifier.testTag("tab_ot_list_item")
                         )
 
-                        // Tab 2: Piece Rate & Slip
+                        // Tab 2: Piece Rate
                         val tabPieceLabel = stringResource(R.string.tab_piece_rate)
                         NavigationBarItem(
                             selected = currentTab == 2,
@@ -1075,7 +1090,7 @@ fun OvertimeApp(
                             },
                             icon = {
                                 Icon(
-                                    if (currentTab == 2) Icons.AutoMirrored.Filled.ReceiptLong else Icons.AutoMirrored.Outlined.ReceiptLong,
+                                    if (currentTab == 2) Icons.Filled.Inventory2 else Icons.Outlined.Inventory2,
                                     contentDescription = tabPieceLabel,
                                     modifier = Modifier.size(spacing.iconLg)
                                 )
@@ -1205,6 +1220,7 @@ fun OvertimeApp(
                                 onSetMonthLock = { locked -> viewModel.setMonthLockStatus(selectedMonth, locked) },
                                 onModalSheetVisibilityChanged = { isHomeSheetOpen = it },
                                 onOpenGlobalSearch = { showGlobalSearch = true },
+                                onOpenPdfHub = { showPdfHubScreen = true },
                                 annualEarnedLeave = annualEarnedLeave,
                                 onOpenServiceBenefit = {
                                     infoRequestedWorkspace = InfoHubWorkspace.SLIP_AND_SERVICE
@@ -1283,24 +1299,6 @@ fun OvertimeApp(
                                     } ?: viewModel.deletePieceRate(id)
                                 },
                                 onSetMonthLock = { locked -> viewModel.setMonthLockStatus(selectedMonth, locked) },
-                                requestedSubTab = pieceRequestedSubTab,
-                                requestedSubTabTriggerId = pieceRequestedSubTabTriggerId,
-                                onConsumeRequestedSubTab = { pieceRequestedSubTab = null },
-                                otRecords = otRecords,
-                                deductions = deductions,
-                                allOtRecords = allOtRecords,
-                                allPieceRecords = allPieceRecords,
-                                allDeductions = allDeductions,
-                                allMonthSettings = allMonthSettings,
-                                festivalBonusesByMonth = festivalBonusesByMonth,
-                                onSaveFestivalBonus = { viewModel.saveFestivalBonus(it) },
-                                onRemoveFestivalBonus = { viewModel.removeFestivalBonus(it) },
-                                onSelectMonth = { viewModel.setYearMonth(it) },
-                                onOpenShareCard = {
-                                    shareCardInitialPeriod = ShareCardPeriod.MONTHLY
-                                    showShareCardSheet = true
-                                },
-                                personalExpenses = monthlyPersonalExpenses,
                                 clearedMonths = clearedMonths,
                                 onRestoreMonthFromProfile = { viewModel.restoreMonthFromProfile(selectedMonth) }
                             )
@@ -1385,7 +1383,10 @@ fun OvertimeApp(
                                 navigationTriggerId = profileNavTriggerId,
                                 onConsumeNavigationAction = { profileNavAction = null },
                                 paydayCountdown = paydayCountdown,
-                                onStealthTestCover = { isStealthSessionUnlocked = false },
+                                onStealthTestCover = {
+                                    showPdfHubScreen = false
+                                    isStealthSessionUnlocked = false
+                                },
                                 signInRestoreCompletedTick = signInRestoreCompletedTick,
                                 selectedYearMonth = selectedMonth,
                                 clearedMonths = clearedMonths,
@@ -1571,9 +1572,15 @@ fun OvertimeApp(
                                         }
                                         is GlobalSearchDestination.OpenPieceOrSlipTab -> {
                                             dest.yearMonth?.let { viewModel.setYearMonth(it) }
-                                            pieceRequestedSubTab = dest.subTab
-                                            pieceRequestedSubTabTriggerId += 1
-                                            currentTab = 2
+                                            if (dest.subTab == 1) {
+                                                showPdfHubScreen = true
+                                            } else {
+                                                currentTab = 2
+                                            }
+                                        }
+                                        is GlobalSearchDestination.OpenPdfHub -> {
+                                            dest.yearMonth?.let { viewModel.setYearMonth(it) }
+                                            showPdfHubScreen = true
                                         }
                                         is GlobalSearchDestination.OpenInfoWorkspace -> {
                                             infoRequestedWorkspace = dest.workspace
@@ -1629,8 +1636,6 @@ fun OvertimeApp(
                                         }
                                         is GlobalSearchDestination.OpenAddPieceWork -> {
                                             currentTab = 2
-                                            pieceRequestedSubTab = 0
-                                            pieceRequestedSubTabTriggerId += 1
                                             showPieceDialog = true
                                         }
                                         is GlobalSearchDestination.OpenPaydayDialog -> {
@@ -1644,6 +1649,42 @@ fun OvertimeApp(
                 }
             }
         }
+        }
+
+        // Dedicated full-screen PDF Download & Reports Hub
+        AnimatedVisibility(
+            visible = showPdfHubScreen,
+            enter = slideInHorizontally(initialOffsetX = { it / 4 }, animationSpec = tween(240)) + fadeIn(tween(200)),
+            exit = slideOutHorizontally(targetOffsetX = { it / 4 }, animationSpec = tween(200)) + fadeOut(tween(160))
+        ) {
+            PdfDownloadHubScreen(
+                selectedMonth = selectedMonth,
+                profile = profile,
+                summary = summary,
+                lang = effectiveLangTag,
+                otRecords = otRecords,
+                pieceRecords = pieceRecords,
+                deductions = deductions,
+                allOtRecords = allOtRecords,
+                allPieceRecords = allPieceRecords,
+                allDeductions = allDeductions,
+                allMonthSettings = allMonthSettings,
+                festivalBonusesByMonth = festivalBonusesByMonth,
+                onSaveFestivalBonus = { viewModel.saveFestivalBonus(it) },
+                onRemoveFestivalBonus = { viewModel.removeFestivalBonus(it) },
+                onSelectMonth = { viewModel.setYearMonth(it) },
+                onSetMonthLock = { locked -> viewModel.setMonthLockStatus(selectedMonth, locked) },
+                onOpenShareCard = {
+                    shareCardInitialPeriod = ShareCardPeriod.MONTHLY
+                    showShareCardSheet = true
+                },
+                personalExpenses = monthlyPersonalExpenses,
+                clearedMonths = clearedMonths,
+                onRestoreMonthFromProfile = { viewModel.restoreMonthFromProfile(selectedMonth) },
+                onBackClick = { showPdfHubScreen = false },
+                applyTopStatusBarInsets = true,
+                applyBottomNavInsets = true
+            )
         }
 
         // Language Selection Bottom Sheet (System Default + EN/BN/HI/TA/AR)

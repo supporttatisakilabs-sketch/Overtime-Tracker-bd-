@@ -54,6 +54,7 @@ enum class GlobalSearchIcon {
 sealed interface GlobalSearchDestination {
     data class OpenTab(val tabIndex: Int, val yearMonth: String? = null) : GlobalSearchDestination
     data class OpenPieceOrSlipTab(val subTab: Int, val yearMonth: String? = null) : GlobalSearchDestination
+    data class OpenPdfHub(val yearMonth: String? = null) : GlobalSearchDestination
     data class OpenInfoWorkspace(
         val workspace: InfoHubWorkspace,
         val lawTopicId: String? = null,
@@ -729,10 +730,10 @@ object GlobalSearchEngine {
                 icon = GlobalSearchIcon.PAY_SLIP,
                 title = lctx.getString(R.string.search_item_pay_slip_pdf_title),
                 subtitle = lctx.getString(R.string.search_item_pay_slip_pdf_sub),
-                breadcrumb = "$pieceSlipCrumb › ${lctx.getString(R.string.tab_pay_slip)}",
+                breadcrumb = lctx.getString(R.string.tab_pay_slip),
                 keywords = listOf("pay slip", "payslip", "slip", "pdf", "download", "share", "পে-স্লিপ", "স্লিপ", "পিডিএফ", "ডাউনলোড", "শেয়ার"),
                 isQuickPopular = true,
-                destination = GlobalSearchDestination.OpenPieceOrSlipTab(subTab = 1)
+                destination = GlobalSearchDestination.OpenPdfHub()
             )
         )
 

@@ -835,16 +835,11 @@ class AppCustomizeAndOtListTest {
                         personalExpenses = sampleExpenses
                     )
                 } else {
-                    com.example.ui.screens.PieceRateScreen(
+                    com.example.ui.screens.PdfDownloadHubScreen(
                         selectedMonth = "2026-04",
-                        pieceRecords = emptyList(),
                         profile = sampleProfile,
                         summary = sampleSummary,
                         lang = "bn",
-                        onAddPieceClick = {},
-                        onDeletePieceClick = {},
-                        requestedSubTab = 1,
-                        requestedSubTabTriggerId = 1,
                         personalExpenses = sampleExpenses
                     )
                 }

@@ -54,7 +54,7 @@
     <!-- Bottom Navigation -->
     <string name="tab_home">होम</string>
     <string name="tab_ot_list">ओटी सूची</string>
-    <string name="tab_piece_rate">पीस व स्लिप</string>
+    <string name="tab_piece_rate">पीस रेट</string>
     <string name="tab_info">जानकारी</string>
     <string name="tab_profile">प्रोफ़ाइल</string>
 
@@ -772,7 +772,7 @@
 
     <string name="search_crumb_home">होम</string>
     <string name="search_crumb_ot_list">OT सूची</string>
-    <string name="search_crumb_piece_slip">पीस व स्लिप</string>
+    <string name="search_crumb_piece_slip">पीस रेट</string>
     <string name="search_crumb_info">जानकारी हब</string>
     <string name="search_crumb_profile">प्रोफ़ाइल</string>
     <string name="search_crumb_settings">प्रोफ़ाइल › सेटिंग्स</string>
@@ -1329,4 +1329,9 @@
     <string name="restore_month_needs_profile_setup_toast">%1$s माह रीस्टोर हो गया। हिसाब शुरू करने के लिए प्रोफ़ाइल में वेतन सेट करें।</string>
     <string name="pdf_cleared_month_badge">हटाया गया माह (शून्य रिपोर्ट)</string>
     <string name="festival_bonus_cleared_month_note">इस महीने का हिसाब हटाया गया है। त्योहार बोनस जोड़ने या बदलने के लिए पहले महीना रीस्टोर करें।</string>
+
+    <!-- Dedicated PDF Download Hub -->
+    <string name="pdf_hub_card_title">पीडीएफ डाउनलोड और रिपोर्ट</string>
+    <string name="pdf_hub_card_subtitle">पे-स्लिप, बोनस, बजट और वार्षिक एनालिटिक्स</string>
+    <string name="pdf_hub_open_btn">खोलें</string>
 </resources>

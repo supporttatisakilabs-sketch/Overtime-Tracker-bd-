@@ -160,20 +160,15 @@ class PaySlipUiPhasedTest {
     fun phase1_pieceRateScreen_rendersZeroPreviewPdfHubInsidePdfTab() {
         composeTestRule.setContent {
             MaterialTheme {
-                com.example.ui.screens.PieceRateScreen(
+                com.example.ui.screens.PdfDownloadHubScreen(
                     selectedMonth = "2026-04",
-                    pieceRecords = emptyList(),
                     profile = com.example.data.model.UserProfile(
                         companyName = "Delta Apparel Ltd",
                         userName = "Karim Mia",
                         basicSalary = 8000.0
                     ),
                     summary = sampleSummary(isCustom = false, isLocked = true),
-                    lang = "en",
-                    onAddPieceClick = {},
-                    onDeletePieceClick = {},
-                    requestedSubTab = 1,
-                    requestedSubTabTriggerId = 1
+                    lang = "en"
                 )
             }
         }
@@ -394,9 +389,8 @@ class PaySlipUiPhasedTest {
 
         composeTestRule.setContent {
             MaterialTheme {
-                com.example.ui.screens.PieceRateScreen(
+                com.example.ui.screens.PdfDownloadHubScreen(
                     selectedMonth = "2026-04",
-                    pieceRecords = emptyList(),
                     profile = com.example.data.model.UserProfile(
                         companyName = "Delta Apparel Ltd",
                         userName = "Karim Mia",
@@ -404,10 +398,6 @@ class PaySlipUiPhasedTest {
                     ),
                     summary = sampleSummary(isCustom = false, isLocked = false),
                     lang = "en",
-                    onAddPieceClick = {},
-                    onDeletePieceClick = {},
-                    requestedSubTab = 1,
-                    requestedSubTabTriggerId = 1,
                     personalExpenses = sampleExpenses
                 )
             }

@@ -54,7 +54,7 @@
     <!-- Bottom Navigation -->
     <string name="tab_home">الرئيسية</string>
     <string name="tab_ot_list">سجل الإضافي</string>
-    <string name="tab_piece_rate">القطعة والقسيمة</string>
+    <string name="tab_piece_rate">سعر القطعة</string>
     <string name="tab_info">معلومات</string>
     <string name="tab_profile">الملف الشخصي</string>
 
@@ -772,7 +772,7 @@
 
     <string name="search_crumb_home">الرئيسية</string>
     <string name="search_crumb_ot_list">سجل الإضافي</string>
-    <string name="search_crumb_piece_slip">القطعة والقسيمة</string>
+    <string name="search_crumb_piece_slip">سعر القطعة</string>
     <string name="search_crumb_info">مركز المعلومات</string>
     <string name="search_crumb_profile">الملف الشخصي</string>
     <string name="search_crumb_settings">الملف الشخصي › الإعدادات</string>
@@ -1329,4 +1329,9 @@
     <string name="restore_month_needs_profile_setup_toast">تمت إتاحة شهر %1$s. يرجى إعداد هيكل الراتب في الملف الشخصي للبدء.</string>
     <string name="pdf_cleared_month_badge">شهر محذوف (تقرير صفري)</string>
     <string name="festival_bonus_cleared_month_note">تم حذف حسابات هذا الشهر. استعد الشهر أولاً لإضافة أو تعديل مكافأة العيد.</string>
+
+    <!-- Dedicated PDF Download Hub -->
+    <string name="pdf_hub_card_title">تنزيل PDF والتقارير</string>
+    <string name="pdf_hub_card_subtitle">قسيمة الراتب، المكافأة، الميزانية والتحليل السنوي</string>
+    <string name="pdf_hub_open_btn">فتح</string>
 </resources>
