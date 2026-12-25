@@ -1331,7 +1331,4 @@
     <string name="festival_bonus_cleared_month_note">इस महीने का हिसाब हटाया गया है। त्योहार बोनस जोड़ने या बदलने के लिए पहले महीना रीस्टोर करें।</string>
 
     <!-- Dedicated PDF Download Hub -->
-    <string name="pdf_hub_card_title">पीडीएफ डाउनलोड और रिपोर्ट</string>
-    <string name="pdf_hub_card_subtitle">पे-स्लिप, बोनस, बजट और वार्षिक एनालिटिक्स</string>
-    <string name="pdf_hub_open_btn">खोलें</string>
 </resources>

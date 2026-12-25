@@ -1352,7 +1352,4 @@
     <string name="festival_bonus_cleared_month_note">This month was cleared. Restore the month first to add or edit Festival Bonus.</string>
 
     <!-- Dedicated PDF Download Hub -->
-    <string name="pdf_hub_card_title">PDF Download &amp; Reports</string>
-    <string name="pdf_hub_card_subtitle">Pay Slip, Bonus, Budget &amp; Annual Analytics</string>
-    <string name="pdf_hub_open_btn">Open</string>
 </resources>

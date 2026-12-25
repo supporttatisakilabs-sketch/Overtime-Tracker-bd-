@@ -741,7 +741,6 @@ fun OvertimeApp(
     // Only true window-level dialogs and modal bottom sheets cover the bottom banner;
     // in-screen content panels (Salary Guide, Quick OT, Missing OT, Piece, Target) stay above bottomBar.
     val isAnyOverlayOccludingBanner = showLanguagePicker ||
-        showPdfHubScreen ||
         showSearchPaydayDialog ||
         isHomeSheetOpen ||
         isProfileSheetOpen ||
@@ -998,7 +997,7 @@ fun OvertimeApp(
                             )
 
                             AnimatedVisibility(
-                                visible = !isImeVisible,
+                                visible = !isImeVisible && !showPdfHubScreen,
                                 enter = fadeIn(tween(150)) + expandVertically(tween(180)),
                                 exit = fadeOut(tween(120)) + shrinkVertically(tween(150))
                             ) {
@@ -1514,6 +1513,42 @@ fun OvertimeApp(
                             )
                         }
 
+                        // Dedicated PDF Download & Reports Hub hosted above shared AdmobBanner
+                        AnimatedVisibility(
+                            visible = showPdfHubScreen,
+                            enter = slideInHorizontally(initialOffsetX = { it / 4 }, animationSpec = tween(240)) + fadeIn(tween(200)),
+                            exit = slideOutHorizontally(targetOffsetX = { it / 4 }, animationSpec = tween(200)) + fadeOut(tween(160))
+                        ) {
+                            PdfDownloadHubScreen(
+                                selectedMonth = selectedMonth,
+                                profile = profile,
+                                summary = summary,
+                                lang = effectiveLangTag,
+                                otRecords = otRecords,
+                                pieceRecords = pieceRecords,
+                                deductions = deductions,
+                                allOtRecords = allOtRecords,
+                                allPieceRecords = allPieceRecords,
+                                allDeductions = allDeductions,
+                                allMonthSettings = allMonthSettings,
+                                festivalBonusesByMonth = festivalBonusesByMonth,
+                                onSaveFestivalBonus = { viewModel.saveFestivalBonus(it) },
+                                onRemoveFestivalBonus = { viewModel.removeFestivalBonus(it) },
+                                onSelectMonth = { viewModel.setYearMonth(it) },
+                                onSetMonthLock = { locked -> viewModel.setMonthLockStatus(selectedMonth, locked) },
+                                onOpenShareCard = {
+                                    shareCardInitialPeriod = ShareCardPeriod.MONTHLY
+                                    showShareCardSheet = true
+                                },
+                                personalExpenses = monthlyPersonalExpenses,
+                                clearedMonths = clearedMonths,
+                                onRestoreMonthFromProfile = { viewModel.restoreMonthFromProfile(selectedMonth) },
+                                onBackClick = { showPdfHubScreen = false },
+                                applyTopStatusBarInsets = false,
+                                applyBottomNavInsets = false
+                            )
+                        }
+
                         // Android 13-Style Universal Global App Search Overlay
                         AnimatedVisibility(
                             visible = showGlobalSearch,
@@ -1649,42 +1684,6 @@ fun OvertimeApp(
                 }
             }
         }
-        }
-
-        // Dedicated full-screen PDF Download & Reports Hub
-        AnimatedVisibility(
-            visible = showPdfHubScreen,
-            enter = slideInHorizontally(initialOffsetX = { it / 4 }, animationSpec = tween(240)) + fadeIn(tween(200)),
-            exit = slideOutHorizontally(targetOffsetX = { it / 4 }, animationSpec = tween(200)) + fadeOut(tween(160))
-        ) {
-            PdfDownloadHubScreen(
-                selectedMonth = selectedMonth,
-                profile = profile,
-                summary = summary,
-                lang = effectiveLangTag,
-                otRecords = otRecords,
-                pieceRecords = pieceRecords,
-                deductions = deductions,
-                allOtRecords = allOtRecords,
-                allPieceRecords = allPieceRecords,
-                allDeductions = allDeductions,
-                allMonthSettings = allMonthSettings,
-                festivalBonusesByMonth = festivalBonusesByMonth,
-                onSaveFestivalBonus = { viewModel.saveFestivalBonus(it) },
-                onRemoveFestivalBonus = { viewModel.removeFestivalBonus(it) },
-                onSelectMonth = { viewModel.setYearMonth(it) },
-                onSetMonthLock = { locked -> viewModel.setMonthLockStatus(selectedMonth, locked) },
-                onOpenShareCard = {
-                    shareCardInitialPeriod = ShareCardPeriod.MONTHLY
-                    showShareCardSheet = true
-                },
-                personalExpenses = monthlyPersonalExpenses,
-                clearedMonths = clearedMonths,
-                onRestoreMonthFromProfile = { viewModel.restoreMonthFromProfile(selectedMonth) },
-                onBackClick = { showPdfHubScreen = false },
-                applyTopStatusBarInsets = true,
-                applyBottomNavInsets = true
-            )
         }
 
         // Language Selection Bottom Sheet (System Default + EN/BN/HI/TA/AR)

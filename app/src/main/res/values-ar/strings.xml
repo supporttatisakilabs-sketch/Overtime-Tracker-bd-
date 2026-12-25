@@ -1331,7 +1331,4 @@
     <string name="festival_bonus_cleared_month_note">تم حذف حسابات هذا الشهر. استعد الشهر أولاً لإضافة أو تعديل مكافأة العيد.</string>
 
     <!-- Dedicated PDF Download Hub -->
-    <string name="pdf_hub_card_title">تنزيل PDF والتقارير</string>
-    <string name="pdf_hub_card_subtitle">قسيمة الراتب، المكافأة، الميزانية والتحليل السنوي</string>
-    <string name="pdf_hub_open_btn">فتح</string>
 </resources>

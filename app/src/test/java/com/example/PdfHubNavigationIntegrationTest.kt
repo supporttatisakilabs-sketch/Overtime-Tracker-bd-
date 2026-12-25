@@ -6,9 +6,9 @@ import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.model.UserProfile
@@ -25,6 +25,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.io.File
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], qualifiers = "w411dp-h915dp")
@@ -34,7 +35,7 @@ class PdfHubNavigationIntegrationTest {
     val composeTestRule = createAndroidComposeRule<ComponentActivity>()
 
     @Test
-    fun homeTopBarButton_andShortcutCard_invokeOnOpenPdfHub() {
+    fun homeTopBarButton_invokesOnOpenPdfHub_andLowerCardIsRemoved() {
         var openCount = 0
 
         composeTestRule.setContent {
@@ -64,12 +65,10 @@ class PdfHubNavigationIntegrationTest {
             .performClick()
         assertEquals(1, openCount)
 
-        composeTestRule.onNodeWithTag("home_screen")
-            .performScrollToKey("home_pdf_hub_card")
-        composeTestRule.onNodeWithTag("home_pdf_hub_card")
-            .assertIsDisplayed()
-            .performClick()
-        assertEquals(2, openCount)
+        assertTrue(
+            "Duplicate home_pdf_hub_card must stay removed",
+            composeTestRule.onAllNodesWithTag("home_pdf_hub_card").fetchSemanticsNodes().isEmpty()
+        )
     }
 
     @Test
@@ -115,5 +114,57 @@ class PdfHubNavigationIntegrationTest {
         }
         composeTestRule.waitForIdle()
         assertEquals(1, backClicks)
+    }
+
+    @Test
+    fun unusedHomePdfCardStrings_areRemovedAcrossAllLocales() {
+        var root: File? = File(System.getProperty("user.dir") ?: ".").canonicalFile
+        while (root != null && !File(root, "settings.gradle.kts").exists()) {
+            root = root.parentFile
+        }
+        val projectRoot = requireNotNull(root) { "Could not locate project root" }
+        val removedKeys = listOf("pdf_hub_card_title", "pdf_hub_card_subtitle", "pdf_hub_open_btn")
+        val localeDirs = listOf("values", "values-bn", "values-hi", "values-ta", "values-ar")
+        for (dir in localeDirs) {
+            val content = File(projectRoot, "app/src/main/res/$dir/strings.xml").readText(Charsets.UTF_8)
+            for (key in removedKeys) {
+                assertTrue("Expected $key removed from $dir/strings.xml", !content.contains("name=\"$key\""))
+            }
+        }
+    }
+
+    @Test
+    fun mainActivity_hostsPdfHubAboveUnoccludedSharedBanner_andHidesBottomTabs() {
+        var root: File? = File(System.getProperty("user.dir") ?: ".").canonicalFile
+        while (root != null && !File(root, "settings.gradle.kts").exists()) {
+            root = root.parentFile
+        }
+        val projectRoot = requireNotNull(root) { "Could not locate project root" }
+        val mainActivity = File(projectRoot, "app/src/main/java/com/example/MainActivity.kt").readText(Charsets.UTF_8)
+
+        val occludingBlock = mainActivity.substringAfter("val isAnyOverlayOccludingBanner =").substringBefore("val topLevelGateKey")
+        assertTrue(
+            "showPdfHubScreen must NOT occlude the shared AdmobBanner",
+            !occludingBlock.contains("showPdfHubScreen")
+        )
+        assertTrue(
+            "Bottom NavigationBar must hide when PDF Hub is open",
+            mainActivity.contains("visible = !isImeVisible && !showPdfHubScreen")
+        )
+        val pdfHubCall = mainActivity
+            .substringAfter("PdfDownloadHubScreen(")
+            .substringBefore("// Android 13-Style Universal Global App Search Overlay")
+        assertTrue(
+            "Hosted PDF Hub must disable duplicate top insets",
+            pdfHubCall.contains("applyTopStatusBarInsets = false")
+        )
+        assertTrue(
+            "Hosted PDF Hub must disable duplicate bottom insets",
+            pdfHubCall.contains("applyBottomNavInsets = false")
+        )
+        assertTrue(
+            "PDF Hub must be hosted strictly before GlobalSearchOverlay inside the main Scaffold",
+            mainActivity.indexOf("PdfDownloadHubScreen(") < mainActivity.indexOf("GlobalSearchOverlay(")
+        )
     }
 }

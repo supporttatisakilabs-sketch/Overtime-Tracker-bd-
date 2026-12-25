@@ -1351,7 +1351,4 @@
     <string name="festival_bonus_cleared_month_note">এই মাসের হিসাব মুছে ফেলা হয়েছে। উৎসব বোনাস যোগ বা পরিবর্তন করতে আগে মাসটি ফিরিয়ে আনুন।</string>
 
     <!-- Dedicated PDF Download Hub -->
-    <string name="pdf_hub_card_title">পিডিএফ ডাউনলোড ও রিপোর্ট</string>
-    <string name="pdf_hub_card_subtitle">পে-স্লিপ, বোনাস, বাজেট ও বাৎসরিক অ্যানালিটিক্স</string>
-    <string name="pdf_hub_open_btn">খুলুন</string>
 </resources>

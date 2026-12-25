@@ -1331,7 +1331,4 @@
     <string name="festival_bonus_cleared_month_note">இந்த மாதக் கணக்கு நீக்கப்பட்டுள்ளது. போனஸ் சேர்க்க அல்லது மாற்ற முதலில் மாதத்தை மீட்டமைக்கவும்.</string>
 
     <!-- Dedicated PDF Download Hub -->
-    <string name="pdf_hub_card_title">PDF பதிவிறக்கம் &amp; அறிக்கைகள்</string>
-    <string name="pdf_hub_card_subtitle">சம்பள சிலிப், போனஸ், பட்ஜெட் &amp; ஆண்டு பகுப்பாய்வு</string>
-    <string name="pdf_hub_open_btn">திற</string>
 </resources>
