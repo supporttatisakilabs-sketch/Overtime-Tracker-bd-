@@ -80,6 +80,11 @@ class OvertimeApp : Application() {
             Log.w("OvertimeApp", "App customize initialization failed: ${e.message}")
         }
         try {
+            com.example.util.RemoteAppConfigManager.hydrate(this)
+        } catch (e: Exception) {
+            Log.w("OvertimeApp", "Remote app config hydration failed: ${e.message}")
+        }
+        try {
             com.example.receiver.TrashAutoDeleteScheduler.scheduleNextAutoDelete(this)
         } catch (e: Exception) {
             Log.w("OvertimeApp", "Trash auto-delete scheduling failed: ${e.message}")

@@ -36,6 +36,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.HelpOutline
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Close
@@ -45,6 +46,10 @@ import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.EventBusy
 import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.Email
+import androidx.compose.material.icons.filled.Forum
+import androidx.compose.material.icons.filled.PlayCircleOutline
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.SupportAgent
@@ -101,6 +106,7 @@ import com.example.util.OtListDisplayMode
 import com.example.util.PaydayCountdownCalculator
 import com.example.util.PaydayCountdownResult
 import com.example.util.PrivacySecurityManager
+import com.example.util.RemoteAppConfigManager
 import com.example.util.StealthCoverType
 import com.example.util.SyncFailureCategory
 import com.google.firebase.auth.FirebaseUser
@@ -146,6 +152,7 @@ fun SettingsSheet(
     val otDisplayMode by AppCustomizeManager.otDisplayModeFlow.collectAsStateWithLifecycle(initialValue = initialOtDisplayMode)
     val initialOtEntryInputMode = remember { AppCustomizeManager.getOtEntryInputMode(context) }
     val otEntryInputMode by AppCustomizeManager.otEntryInputModeFlow.collectAsStateWithLifecycle(initialValue = initialOtEntryInputMode)
+    val supportLinks by RemoteAppConfigManager.supportLinks.collectAsStateWithLifecycle()
     var showPrivacySecurityDialog by remember { mutableStateOf(false) }
     var showAppCustomizeScreen by remember { mutableStateOf(false) }
     var isAppCustomizeDialogOpen by remember { mutableStateOf(false) }
@@ -338,7 +345,7 @@ fun SettingsSheet(
                             iconTint = SuccessGreen,
                             title = stringResource(R.string.whatsapp_support_btn),
                             onClick = {
-                                val whatsappUrl = "https://wa.me/8801988697470"
+                                val whatsappUrl = supportLinks.effectiveWhatsappUrl("https://wa.me/8801988697470")
                                 try {
                                     context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(whatsappUrl)))
                                 } catch (_: Exception) {
@@ -350,13 +357,117 @@ fun SettingsSheet(
                             },
                             testTag = "whatsapp_help_button"
                         )
+                        supportLinks.safeTelegramUrl()?.let { telegramUrl ->
+                            SettingsRowDivider()
+                            SettingsActionRow(
+                                icon = Icons.Default.Forum,
+                                iconTint = MaterialTheme.colorScheme.primary,
+                                title = stringResource(R.string.support_telegram_title),
+                                subtitle = stringResource(R.string.support_telegram_sub),
+                                onClick = {
+                                    try {
+                                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(telegramUrl)))
+                                    } catch (_: Exception) {
+                                        AppToastManager.showError(localizedCtx.getString(R.string.browser_open_error))
+                                    }
+                                },
+                                testTag = "support_telegram_row"
+                            )
+                        }
+                        supportLinks.safeFacebookUrl()?.let { facebookUrl ->
+                            SettingsRowDivider()
+                            SettingsActionRow(
+                                icon = Icons.Default.Forum,
+                                iconTint = MaterialTheme.colorScheme.primary,
+                                title = stringResource(R.string.support_facebook_title),
+                                subtitle = stringResource(R.string.support_facebook_sub),
+                                onClick = {
+                                    try {
+                                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(facebookUrl)))
+                                    } catch (_: Exception) {
+                                        AppToastManager.showError(localizedCtx.getString(R.string.browser_open_error))
+                                    }
+                                },
+                                testTag = "support_facebook_row"
+                            )
+                        }
+                        supportLinks.safeYoutubeUrl()?.let { youtubeUrl ->
+                            SettingsRowDivider()
+                            SettingsActionRow(
+                                icon = Icons.Default.PlayCircleOutline,
+                                iconTint = MaterialTheme.colorScheme.error,
+                                title = stringResource(R.string.support_youtube_title),
+                                subtitle = stringResource(R.string.support_youtube_sub),
+                                onClick = {
+                                    try {
+                                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(youtubeUrl)))
+                                    } catch (_: Exception) {
+                                        AppToastManager.showError(localizedCtx.getString(R.string.browser_open_error))
+                                    }
+                                },
+                                testTag = "support_youtube_row"
+                            )
+                        }
+                        supportLinks.safeFaqUrl()?.let { faqUrl ->
+                            SettingsRowDivider()
+                            SettingsActionRow(
+                                icon = Icons.AutoMirrored.Filled.HelpOutline,
+                                iconTint = MaterialTheme.colorScheme.primary,
+                                title = stringResource(R.string.support_faq_title),
+                                subtitle = stringResource(R.string.support_faq_sub),
+                                onClick = {
+                                    try {
+                                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(faqUrl)))
+                                    } catch (_: Exception) {
+                                        AppToastManager.showError(localizedCtx.getString(R.string.browser_open_error))
+                                    }
+                                },
+                                testTag = "support_faq_row"
+                            )
+                        }
+                        supportLinks.safeSupportEmail()?.let { email ->
+                            SettingsRowDivider()
+                            SettingsActionRow(
+                                icon = Icons.Default.Email,
+                                iconTint = MaterialTheme.colorScheme.primary,
+                                title = stringResource(R.string.support_email_title),
+                                subtitle = email,
+                                onClick = {
+                                    try {
+                                        context.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:$email")))
+                                    } catch (_: Exception) {
+                                        AppToastManager.showError(localizedCtx.getString(R.string.remote_link_open_error_toast))
+                                    }
+                                },
+                                testTag = "support_email_row"
+                            )
+                        }
+                        supportLinks.safeTermsUrl()?.let { termsUrl ->
+                            SettingsRowDivider()
+                            SettingsActionRow(
+                                icon = Icons.Default.Description,
+                                iconTint = MaterialTheme.colorScheme.primary,
+                                title = stringResource(R.string.support_terms_title),
+                                subtitle = stringResource(R.string.support_terms_sub),
+                                onClick = {
+                                    try {
+                                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(termsUrl)))
+                                    } catch (_: Exception) {
+                                        AppToastManager.showError(localizedCtx.getString(R.string.browser_open_error))
+                                    }
+                                },
+                                testTag = "support_terms_row"
+                            )
+                        }
                         SettingsRowDivider()
                         SettingsActionRow(
                             icon = Icons.Default.Security,
                             iconTint = MaterialTheme.colorScheme.primary,
                             title = stringResource(R.string.view_privacy_policy),
                             onClick = {
-                                val privacyUrl = "https://mahmudappsofficial-072.github.io/overtime-tracker-privacy-policy/"
+                                val privacyUrl = supportLinks.effectivePrivacyPolicyUrl(
+                                    "https://mahmudappsofficial-072.github.io/overtime-tracker-privacy-policy/"
+                                )
                                 try {
                                     context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(privacyUrl)))
                                 } catch (_: Exception) {

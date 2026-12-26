@@ -1332,4 +1332,27 @@
     <string name="festival_bonus_cleared_month_note">تم حذف حسابات هذا الشهر. استعد الشهر أولاً لإضافة أو تعديل مكافأة العيد.</string>
 
     <!-- Dedicated PDF Download Hub -->
+
+    <!-- OT Admin Remote Control & Support Links -->
+    <string name="remote_maintenance_mode_title">صيانة السحابة جارية</string>
+    <string name="remote_maintenance_banner_title">إشعار الخدمة</string>
+    <string name="remote_maintenance_fallback_body">تخضع الخدمات السحابية لصيانة مؤقتة. يرجى المحاولة مرة أخرى بعد قليل.</string>
+    <string name="remote_maintenance_local_safe_note">عملك دون اتصال وسجلاتك المحلية آمنة ومتاحة 100%.</string>
+    <string name="remote_notice_dismiss_cd">إغلاق الإشعار</string>
+    <string name="remote_notice_open_link_default">اعرف المزيد</string>
+    <string name="remote_link_open_error_toast">تعذر فتح الرابط على هذا الجهاز.</string>
+    <string name="remote_feature_pdf_paused_toast">تم إيقاف تصدير PDF مؤقتًا للصيانة. يرجى المحاولة لاحقًا.</string>
+    <string name="remote_feature_piece_paused_toast">تم إيقاف إضافة سجلات القطعة الجديدة مؤقتًا. سجلاتك الحالية محفوظة بأمان.</string>
+    <string name="remote_feature_sync_paused_toast">تم إيقاف المزامنة السحابية مؤقتًا. بياناتك محفوظة بأمان على هذا الجهاز.</string>
+    <string name="support_telegram_title">دعم تيليجرام</string>
+    <string name="support_telegram_sub">انضم إلى مجموعة المساعدة الرسمية</string>
+    <string name="support_facebook_title">صفحة فيسبوك</string>
+    <string name="support_facebook_sub">التحديثات والنصائح وأخبار المجتمع</string>
+    <string name="support_youtube_title">شروحات يوتيوب</string>
+    <string name="support_youtube_sub">أدلة فيديو خطوة بخطوة</string>
+    <string name="support_terms_title">شروط الاستخدام</string>
+    <string name="support_terms_sub">شروط وأحكام استخدام التطبيق</string>
+    <string name="support_faq_title">المساعدة والأسئلة الشائعة</string>
+    <string name="support_faq_sub">الأسئلة الشائعة وإجاباتها</string>
+    <string name="support_email_title">الدعم عبر البريد الإلكتروني</string>
 </resources>

@@ -1332,4 +1332,27 @@
     <string name="festival_bonus_cleared_month_note">इस महीने का हिसाब हटाया गया है। त्योहार बोनस जोड़ने या बदलने के लिए पहले महीना रीस्टोर करें।</string>
 
     <!-- Dedicated PDF Download Hub -->
+
+    <!-- OT Admin Remote Control & Support Links -->
+    <string name="remote_maintenance_mode_title">क्लाउड रखरखाव जारी है</string>
+    <string name="remote_maintenance_banner_title">सेवा सूचना</string>
+    <string name="remote_maintenance_fallback_body">क्लाउड सेवाएं अस्थायी रूप से रखरखाव में हैं। कृपया थोड़ी देर बाद प्रयास करें।</string>
+    <string name="remote_maintenance_local_safe_note">आपका ऑफ़लाइन कार्य और लोकल डेटा 100% सुरक्षित व उपलब्ध है।</string>
+    <string name="remote_notice_dismiss_cd">सूचना बंद करें</string>
+    <string name="remote_notice_open_link_default">और जानें</string>
+    <string name="remote_link_open_error_toast">इस डिवाइस पर लिंक नहीं खोला जा सका।</string>
+    <string name="remote_feature_pdf_paused_toast">रखरखाव के कारण PDF एक्सपोर्ट अस्थायी रूप से रुका हुआ है। बाद में प्रयास करें।</string>
+    <string name="remote_feature_piece_paused_toast">नए पीस-रेट रिकॉर्ड जोड़ना अस्थायी रूप से बंद है। आपके पुराने रिकॉर्ड सुरक्षित हैं।</string>
+    <string name="remote_feature_sync_paused_toast">क्लाउड सिंक अस्थायी रूप से रुका है। आपका डेटा डिवाइस में सुरक्षित है।</string>
+    <string name="support_telegram_title">टेलीग्राम सहायता</string>
+    <string name="support_telegram_sub">आधिकारिक सहायता समूह से जुड़ें</string>
+    <string name="support_facebook_title">फ़ेसबुक पेज</string>
+    <string name="support_facebook_sub">अपडेट, टिप्स और समुदाय समाचार</string>
+    <string name="support_youtube_title">यूट्यूब ट्यूटोरियल</string>
+    <string name="support_youtube_sub">आसान वीडियो मार्गदर्शिकाएँ</string>
+    <string name="support_terms_title">सेवा की शर्तें</string>
+    <string name="support_terms_sub">ऐप उपयोग की शर्तें व नियम</string>
+    <string name="support_faq_title">सहायता और FAQ</string>
+    <string name="support_faq_sub">सामान्य प्रश्न और उत्तर</string>
+    <string name="support_email_title">ईमेल सहायता</string>
 </resources>

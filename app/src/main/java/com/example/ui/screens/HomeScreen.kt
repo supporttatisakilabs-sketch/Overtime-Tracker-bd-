@@ -57,6 +57,7 @@ import com.example.ui.components.PaydayCountdownStrip
 import com.example.ui.components.PaydayPickerDialog
 import com.example.ui.components.PersonalExpenseEntrySheet
 import com.example.ui.components.PersonalExpenseSummaryCard
+import com.example.ui.components.RemoteNoticesStack
 import com.example.ui.theme.NightBlue
 import com.example.ui.theme.SuccessGreen
 import com.example.ui.theme.WarningOrange
@@ -69,7 +70,9 @@ import com.example.util.LaborLawCalculator
 import com.example.util.LanguageManager
 import com.example.util.MonthLockPolicy
 import com.example.util.PaydayCountdownCalculator
+import com.example.BuildConfig
 import com.example.util.PaydayCountdownResult
+import com.example.util.RemoteAppConfigManager
 import com.example.util.ResponsiveUtils
 import com.example.util.TargetProgressColorHelper
 import java.text.SimpleDateFormat
@@ -136,6 +139,20 @@ fun HomeScreen(
     val showPersonalExpenseCard by AppCustomizeManager.showPersonalExpenseCardFlow.collectAsStateWithLifecycle(
         initialValue = initialShowPersonalExpense
     )
+    val remoteFlags by RemoteAppConfigManager.remoteFlags.collectAsStateWithLifecycle()
+    val remoteNoticesConfig by RemoteAppConfigManager.inAppNotices.collectAsStateWithLifecycle()
+    val dismissedNoticeIds by RemoteAppConfigManager.dismissedNoticeIds.collectAsStateWithLifecycle()
+    val hasActiveRemoteBanners = remember(remoteFlags, remoteNoticesConfig, dismissedNoticeIds) {
+        val nowMs = System.currentTimeMillis()
+        remoteFlags.isMaintenanceBannerActive(nowMs) ||
+            remoteNoticesConfig.notices.any {
+                it.isVisibleFor(
+                    versionCode = BuildConfig.VERSION_CODE,
+                    nowMs = nowMs,
+                    dismissedIds = dismissedNoticeIds
+                )
+            }
+    }
 
     var showAdvanceDialog by remember { mutableStateOf(false) }
     var showAponBazarDialog by remember { mutableStateOf(false) }
@@ -241,6 +258,11 @@ fun HomeScreen(
                 ),
                 verticalArrangement = Arrangement.spacedBy(spacing.sectionGap)
             ) {
+            if (hasActiveRemoteBanners) {
+                item(key = "remote_notices_stack") {
+                    RemoteNoticesStack(effectiveLang = effectiveLang)
+                }
+            }
             // Month Selector Card (directly below pinned Search Bar)
             item {
                 Surface(

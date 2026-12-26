@@ -1352,4 +1352,27 @@
     <string name="festival_bonus_cleared_month_note">এই মাসের হিসাব মুছে ফেলা হয়েছে। উৎসব বোনাস যোগ বা পরিবর্তন করতে আগে মাসটি ফিরিয়ে আনুন।</string>
 
     <!-- Dedicated PDF Download Hub -->
+
+    <!-- OT Admin Remote Control & Support Links -->
+    <string name="remote_maintenance_mode_title">ক্লাউড রক্ষণাবেক্ষণ চলছে</string>
+    <string name="remote_maintenance_banner_title">সেবা সংক্রান্ত নোটিশ</string>
+    <string name="remote_maintenance_fallback_body">ক্লাউড সেবা সাময়িকভাবে রক্ষণাবেক্ষণে আছে। কিছুক্ষণ পর আবার চেষ্টা করুন।</string>
+    <string name="remote_maintenance_local_safe_note">আপনার অফলাইন হিসাব ও লোকাল ডেটা ১০০% নিরাপদ ও ব্যবহারযোগ্য আছে।</string>
+    <string name="remote_notice_dismiss_cd">নোটিশ বন্ধ করুন</string>
+    <string name="remote_notice_open_link_default">বিস্তারিত দেখুন</string>
+    <string name="remote_link_open_error_toast">এই ডিভাইসে লিংকটি খোলা যাচ্ছে না।</string>
+    <string name="remote_feature_pdf_paused_toast">রক্ষণাবেক্ষণের জন্য পিডিএফ এক্সপোর্ট সাময়িকভাবে বন্ধ আছে। পরে আবার চেষ্টা করুন।</string>
+    <string name="remote_feature_piece_paused_toast">নতুন পিস-রেট এন্ট্রি যোগ করা সাময়িকভাবে বন্ধ আছে। আগের সব হিসাব নিরাপদ আছে।</string>
+    <string name="remote_feature_sync_paused_toast">ক্লাউড সিঙ্ক সাময়িকভাবে বন্ধ আছে। আপনার ডেটা ডিভাইসে নিরাপদে সংরক্ষিত হচ্ছে।</string>
+    <string name="support_telegram_title">টেলিগ্রাম সাপোর্ট</string>
+    <string name="support_telegram_sub">অফিশিয়াল সহায়তা গ্রুপে যুক্ত হন</string>
+    <string name="support_facebook_title">ফেসবুক পেজ</string>
+    <string name="support_facebook_sub">আপডেট, টিপস ও কমিউনিটি খবর</string>
+    <string name="support_youtube_title">ইউটিউব টিউটোরিয়াল</string>
+    <string name="support_youtube_sub">ধাপে ধাপে ভিডিও গাইড</string>
+    <string name="support_terms_title">ব্যবহারের শর্তাবলি</string>
+    <string name="support_terms_sub">অ্যাপ ব্যবহারের নিয়ম ও শর্ত</string>
+    <string name="support_faq_title">সহায়তা ও প্রশ্নোত্তর (FAQ)</string>
+    <string name="support_faq_sub">সাধারণ প্রশ্ন ও উত্তর</string>
+    <string name="support_email_title">ইমেইল সাপোর্ট</string>
 </resources>

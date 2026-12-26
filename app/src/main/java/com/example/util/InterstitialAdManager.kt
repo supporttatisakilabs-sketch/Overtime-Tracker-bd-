@@ -30,6 +30,7 @@ sealed class InterstitialOutcome {
     data object ShownAndDismissed : InterstitialOutcome()
     data object SkippedOffline : InterstitialOutcome()
     data object SkippedCooldown : InterstitialOutcome()
+    data object SkippedRemoteDisabled : InterstitialOutcome()
     data object SkippedNotResumed : InterstitialOutcome()
     data class LoadFailed(
         val code: Int,
@@ -130,6 +131,7 @@ object InterstitialAdGatePolicy {
             InterstitialOutcome.ShownAndDismissed -> null
             InterstitialOutcome.SkippedOffline -> "Debug AdInfo: Offline (no internet capability)"
             InterstitialOutcome.SkippedCooldown -> "Debug AdInfo: 60s ad cooldown active"
+            InterstitialOutcome.SkippedRemoteDisabled -> "Debug AdInfo: Disabled by remote config / grace period / daily cap"
             InterstitialOutcome.SkippedNotResumed -> null
             InterstitialOutcome.LoadTimedOut -> "Debug AdInfo: Ad request timed out (10s) — cached when ready"
             is InterstitialOutcome.LoadFailed -> buildString {
@@ -218,12 +220,27 @@ object GeneralInterstitialAdManager {
     }
 
     /**
+     * Immediately discards any cached interstitial ad when remote config disables ads
+     * or activates the crisis kill switch.
+     */
+    fun clearCachedAdOnRemoteDisable() {
+        synchronized(stateLock) {
+            cachedInterstitial = null
+        }
+    }
+
+    /**
      * Preloads at most one interstitial ad when the user opens the Pay Slip tab.
      * Safe to invoke across re-compositions; deduplicates in-flight work and reuses valid cache.
      */
     suspend fun preloadOnPaySlipIfEligible(context: Context) {
-        val hasInternet = NetworkMonitor.hasAnyInternetConnection(context)
         val nowMs = System.currentTimeMillis()
+        if (!RemoteAppConfigManager.canShowInterstitialNow(context, nowMs)) {
+            clearCachedAdOnRemoteDisable()
+            return
+        }
+        val hasInternet = NetworkMonitor.hasAnyInternetConnection(context)
+        val cooldownMs = RemoteAppConfigManager.interstitialCooldownMs()
         val canPreload = synchronized(stateLock) {
             val validCache = peekValidCachedAdLocked(nowMs) != null
             val activeFlight = inFlightLoad?.isActive == true
@@ -233,7 +250,8 @@ object GeneralInterstitialAdManager {
                 isPreloadInFlight = activeFlight,
                 nowMs = nowMs,
                 lastShownAtMs = lastAdShownAtMs,
-                lastPreloadFailedAtMs = lastPreloadFailedAtMs
+                lastPreloadFailedAtMs = lastPreloadFailedAtMs,
+                cooldownMs = cooldownMs
             )
         }
         if (!canPreload) return
@@ -272,16 +290,23 @@ object GeneralInterstitialAdManager {
         context: Context,
         onPreparingChanged: (Boolean) -> Unit
     ): InterstitialOutcome {
+        val nowMs = System.currentTimeMillis()
+        if (!RemoteAppConfigManager.canShowInterstitialNow(context, nowMs)) {
+            clearCachedAdOnRemoteDisable()
+            return InterstitialOutcome.SkippedRemoteDisabled
+        }
+
         val hasInternet = NetworkMonitor.hasAnyInternetConnection(context)
         if (!hasInternet) {
             return InterstitialOutcome.SkippedOffline
         }
 
-        val nowMs = System.currentTimeMillis()
+        val cooldownMs = RemoteAppConfigManager.interstitialCooldownMs()
         if (!InterstitialAdGatePolicy.shouldRequestInterstitial(
                 hasInternet = true,
                 nowMs = nowMs,
-                lastShownAtMs = lastAdShownAtMs
+                lastShownAtMs = lastAdShownAtMs,
+                cooldownMs = cooldownMs
             )
         ) {
             return InterstitialOutcome.SkippedCooldown
@@ -327,6 +352,11 @@ object GeneralInterstitialAdManager {
         ) {
             // Keep loadedAd in session cache rather than wasting a matched ad
             return InterstitialOutcome.SkippedNotResumed
+        }
+
+        if (!RemoteAppConfigManager.canShowInterstitialNow(appContext, System.currentTimeMillis())) {
+            clearCachedAdOnRemoteDisable()
+            return InterstitialOutcome.SkippedRemoteDisabled
         }
 
         // Consume matching reference from cache so the same single-use ad cannot be shown twice
@@ -469,9 +499,12 @@ object GeneralInterstitialAdManager {
                 resumed.set(true)
             }
 
+            val appContext = activity.applicationContext
             interstitialAd.fullScreenContentCallback = object : FullScreenContentCallback() {
                 override fun onAdShowedFullScreenContent() {
-                    lastAdShownAtMs = System.currentTimeMillis()
+                    val shownAt = System.currentTimeMillis()
+                    lastAdShownAtMs = shownAt
+                    RemoteAppConfigManager.recordInterstitialShown(appContext, shownAt)
                 }
 
                 override fun onAdDismissedFullScreenContent() {

@@ -1332,4 +1332,27 @@
     <string name="festival_bonus_cleared_month_note">இந்த மாதக் கணக்கு நீக்கப்பட்டுள்ளது. போனஸ் சேர்க்க அல்லது மாற்ற முதலில் மாதத்தை மீட்டமைக்கவும்.</string>
 
     <!-- Dedicated PDF Download Hub -->
+
+    <!-- OT Admin Remote Control & Support Links -->
+    <string name="remote_maintenance_mode_title">கிளவுட் பராமரிப்பு நடைபெறுகிறது</string>
+    <string name="remote_maintenance_banner_title">சேவை அறிவிப்பு</string>
+    <string name="remote_maintenance_fallback_body">கிளவுட் சேவைகள் தற்காலிகப் பராமரிப்பில் உள்ளன. சிறிது நேரம் கழித்து மீண்டும் முயற்சிக்கவும்.</string>
+    <string name="remote_maintenance_local_safe_note">உங்கள் ஆஃப்லைன் பயன்பாடும் சாதனப் பதிவுகளும் 100% பாதுகாப்பாக உள்ளன.</string>
+    <string name="remote_notice_dismiss_cd">அறிவிப்பை மூடு</string>
+    <string name="remote_notice_open_link_default">மேலும் அறிக</string>
+    <string name="remote_link_open_error_toast">இந்தச் சாதனத்தில் இணைப்பைத் திறக்க முடியவில்லை.</string>
+    <string name="remote_feature_pdf_paused_toast">பராமரிப்பு காரணமாக PDF ஏற்றுமதி தற்காலிகமாக நிறுத்தப்பட்டுள்ளது. பின்னர் முயற்சிக்கவும்.</string>
+    <string name="remote_feature_piece_paused_toast">புதிய பீஸ்-ரேட் பதிவுகள் சேர்ப்பது தற்காலிகமாக நிறுத்தப்பட்டுள்ளது. பழைய பதிவுகள் பாதுகாப்பாக உள்ளன.</string>
+    <string name="remote_feature_sync_paused_toast">கிளவுட் ஒத்திசைவு தற்காலிகமாக நிறுத்தப்பட்டுள்ளது. உங்கள் தரவு சாதனத்தில் பாதுகாப்பாக உள்ளது.</string>
+    <string name="support_telegram_title">டெலிகிராம் உதவி</string>
+    <string name="support_telegram_sub">அதிகாரப்பூர்வ உதவி குழுவில் சேரவும்</string>
+    <string name="support_facebook_title">ஃபேஸ்புக் பக்கம்</string>
+    <string name="support_facebook_sub">அறிவிப்புகள் மற்றும் குறிப்புகள்</string>
+    <string name="support_youtube_title">யூடியூப் வழிகாட்டிகள்</string>
+    <string name="support_youtube_sub">படிப்படியான வீடியோ வழிகாட்டிகள்</string>
+    <string name="support_terms_title">சேவை விதிமுறைகள்</string>
+    <string name="support_terms_sub">பயன்பாட்டு விதிகள் மற்றும் நிபந்தனைகள்</string>
+    <string name="support_faq_title">உதவி &amp; FAQ</string>
+    <string name="support_faq_sub">பொதுவான கேள்விகள் மற்றும் பதில்கள்</string>
+    <string name="support_email_title">மின்னஞ்சல் உதவி</string>
 </resources>

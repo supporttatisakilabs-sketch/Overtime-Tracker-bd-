@@ -1,555 +1,91 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    match /{document=**} {
-      allow read, write: if false;
-    }
-
-    function isAuthenticated() {
-      return request.auth != null
-        && request.auth.uid != null
-        && request.auth.uid.size() > 0;
-    }
 
     function isOwner(userId) {
-      return isAuthenticated() && request.auth.uid == userId;
+      return request.auth != null
+        && request.auth.uid != null
+        && request.auth.uid == userId;
     }
 
-    function isValidDocId(docId) {
-      return docId is string
-        && docId.size() >= 1
-        && docId.size() <= 128
-        && docId.matches('^[a-zA-Z0-9_\\-:.]+$');
-    }
-
-    function reqNumOk(v) {
-      return v is number && v >= 0 && v <= 1000000000000000;
-    }
-
-    function numOk(v) {
-      return v == null || (v is number && v >= 0 && v <= 1000000000000000);
-    }
-
-    function strOk(v, maxLen) {
-      return v == null || (v is string && v.size() <= maxLen);
-    }
-
-    function boolOk(v) {
-      return v == null || v is bool;
-    }
-
-    function consentAuditAllowedKeys() {
-      return [
-        'isConsentGiven', 'policyVersion', 'appVersion', 'consentDeclaration',
-        'consentTimestamp', 'consentDateTimeBD', 'consentDateTimeIso',
-        'consentServerTimestamp'
-      ];
-    }
-
-    function hasValidConsentAuditFields(audit) {
-      return boolOk(audit.get('isConsentGiven', null))
-        && strOk(audit.get('policyVersion', null), 40)
-        && strOk(audit.get('appVersion', null), 40)
-        && strOk(audit.get('consentDeclaration', null), 300)
-        && numOk(audit.get('consentTimestamp', null))
-        && strOk(audit.get('consentDateTimeBD', null), 80)
-        && strOk(audit.get('consentDateTimeIso', null), 50)
-        && (!('consentServerTimestamp' in audit) || audit.consentServerTimestamp == null || (audit.consentServerTimestamp is timestamp && audit.consentServerTimestamp <= request.time));
-    }
-
-    function isValidConsentAuditCreate(audit) {
-      return audit == null || (
-        audit is map
-        && audit.size() <= 12
-        && audit.keys().hasOnly(consentAuditAllowedKeys())
-        && hasValidConsentAuditFields(audit)
-      );
-    }
-
-    function isValidConsentAuditForUpdate(data, prev) {
-      return !('consentAudit' in data) || data.consentAudit == null || (
-        data.consentAudit is map
-        && data.consentAudit.size() <= 20
-        && (('consentAudit' in prev && prev.consentAudit is map)
-            ? data.consentAudit.diff(prev.consentAudit).addedKeys().union(data.consentAudit.diff(prev.consentAudit).changedKeys()).hasOnly(consentAuditAllowedKeys())
-            : data.consentAudit.keys().hasOnly(consentAuditAllowedKeys()))
-        && hasValidConsentAuditFields(data.consentAudit)
-      );
-    }
-
-    function isConsentPreservedOnUpdate(data, prev) {
-      return (prev.get('hasAcceptedPrivacyPolicy', false) != true
-          || data.get('hasAcceptedPrivacyPolicy', false) == true)
-        && (!(prev.get('privacyPolicyAcceptedAt', 0) is number && prev.get('privacyPolicyAcceptedAt', 0) > 0)
-          || (data.get('privacyPolicyAcceptedAt', 0) is number && data.get('privacyPolicyAcceptedAt', 0) > 0 && data.get('privacyPolicyAcceptedAt', 0) <= 1000000000000000))
-        && (prev.get(['consentAudit', 'isConsentGiven'], false) != true
-          || data.get(['consentAudit', 'isConsentGiven'], false) == true)
-        && (!(prev.get(['consentAudit', 'consentServerTimestamp'], null) is timestamp)
-          || data.get(['consentAudit', 'consentServerTimestamp'], null) == prev.get(['consentAudit', 'consentServerTimestamp'], null));
-    }
-
-    function userProfileAllowedKeys() {
-      return [
-        'userName', 'companyName', 'designation', 'workerId', 'grade',
-        'isCustomSalary', 'basicSalary', 'houseRent', 'medicalAllowance',
-        'conveyanceAllowance', 'foodAllowance', 'attendanceBonus',
-        'maxAbsentForBonus', 'maxLeaveForBonus', 'nightBillRate',
-        'tiffinBillRate', 'customOtRate', 'monthlyOtTargetHours',
-        'language', 'lastSyncTime', 'hasAcceptedPrivacyPolicy',
-        'privacyPolicyAcceptedAt', 'consentAudit', 'customPayDayOfMonth'
-      ];
-    }
-
-    function hasValidUserProfileFields(data) {
-      return strOk(data.get('userName', null), 120)
-        && strOk(data.get('companyName', null), 150)
-        && strOk(data.get('designation', null), 120)
-        && strOk(data.get('workerId', null), 80)
-        && strOk(data.get('grade', null), 60)
-        && boolOk(data.get('isCustomSalary', null))
-        && numOk(data.get('basicSalary', null))
-        && numOk(data.get('houseRent', null))
-        && numOk(data.get('medicalAllowance', null))
-        && numOk(data.get('conveyanceAllowance', null))
-        && numOk(data.get('foodAllowance', null))
-        && numOk(data.get('attendanceBonus', null))
-        && (data.get('maxAbsentForBonus', null) == null || (data.maxAbsentForBonus is int && data.maxAbsentForBonus >= 0 && data.maxAbsentForBonus <= 31))
-        && (data.get('maxLeaveForBonus', null) == null || (data.maxLeaveForBonus is int && data.maxLeaveForBonus >= -1 && data.maxLeaveForBonus <= 31))
-        && numOk(data.get('nightBillRate', null))
-        && numOk(data.get('tiffinBillRate', null))
-        && numOk(data.get('customOtRate', null))
-        && numOk(data.get('monthlyOtTargetHours', null))
-        && strOk(data.get('language', null), 16)
-        && numOk(data.get('lastSyncTime', null))
-        && boolOk(data.get('hasAcceptedPrivacyPolicy', null))
-        && numOk(data.get('privacyPolicyAcceptedAt', null))
-        && (data.get('customPayDayOfMonth', null) == null || (data.customPayDayOfMonth is int && data.customPayDayOfMonth >= 0 && data.customPayDayOfMonth <= 31));
-    }
-
-    function isValidUserProfileCreate(data) {
-      return data.keys().hasOnly(userProfileAllowedKeys())
-        && hasValidUserProfileFields(data)
-        && (!('consentAudit' in data) || isValidConsentAuditCreate(data.consentAudit));
-    }
-
-    function isValidUserProfileUpdate(data, prev) {
-      let diff = data.diff(prev);
-      return diff.addedKeys().union(diff.changedKeys()).hasOnly(userProfileAllowedKeys())
-        && hasValidUserProfileFields(data)
-        && isValidConsentAuditForUpdate(data, prev)
-        && isConsentPreservedOnUpdate(data, prev);
-    }
-
-    function overtimeAllowedKeys() {
-      return [
-        'id', 'date', 'yearMonth', 'otHours', 'hasNightBill', 'hasTiffinBill',
-        'isHoliday', 'shiftType', 'note', 'hourlyRateSnapshot',
-        'calculatedAmount', 'createdAt', 'updatedAt', 'leaveCategory'
-      ];
-    }
-
-    function overtimeRequiredKeys() {
-      return ['date', 'yearMonth', 'otHours', 'shiftType'];
-    }
-
-    function hasValidOvertimeFields(data) {
-      return numOk(data.get('id', null))
-        && (data.date is string && data.date.size() >= 8 && data.date.size() <= 20)
-        && (data.yearMonth is string && data.yearMonth.size() >= 7 && data.yearMonth.size() <= 10)
-        && (reqNumOk(data.otHours) && data.otHours <= 24)
-        && boolOk(data.get('hasNightBill', null))
-        && boolOk(data.get('hasTiffinBill', null))
-        && boolOk(data.get('isHoliday', null))
-        && (data.shiftType in ['REGULAR', 'DAY', 'NIGHT', 'HOLIDAY', 'LEAVE', 'ABSENT', 'WEEKLY_OFF'])
-        && strOk(data.get('note', null), 500)
-        && numOk(data.get('hourlyRateSnapshot', null))
-        && numOk(data.get('calculatedAmount', null))
-        && numOk(data.get('createdAt', null))
-        && numOk(data.get('updatedAt', null))
-        && strOk(data.get('leaveCategory', null), 32);
-    }
-
-    function isValidOvertimeCreate(data) {
-      return data.keys().hasOnly(overtimeAllowedKeys())
-        && data.keys().hasAll(overtimeRequiredKeys())
-        && hasValidOvertimeFields(data);
-    }
-
-    function isValidOvertimeUpdate(data, prev) {
-      let diff = data.diff(prev);
-      return diff.addedKeys().union(diff.changedKeys()).hasOnly(overtimeAllowedKeys())
-        && !diff.removedKeys().hasAny(overtimeRequiredKeys())
-        && hasValidOvertimeFields(data);
-    }
-
-    function pieceRateAllowedKeys() {
-      return [
-        'id', 'date', 'yearMonth', 'itemName', 'pieceCount',
-        'ratePerPiece', 'totalAmount', 'note', 'createdAt', 'updatedAt'
-      ];
-    }
-
-    function pieceRateRequiredKeys() {
-      return ['date', 'yearMonth', 'itemName', 'pieceCount', 'ratePerPiece', 'totalAmount'];
-    }
-
-    function hasValidPieceRateFields(data) {
-      return numOk(data.get('id', null))
-        && (data.date is string && data.date.size() >= 8 && data.date.size() <= 20)
-        && (data.yearMonth is string && data.yearMonth.size() >= 7 && data.yearMonth.size() <= 10)
-        && (data.itemName is string && data.itemName.size() <= 200)
-        && (data.pieceCount is int && data.pieceCount >= 0 && data.pieceCount <= 100000000)
-        && reqNumOk(data.ratePerPiece)
-        && reqNumOk(data.totalAmount)
-        && strOk(data.get('note', null), 500)
-        && numOk(data.get('createdAt', null))
-        && numOk(data.get('updatedAt', null));
-    }
-
-    function isValidPieceRateCreate(data) {
-      return data.keys().hasOnly(pieceRateAllowedKeys())
-        && data.keys().hasAll(pieceRateRequiredKeys())
-        && hasValidPieceRateFields(data);
-    }
-
-    function isValidPieceRateUpdate(data, prev) {
-      let diff = data.diff(prev);
-      return diff.addedKeys().union(diff.changedKeys()).hasOnly(pieceRateAllowedKeys())
-        && !diff.removedKeys().hasAny(pieceRateRequiredKeys())
-        && hasValidPieceRateFields(data);
-    }
-
-    function monthlySalaryAllowedKeys() {
-      return [
-        'yearMonth', 'basicSalary', 'houseRent', 'medicalAllowance',
-        'conveyanceAllowance', 'foodAllowance', 'grossSalary', 'hourlyOtRate',
-        'attendanceBonus', 'maxAbsentForBonus', 'maxLeaveForBonus',
-        'nightBillRate', 'tiffinBillRate', 'isCustomSalary',
-        'userName', 'companyName', 'designation', 'workerId', 'grade',
-        'customOtRate', 'monthlyOtTargetHours', 'isLocked', 'lockedAt', 'updatedAt'
-      ];
-    }
-
-    function monthlySalaryRequiredKeys() {
-      return ['yearMonth'];
-    }
-
-    function hasValidMonthlySalaryFields(data) {
-      return (data.yearMonth is string && data.yearMonth.size() >= 7 && data.yearMonth.size() <= 10)
-        && numOk(data.get('basicSalary', null))
-        && numOk(data.get('houseRent', null))
-        && numOk(data.get('medicalAllowance', null))
-        && numOk(data.get('conveyanceAllowance', null))
-        && numOk(data.get('foodAllowance', null))
-        && numOk(data.get('grossSalary', null))
-        && numOk(data.get('hourlyOtRate', null))
-        && numOk(data.get('attendanceBonus', null))
-        && (data.get('maxAbsentForBonus', null) == null || (data.maxAbsentForBonus is int && data.maxAbsentForBonus >= 0 && data.maxAbsentForBonus <= 31))
-        && (data.get('maxLeaveForBonus', null) == null || (data.maxLeaveForBonus is int && data.maxLeaveForBonus >= -1 && data.maxLeaveForBonus <= 31))
-        && numOk(data.get('nightBillRate', null))
-        && numOk(data.get('tiffinBillRate', null))
-        && boolOk(data.get('isCustomSalary', null))
-        && strOk(data.get('userName', null), 120)
-        && strOk(data.get('companyName', null), 150)
-        && strOk(data.get('designation', null), 120)
-        && strOk(data.get('workerId', null), 80)
-        && strOk(data.get('grade', null), 60)
-        && numOk(data.get('customOtRate', null))
-        && numOk(data.get('monthlyOtTargetHours', null))
-        && boolOk(data.get('isLocked', null))
-        && numOk(data.get('lockedAt', null))
-        && numOk(data.get('updatedAt', null));
-    }
-
-    function isValidMonthlySalaryCreate(data) {
-      return data.keys().hasOnly(monthlySalaryAllowedKeys())
-        && data.keys().hasAll(monthlySalaryRequiredKeys())
-        && hasValidMonthlySalaryFields(data);
-    }
-
-    function isValidMonthlySalaryUpdate(data, prev) {
-      let diff = data.diff(prev);
-      return diff.addedKeys().union(diff.changedKeys()).hasOnly(monthlySalaryAllowedKeys())
-        && !diff.removedKeys().hasAny(monthlySalaryRequiredKeys())
-        && hasValidMonthlySalaryFields(data);
-    }
-
-    function deductionAllowedKeys() {
-      return ['id', 'type', 'date', 'yearMonth', 'amount', 'description', 'createdAt', 'updatedAt'];
-    }
-
-    function deductionRequiredKeys() {
-      return ['type', 'date', 'yearMonth', 'amount'];
-    }
-
-    function hasValidDeductionFields(data) {
-      return numOk(data.get('id', null))
-        && (data.type in ['ADVANCE', 'APON_BAZAR', 'DEDUCTION'])
-        && (data.date is string && data.date.size() >= 8 && data.date.size() <= 20)
-        && (data.yearMonth is string && data.yearMonth.size() >= 7 && data.yearMonth.size() <= 10)
-        && reqNumOk(data.amount)
-        && strOk(data.get('description', null), 500)
-        && numOk(data.get('createdAt', null))
-        && numOk(data.get('updatedAt', null));
-    }
-
-    function isValidDeductionCreate(data) {
-      return data.keys().hasOnly(deductionAllowedKeys())
-        && data.keys().hasAll(deductionRequiredKeys())
-        && hasValidDeductionFields(data);
-    }
-
-    function isValidDeductionUpdate(data, prev) {
-      let diff = data.diff(prev);
-      return diff.addedKeys().union(diff.changedKeys()).hasOnly(deductionAllowedKeys())
-        && !diff.removedKeys().hasAny(deductionRequiredKeys())
-        && hasValidDeductionFields(data);
-    }
-
-    function trashAllowedKeys() {
-      return [
-        'id', 'itemType', 'originalId', 'title', 'subtitle',
-        'date', 'jsonData', 'deletedAt', 'expireAt'
-      ];
-    }
-
-    function trashRequiredKeys() {
-      return ['itemType', 'jsonData', 'deletedAt'];
-    }
-
-    function hasValidTrashFields(data) {
-      return numOk(data.get('id', null))
-        && numOk(data.get('originalId', null))
-        && (data.itemType in ['OT', 'PIECE', 'ADVANCE', 'APON_BAZAR', 'DEDUCTION'])
-        && strOk(data.get('title', null), 300)
-        && strOk(data.get('subtitle', null), 300)
-        && strOk(data.get('date', null), 20)
-        && (data.jsonData is string && data.jsonData.size() <= 5000)
-        && reqNumOk(data.deletedAt)
-        && numOk(data.get('expireAt', null));
-    }
-
-    function isValidTrashCreate(data) {
-      return data.keys().hasOnly(trashAllowedKeys())
-        && data.keys().hasAll(trashRequiredKeys())
-        && hasValidTrashFields(data);
-    }
-
-    function isValidTrashUpdate(data, prev) {
-      let diff = data.diff(prev);
-      return diff.addedKeys().union(diff.changedKeys()).hasOnly(trashAllowedKeys())
-        && !diff.removedKeys().hasAny(trashRequiredKeys())
-        && hasValidTrashFields(data);
-    }
-
-    function festivalBonusAllowedKeys() {
-      return [
-        'yearMonth', 'isEnabled', 'bonusType', 'baseType',
-        'percentage', 'serviceMonths', 'customAmount', 'note', 'updatedAt'
-      ];
-    }
-
-    function festivalBonusRequiredKeys() {
-      return ['yearMonth', 'bonusType', 'baseType', 'percentage', 'serviceMonths'];
-    }
-
-    function hasValidFestivalBonusFields(data) {
-      return (data.yearMonth is string && data.yearMonth.size() >= 7 && data.yearMonth.size() <= 10)
-        && boolOk(data.get('isEnabled', null))
-        && (data.bonusType in ['EID_UL_FITR', 'EID_UL_ADHA', 'OTHER_FESTIVAL'])
-        && (data.baseType in ['BASIC', 'GROSS', 'CUSTOM'])
-        && (data.percentage is int && data.percentage >= 0 && data.percentage <= 200)
-        && (data.serviceMonths is int && data.serviceMonths >= 0 && data.serviceMonths <= 12)
-        && numOk(data.get('customAmount', null))
-        && strOk(data.get('note', null), 500)
-        && numOk(data.get('updatedAt', null));
-    }
-
-    function isValidFestivalBonusCreate(data) {
-      return data.keys().hasOnly(festivalBonusAllowedKeys())
-        && data.keys().hasAll(festivalBonusRequiredKeys())
-        && hasValidFestivalBonusFields(data);
-    }
-
-    function isValidFestivalBonusUpdate(data, prev) {
-      let diff = data.diff(prev);
-      return diff.addedKeys().union(diff.changedKeys()).hasOnly(festivalBonusAllowedKeys())
-        && !diff.removedKeys().hasAny(festivalBonusRequiredKeys())
-        && hasValidFestivalBonusFields(data);
-    }
-
-    function personalExpenseAllowedKeys() {
-      return ['id', 'category', 'date', 'yearMonth', 'amount', 'note', 'createdAt', 'updatedAt'];
-    }
-
-    function personalExpenseRequiredKeys() {
-      return ['category', 'date', 'yearMonth', 'amount'];
-    }
-
-    function hasValidPersonalExpenseFields(data) {
-      return numOk(data.get('id', null))
-        && (data.category in ['HOME_REMITTANCE', 'HOUSE_RENT', 'FOOD_MESS', 'SAVINGS', 'OTHER'])
-        && (data.date is string && data.date.size() >= 8 && data.date.size() <= 20)
-        && (data.yearMonth is string && data.yearMonth.size() >= 7 && data.yearMonth.size() <= 10)
-        && reqNumOk(data.amount)
-        && strOk(data.get('note', null), 500)
-        && numOk(data.get('createdAt', null))
-        && numOk(data.get('updatedAt', null));
-    }
-
-    function isValidPersonalExpenseCreate(data) {
-      return data.keys().hasOnly(personalExpenseAllowedKeys())
-        && data.keys().hasAll(personalExpenseRequiredKeys())
-        && hasValidPersonalExpenseFields(data);
-    }
-
-    function isValidPersonalExpenseUpdate(data, prev) {
-      let diff = data.diff(prev);
-      return diff.addedKeys().union(diff.changedKeys()).hasOnly(personalExpenseAllowedKeys())
-        && !diff.removedKeys().hasAny(personalExpenseRequiredKeys())
-        && hasValidPersonalExpenseFields(data);
-    }
-
-    function deletedRecordAllowedKeys() {
-      return ['collectionType', 'targetId', 'deletedAt', 'updatedAt', 'expireAt'];
-    }
-
-    function deletedRecordRequiredKeys() {
-      return ['collectionType', 'targetId', 'deletedAt', 'updatedAt'];
-    }
-
-    function hasValidDeletedRecordFields(data) {
-      return (data.collectionType in ['OT', 'PIECE', 'DEDUCTION', 'FESTIVAL_BONUS', 'TRASH', 'PERSONAL_EXPENSE', 'MONTHLY_SALARY', 'CLEARED_MONTH'])
-        && (data.targetId is string && data.targetId.size() >= 1 && data.targetId.size() <= 128)
-        && reqNumOk(data.deletedAt)
-        && reqNumOk(data.updatedAt)
-        && numOk(data.get('expireAt', null));
-    }
-
-    function isValidDeletedRecordCreate(data) {
-      return data.keys().hasOnly(deletedRecordAllowedKeys())
-        && data.keys().hasAll(deletedRecordRequiredKeys())
-        && hasValidDeletedRecordFields(data);
-    }
-
-    function isValidDeletedRecordUpdate(data, prev) {
-      let diff = data.diff(prev);
-      return diff.addedKeys().union(diff.changedKeys()).hasOnly(deletedRecordAllowedKeys())
-        && !diff.removedKeys().hasAny(deletedRecordRequiredKeys())
-        && hasValidDeletedRecordFields(data);
-    }
-
-    function clearedMonthAllowedKeys() {
-      return ['yearMonth', 'clearedAt', 'updatedAt'];
-    }
-
-    function clearedMonthRequiredKeys() {
-      return ['yearMonth', 'clearedAt'];
-    }
-
-    function hasValidClearedMonthFields(data) {
-      return (data.yearMonth is string && data.yearMonth.size() >= 7 && data.yearMonth.size() <= 10)
-        && reqNumOk(data.clearedAt)
-        && numOk(data.get('updatedAt', null));
-    }
-
-    function isValidClearedMonthCreate(data) {
-      return data.keys().hasOnly(clearedMonthAllowedKeys())
-        && data.keys().hasAll(clearedMonthRequiredKeys())
-        && hasValidClearedMonthFields(data);
-    }
-
-    function isValidClearedMonthUpdate(data, prev) {
-      let diff = data.diff(prev);
-      return diff.addedKeys().union(diff.changedKeys()).hasOnly(clearedMonthAllowedKeys())
-        && !diff.removedKeys().hasAny(clearedMonthRequiredKeys())
-        && hasValidClearedMonthFields(data);
+    function isAdmin() {
+      return request.auth != null
+        && request.auth.uid == 'J51IP26d1kbXst8cf7VFe9SI4xJ2'
+        && request.auth.token.email == 'freefiremahmud072@gmail.com'
+        && request.auth.token.email_verified == true;
     }
 
     match /users/{userId} {
-      allow get: if isOwner(userId) && isValidDocId(userId);
-      allow list: if false;
-      allow create: if isOwner(userId) && isValidDocId(userId) && isValidUserProfileCreate(request.resource.data);
-      allow update: if isOwner(userId) && isValidDocId(userId) && isValidUserProfileUpdate(request.resource.data, resource.data);
-      allow delete: if isOwner(userId) && isValidDocId(userId);
+      allow get, create, update, delete: if isOwner(userId);
+      allow list: if isAdmin();
 
       match /overtime_records/{recordId} {
-        allow get: if isOwner(userId) && isValidDocId(recordId);
-        allow list: if isOwner(userId);
-        allow create: if isOwner(userId) && isValidDocId(recordId) && isValidOvertimeCreate(request.resource.data);
-        allow update: if isOwner(userId) && isValidDocId(recordId) && isValidOvertimeUpdate(request.resource.data, resource.data);
-        allow delete: if isOwner(userId) && isValidDocId(recordId);
+        allow read, write: if isOwner(userId);
       }
 
       match /piece_rate_records/{recordId} {
-        allow get: if isOwner(userId) && isValidDocId(recordId);
-        allow list: if isOwner(userId);
-        allow create: if isOwner(userId) && isValidDocId(recordId) && isValidPieceRateCreate(request.resource.data);
-        allow update: if isOwner(userId) && isValidDocId(recordId) && isValidPieceRateUpdate(request.resource.data, resource.data);
-        allow delete: if isOwner(userId) && isValidDocId(recordId);
+        allow read, write: if isOwner(userId);
       }
 
       match /monthly_salary_settings/{yearMonth} {
-        allow get: if isOwner(userId) && isValidDocId(yearMonth);
-        allow list: if isOwner(userId);
-        allow create: if isOwner(userId) && isValidDocId(yearMonth) && isValidMonthlySalaryCreate(request.resource.data);
-        allow update: if isOwner(userId) && isValidDocId(yearMonth) && isValidMonthlySalaryUpdate(request.resource.data, resource.data);
-        allow delete: if isOwner(userId) && isValidDocId(yearMonth);
+        allow read, write: if isOwner(userId);
       }
 
       match /deduction_records/{recordId} {
-        allow get: if isOwner(userId) && isValidDocId(recordId);
-        allow list: if isOwner(userId);
-        allow create: if isOwner(userId) && isValidDocId(recordId) && isValidDeductionCreate(request.resource.data);
-        allow update: if isOwner(userId) && isValidDocId(recordId) && isValidDeductionUpdate(request.resource.data, resource.data);
-        allow delete: if isOwner(userId) && isValidDocId(recordId);
+        allow read, write: if isOwner(userId);
       }
 
       match /trash_records/{trashId} {
-        allow get: if isOwner(userId) && isValidDocId(trashId);
-        allow list: if isOwner(userId);
-        allow create: if isOwner(userId) && isValidDocId(trashId) && isValidTrashCreate(request.resource.data);
-        allow update: if isOwner(userId) && isValidDocId(trashId) && isValidTrashUpdate(request.resource.data, resource.data);
-        allow delete: if isOwner(userId) && isValidDocId(trashId);
+        allow read, write: if isOwner(userId);
       }
 
       match /festival_bonuses/{yearMonth} {
-        allow get: if isOwner(userId) && isValidDocId(yearMonth);
-        allow list: if isOwner(userId);
-        allow create: if isOwner(userId) && isValidDocId(yearMonth) && isValidFestivalBonusCreate(request.resource.data);
-        allow update: if isOwner(userId) && isValidDocId(yearMonth) && isValidFestivalBonusUpdate(request.resource.data, resource.data);
-        allow delete: if isOwner(userId) && isValidDocId(yearMonth);
+        allow read, write: if isOwner(userId);
       }
 
       match /deleted_records/{tombstoneId} {
-        allow get: if isOwner(userId) && isValidDocId(tombstoneId);
-        allow list: if isOwner(userId);
-        allow create: if isOwner(userId) && isValidDocId(tombstoneId) && isValidDeletedRecordCreate(request.resource.data);
-        allow update: if isOwner(userId) && isValidDocId(tombstoneId) && isValidDeletedRecordUpdate(request.resource.data, resource.data);
-        allow delete: if isOwner(userId) && isValidDocId(tombstoneId);
+        allow read, write: if isOwner(userId);
       }
 
       match /personal_expenses/{expenseId} {
-        allow get: if isOwner(userId) && isValidDocId(expenseId);
-        allow list: if isOwner(userId);
-        allow create: if isOwner(userId) && isValidDocId(expenseId) && isValidPersonalExpenseCreate(request.resource.data);
-        allow update: if isOwner(userId) && isValidDocId(expenseId) && isValidPersonalExpenseUpdate(request.resource.data, resource.data);
-        allow delete: if isOwner(userId) && isValidDocId(expenseId);
+        allow read, write: if isOwner(userId);
       }
 
       match /cleared_months/{yearMonth} {
-        allow get: if isOwner(userId) && isValidDocId(yearMonth);
-        allow list: if isOwner(userId);
-        allow create: if isOwner(userId) && isValidDocId(yearMonth) && isValidClearedMonthCreate(request.resource.data);
-        allow update: if isOwner(userId) && isValidDocId(yearMonth) && isValidClearedMonthUpdate(request.resource.data, resource.data);
-        allow delete: if isOwner(userId) && isValidDocId(yearMonth);
+        allow read, write: if isOwner(userId);
       }
     }
 
     match /app_config/{docId} {
-      allow get: if docId == 'version_control';
-      allow list: if false;
-      allow write: if false;
+      allow get: if docId in ['version_control', 'remote_flags', 'in_app_notices', 'support_links', 'domain_presets'] || isAdmin();
+      allow list, create, update: if isAdmin();
+      allow delete: if false;
+    }
+
+    match /admin_announcements/{announcementId} {
+      allow read, write: if isAdmin();
+    }
+
+    match /admin_metrics_snapshots/{dateId} {
+      allow read, write: if isAdmin();
+    }
+
+    match /admin_config_history/{historyId} {
+      allow read, create: if isAdmin();
+      allow update, delete: if false;
+    }
+
+    match /admin_audit_logs/{logId} {
+      allow read, create: if isAdmin();
+      allow update, delete: if false;
+    }
+
+    match /admin_security/{uid} {
+      allow read, write: if isAdmin() && request.auth.uid == uid;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
     }
   }
 }

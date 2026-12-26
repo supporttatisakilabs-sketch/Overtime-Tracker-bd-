@@ -120,6 +120,8 @@ import com.example.ui.components.AdmobBanner
 import com.example.ui.components.AppToastHost
 import com.example.ui.components.AutoFitSingleLineText
 import com.example.util.AppToastManager
+import com.example.util.RemoteAppConfigManager
+import com.example.util.RemoteAppConfigPolicy
 import com.example.ui.screens.AddPieceRateDialog
 import com.example.ui.screens.FirstLaunchLanguageScreen
 import com.example.ui.screens.ForceUpdateDialog
@@ -280,6 +282,8 @@ fun OvertimeApp(
     val isOnline by NetworkMonitor.observeIsOnline(context).collectAsStateWithLifecycle(
         initialValue = NetworkMonitor.hasAnyInternetConnection(context)
     )
+    val remoteFlags by RemoteAppConfigManager.remoteFlags.collectAsStateWithLifecycle()
+    val isBannerAdAllowed = RemoteAppConfigPolicy.isBannerAdAllowed(remoteFlags)
 
     val initialPrivacyConfig = remember { PrivacySecurityManager.getConfig(context) }
     val privacyConfig by PrivacySecurityManager.configFlow.collectAsStateWithLifecycle(initialValue = initialPrivacyConfig)
@@ -358,6 +362,13 @@ fun OvertimeApp(
             isAwaitingColdStartAuthAttempt = isAwaitingColdStartAuthAttempt
         )
     )
+
+    // One-shot Spark $0 TTL-guarded remote config fetch once workspace is ready (zero network on splash).
+    LaunchedEffect(startupPhase) {
+        if (startupPhase is StartupPhase.WorkspaceReady) {
+            RemoteAppConfigManager.refreshIfDue(context)
+        }
+    }
     LaunchedEffect(startupPhase) {
         if (startupPhase is StartupPhase.WorkspaceReady && !hasEnteredWorkspaceOnce) {
             hasEnteredWorkspaceOnce = true
@@ -497,6 +508,11 @@ fun OvertimeApp(
                     viewModel.syncSystemAppLocaleToProfile(currentSystemAppSetting)
                 }
                 viewModel.refreshUpdateCheckOnResumeIfNeeded()
+                if (hasEnteredWorkspaceOnce) {
+                    coroutineScope.launch {
+                        RemoteAppConfigManager.refreshIfDue(context)
+                    }
+                }
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -977,11 +993,11 @@ fun OvertimeApp(
                                         .only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
                                 )
                         ) {
-                            if (!hideBannerForTightIme) {
+                            if (!hideBannerForTightIme && isBannerAdAllowed) {
                                 AdmobBanner(
                                     modifier = Modifier.fillMaxWidth(),
                                     isOccluded = isAnyOverlayOccludingBanner,
-                                    canLoadAd = startupPhase is StartupPhase.WorkspaceReady
+                                    canLoadAd = startupPhase is StartupPhase.WorkspaceReady && isBannerAdAllowed
                                 )
                             }
                             val spacing = ResponsiveUtils.rememberAppSpacing()
@@ -1291,7 +1307,14 @@ fun OvertimeApp(
                                 profile = profile,
                                 summary = summary,
                                 lang = effectiveLangTag,
-                                onAddPieceClick = { showPieceDialog = true },
+                                onAddPieceClick = {
+                                    if (!remoteFlags.featurePieceRateEnabled) {
+                                        val lctx = LanguageManager.getLocalizedContext(context, effectiveLangTag)
+                                        AppToastManager.showInfo(lctx.getString(R.string.remote_feature_piece_paused_toast))
+                                    } else {
+                                        showPieceDialog = true
+                                    }
+                                },
                                 onDeletePieceClick = { id ->
                                     pieceRecords.find { it.id == id }?.let { rec ->
                                         viewModel.movePieceToTrash(rec)
@@ -1671,7 +1694,12 @@ fun OvertimeApp(
                                         }
                                         is GlobalSearchDestination.OpenAddPieceWork -> {
                                             currentTab = 2
-                                            showPieceDialog = true
+                                            if (!remoteFlags.featurePieceRateEnabled) {
+                                                val lctx = LanguageManager.getLocalizedContext(context, effectiveLangTag)
+                                                AppToastManager.showInfo(lctx.getString(R.string.remote_feature_piece_paused_toast))
+                                            } else {
+                                                showPieceDialog = true
+                                            }
                                         }
                                         is GlobalSearchDestination.OpenPaydayDialog -> {
                                             showSearchPaydayDialog = true

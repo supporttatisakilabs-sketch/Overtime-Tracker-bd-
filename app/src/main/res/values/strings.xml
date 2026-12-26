@@ -1353,4 +1353,27 @@
     <string name="festival_bonus_cleared_month_note">This month was cleared. Restore the month first to add or edit Festival Bonus.</string>
 
     <!-- Dedicated PDF Download Hub -->
+
+    <!-- OT Admin Remote Control & Support Links -->
+    <string name="remote_maintenance_mode_title">Cloud Maintenance Active</string>
+    <string name="remote_maintenance_banner_title">Service Notice</string>
+    <string name="remote_maintenance_fallback_body">Cloud services are temporarily under maintenance. Please try syncing again shortly.</string>
+    <string name="remote_maintenance_local_safe_note">Your offline work and local records remain 100% available.</string>
+    <string name="remote_notice_dismiss_cd">Dismiss notice</string>
+    <string name="remote_notice_open_link_default">Learn More</string>
+    <string name="remote_link_open_error_toast">Unable to open link on this device.</string>
+    <string name="remote_feature_pdf_paused_toast">PDF export is temporarily paused for maintenance. Please try again later.</string>
+    <string name="remote_feature_piece_paused_toast">Adding new piece-rate entries is temporarily paused. Your existing records are safe.</string>
+    <string name="remote_feature_sync_paused_toast">Cloud sync is temporarily paused. Your data is safely saved on this device.</string>
+    <string name="support_telegram_title">Telegram Support</string>
+    <string name="support_telegram_sub">Join our official help group</string>
+    <string name="support_facebook_title">Facebook Page</string>
+    <string name="support_facebook_sub">Updates, tips &amp; community news</string>
+    <string name="support_youtube_title">YouTube Tutorials</string>
+    <string name="support_youtube_sub">Step-by-step video guides</string>
+    <string name="support_terms_title">Terms of Service</string>
+    <string name="support_terms_sub">App usage terms &amp; conditions</string>
+    <string name="support_faq_title">Help &amp; FAQ</string>
+    <string name="support_faq_sub">Common questions &amp; answers</string>
+    <string name="support_email_title">Email Support</string>
 </resources>

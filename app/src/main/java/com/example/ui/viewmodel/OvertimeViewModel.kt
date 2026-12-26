@@ -523,6 +523,10 @@ class OvertimeViewModel(application: Application) : AndroidViewModel(application
 
     fun triggerAutoSyncOnForeground() {
         val user = com.example.data.auth.AuthManager.currentUser.value ?: return
+        if (!com.example.util.RemoteAppConfigManager.remoteFlags.value.featureCloudSyncEnabled) {
+            Log.d("OvertimeViewModel", "Foreground auto-sync paused by remote config for ${user.uid}")
+            return
+        }
         if (isManualSignInActive || isSilentAutoSignInActive || !_isInitialSyncComplete.value) return
         viewModelScope.launch {
             val isOnline = com.example.util.NetworkMonitor.hasAnyInternetConnection(getApplication())

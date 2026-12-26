@@ -54,6 +54,7 @@ import com.example.util.PdfDataAvailabilityChecker
 import com.example.util.PdfMultiScopeGenerator
 import com.example.util.PdfReportAggregator
 import com.example.util.PdfSlipGenerator
+import com.example.util.RemoteAppConfigManager
 import com.example.util.ResponsiveUtils
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -238,6 +239,11 @@ fun PdfDownloadHubScreen(
                         onLockClick = { onSetMonthLock(true) },
                         onRestoreMonthClick = onRestoreMonthFromProfile,
                         onDownloadMonthlyPdf = { targetMonth ->
+                            if (!RemoteAppConfigManager.remoteFlags.value.featurePdfExportEnabled) {
+                                val lctx = LanguageManager.getLocalizedContext(context, lang)
+                                AppToastManager.showInfo(lctx.getString(R.string.remote_feature_pdf_paused_toast))
+                                return@PdfDownloadHubCard
+                            }
                             if (!isGeneratingPdf && !isPreparingPdfAd) {
                                 activePdfDownloadJob = coroutineScope.launch {
                                     try {
@@ -329,6 +335,11 @@ fun PdfDownloadHubScreen(
                             }
                         },
                         onDownloadDateRangePdf = { startDate, endDate ->
+                            if (!RemoteAppConfigManager.remoteFlags.value.featurePdfExportEnabled) {
+                                val lctx = LanguageManager.getLocalizedContext(context, lang)
+                                AppToastManager.showInfo(lctx.getString(R.string.remote_feature_pdf_paused_toast))
+                                return@PdfDownloadHubCard
+                            }
                             if (!isGeneratingPdf && !isPreparingPdfAd) {
                                 activePdfDownloadJob = coroutineScope.launch {
                                     try {
@@ -375,6 +386,11 @@ fun PdfDownloadHubScreen(
                             }
                         },
                         onDownloadAnnualPdf = { targetYear ->
+                            if (!RemoteAppConfigManager.remoteFlags.value.featurePdfExportEnabled) {
+                                val lctx = LanguageManager.getLocalizedContext(context, lang)
+                                AppToastManager.showInfo(lctx.getString(R.string.remote_feature_pdf_paused_toast))
+                                return@PdfDownloadHubCard
+                            }
                             if (!isGeneratingPdf && !isPreparingPdfAd) {
                                 activePdfDownloadJob = coroutineScope.launch {
                                     try {
