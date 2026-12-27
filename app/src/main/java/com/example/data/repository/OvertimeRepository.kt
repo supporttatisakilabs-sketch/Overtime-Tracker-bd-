@@ -1333,9 +1333,88 @@ class OvertimeRepository(private val database: AppDatabase, private val context:
     }
 
     companion object {
-        const val PRIVACY_POLICY_VERSION = "2026-10-30"
-        private const val CONSENT_DECLARATION =
-            "User agreed to Terms and Privacy Policy before storing salary and overtime data in Firestore."
+        const val PRIVACY_POLICY_VERSION = "2026-12-27"
+        const val CONSENT_DECLARATION =
+            "User agreed to the Privacy Policy before storing salary and overtime data in Firestore."
+        const val TOMBSTONE_TTL_MS = 30L * 24L * 60L * 60L * 1000L
+        const val EXPIRED_TOMBSTONE_SWEEP_INTERVAL_MS = 24L * 60L * 60L * 1000L
+        private const val EXPIRED_TOMBSTONE_SWEEP_LIMIT = 100L
+
+        fun shouldRunExpiredTombstoneSweep(nowMs: Long, lastSweepMs: Long): Boolean {
+            if (lastSweepMs <= 0L) return true
+            val elapsedMs = nowMs - lastSweepMs
+            return elapsedMs < 0L || elapsedMs >= EXPIRED_TOMBSTONE_SWEEP_INTERVAL_MS
+        }
+
+        /**
+         * Builds a Firestore deletion-marker payload containing both legacy numeric
+         * `expireAt` (epoch millis, for backward compatibility and single-field sweep queries)
+         * and `expireAtTimestamp` (Firestore Timestamp, required for native server-side TTL Policy).
+         */
+        fun buildTombstoneData(
+            collectionType: String,
+            targetId: String,
+            writeSyncTime: Long,
+            tombstoneTtlMs: Long = TOMBSTONE_TTL_MS
+        ): HashMap<String, Any> {
+            val safeExpireAtMs = (writeSyncTime + tombstoneTtlMs).coerceAtLeast(0L)
+            return hashMapOf(
+                "collectionType" to collectionType,
+                "targetId" to targetId,
+                "deletedAt" to writeSyncTime,
+                "updatedAt" to writeSyncTime,
+                "expireAt" to safeExpireAtMs,
+                "expireAtTimestamp" to Timestamp(Date(safeExpireAtMs))
+            )
+        }
+
+        /**
+         * Preserves an existing historical `consentAudit` map verbatim during profile wipe,
+         * only backfilling missing fields so prior policyVersion/appVersion/consentDeclaration
+         * proof is never silently overwritten.
+         */
+        fun preserveExistingConsentAudit(
+            existingCloudAudit: Map<*, *>?,
+            fallbackConsentMillis: Long
+        ): HashMap<String, Any> {
+            if (existingCloudAudit != null && existingCloudAudit.isNotEmpty()) {
+                val preserved = hashMapOf<String, Any>()
+                for ((k, v) in existingCloudAudit) {
+                    if (k is String && v != null) {
+                        preserved[k] = v
+                    }
+                }
+                if (preserved["isConsentGiven"] == null) preserved["isConsentGiven"] = true
+                if (((preserved["consentTimestamp"] as? Number)?.toLong() ?: 0L) <= 0L && fallbackConsentMillis > 0L) {
+                    preserved["consentTimestamp"] = fallbackConsentMillis
+                }
+                val ts = ((preserved["consentTimestamp"] as? Number)?.toLong() ?: 0L).takeIf { it > 0L } ?: fallbackConsentMillis
+                if ((preserved["consentDateTimeBD"] as? String).isNullOrBlank() && ts > 0L) {
+                    preserved["consentDateTimeBD"] = formatConsentDateTimeBD(ts)
+                }
+                if ((preserved["consentDateTimeIso"] as? String).isNullOrBlank() && ts > 0L) {
+                    preserved["consentDateTimeIso"] = formatConsentDateTimeIso(ts)
+                }
+                if ((preserved["policyVersion"] as? String).isNullOrBlank()) {
+                    preserved["policyVersion"] = PRIVACY_POLICY_VERSION
+                }
+                if ((preserved["appVersion"] as? String).isNullOrBlank()) {
+                    preserved["appVersion"] = BuildConfig.VERSION_NAME
+                }
+                if ((preserved["consentDeclaration"] as? String).isNullOrBlank()) {
+                    preserved["consentDeclaration"] = CONSENT_DECLARATION
+                }
+                if (preserved["consentServerTimestamp"] == null) {
+                    preserved["consentServerTimestamp"] = FieldValue.serverTimestamp()
+                }
+                return preserved
+            }
+            return buildConsentAuditMap(
+                isGiven = true,
+                consentMillis = fallbackConsentMillis,
+                includeServerTimestamp = true
+            )
+        }
 
         fun formatConsentDateTimeBD(millis: Long): String {
             val sdf = SimpleDateFormat("yyyy-MM-dd hh:mm:ss a", Locale.US).apply {
@@ -1607,11 +1686,9 @@ class OvertimeRepository(private val database: AppDatabase, private val context:
                                 "lastSyncTime" to 0L,
                                 "customPayDayOfMonth" to 0,
                                 "hasAcceptedPrivacyPolicy" to true,
-                                "consentAudit" to buildConsentAuditMap(
-                                    isGiven = true,
-                                    consentMillis = consentTime,
-                                    includeServerTimestamp = (existingServerTimestamp == null),
-                                    existingServerTimestamp = existingServerTimestamp
+                                "consentAudit" to preserveExistingConsentAudit(
+                                    existingCloudAudit = existingCloudAudit,
+                                    fallbackConsentMillis = consentTime
                                 )
                             )
                             if (consentTime > 0L) {
@@ -1785,7 +1862,7 @@ class OvertimeRepository(private val database: AppDatabase, private val context:
     ): FlushBatchResult {
         val ops = mutableListOf<PendingBatchOp>()
 
-        val tombstoneTtlMs = 30L * 24L * 60L * 60L * 1000L
+        val tombstoneTtlMs = TOMBSTONE_TTL_MS
         fun tombstoneDocId(collectionType: String, targetId: String): String {
             return "${collectionType}_${targetId}".take(128)
         }
@@ -1797,12 +1874,11 @@ class OvertimeRepository(private val database: AppDatabase, private val context:
                 PendingBatchOp.SetMerge(
                     label = "${labelPrefix}_tomb:$safeTarget",
                     docRef = userDocRef.collection("deleted_records").document(tombId),
-                    data = hashMapOf(
-                        "collectionType" to collectionType,
-                        "targetId" to safeTarget,
-                        "deletedAt" to writeSyncTime,
-                        "updatedAt" to writeSyncTime,
-                        "expireAt" to (writeSyncTime + tombstoneTtlMs)
+                    data = buildTombstoneData(
+                        collectionType = collectionType,
+                        targetId = safeTarget,
+                        writeSyncTime = writeSyncTime,
+                        tombstoneTtlMs = tombstoneTtlMs
                     ),
                     onCommitted = {}
                 )
@@ -2197,12 +2273,11 @@ class OvertimeRepository(private val database: AppDatabase, private val context:
                 PendingBatchOp.SetMerge(
                     label = "festival_tomb:$ym",
                     docRef = userDocRef.collection("deleted_records").document(tombstoneDocId("FESTIVAL_BONUS", ym)),
-                    data = hashMapOf(
-                        "collectionType" to "FESTIVAL_BONUS",
-                        "targetId" to ym.trim().take(128),
-                        "deletedAt" to writeSyncTime,
-                        "updatedAt" to writeSyncTime,
-                        "expireAt" to (writeSyncTime + tombstoneTtlMs)
+                    data = buildTombstoneData(
+                        collectionType = "FESTIVAL_BONUS",
+                        targetId = ym.trim().take(128),
+                        writeSyncTime = writeSyncTime,
+                        tombstoneTtlMs = tombstoneTtlMs
                     ),
                     onCommitted = {}
                 )
@@ -2261,12 +2336,11 @@ class OvertimeRepository(private val database: AppDatabase, private val context:
                     PendingBatchOp.SetMerge(
                         label = "monthly_tomb:$safeYm",
                         docRef = userDocRef.collection("deleted_records").document(tombstoneDocId("MONTHLY_SALARY", safeYm)),
-                        data = hashMapOf(
-                            "collectionType" to "MONTHLY_SALARY",
-                            "targetId" to safeYm,
-                            "deletedAt" to writeSyncTime,
-                            "updatedAt" to writeSyncTime,
-                            "expireAt" to (writeSyncTime + tombstoneTtlMs)
+                        data = buildTombstoneData(
+                            collectionType = "MONTHLY_SALARY",
+                            targetId = safeYm,
+                            writeSyncTime = writeSyncTime,
+                            tombstoneTtlMs = tombstoneTtlMs
                         ),
                         onCommitted = {}
                     )
@@ -2287,12 +2361,11 @@ class OvertimeRepository(private val database: AppDatabase, private val context:
                     PendingBatchOp.SetMerge(
                         label = "cleared_month_tomb:$safeYm",
                         docRef = userDocRef.collection("deleted_records").document(tombstoneDocId("CLEARED_MONTH", safeYm)),
-                        data = hashMapOf(
-                            "collectionType" to "CLEARED_MONTH",
-                            "targetId" to safeYm,
-                            "deletedAt" to writeSyncTime,
-                            "updatedAt" to writeSyncTime,
-                            "expireAt" to (writeSyncTime + tombstoneTtlMs)
+                        data = buildTombstoneData(
+                            collectionType = "CLEARED_MONTH",
+                            targetId = safeYm,
+                            writeSyncTime = writeSyncTime,
+                            tombstoneTtlMs = tombstoneTtlMs
                         ),
                         onCommitted = {}
                     )
@@ -3364,7 +3437,43 @@ class OvertimeRepository(private val database: AppDatabase, private val context:
             }
         }
         setCollectionWatermark(docId, "tombstone", maxOf(maxTombAt, cloudSyncTime))
+        sweepExpiredTombstonesIfDue(docId = docId, userDocRef = userDocRef, now = now)
         return anyRecordRestored
+    }
+
+    /**
+     * Daily throttled cleanup for already-expired `deleted_records` tombstones that
+     * the incremental `updatedAt > watermark` query will never fetch again.
+     * Single-field inequality on `expireAt` requires zero composite indexes and returns
+     * zero docs when nothing is expired (Spark Free Tier safe).
+     */
+    private suspend fun sweepExpiredTombstonesIfDue(
+        docId: String,
+        userDocRef: DocumentReference,
+        now: Long
+    ) {
+        val sweepPrefKey = "expired_tombstone_sweep_ms_$docId"
+        val lastSweepMs = getLongSyncPref(sweepPrefKey, 0L)
+        if (!shouldRunExpiredTombstoneSweep(now, lastSweepMs)) return
+        try {
+            val expiredSnap = userDocRef.collection("deleted_records")
+                .whereLessThanOrEqualTo("expireAt", now)
+                .limit(EXPIRED_TOMBSTONE_SWEEP_LIMIT)
+                .get()
+                .awaitResult()
+            if (!expiredSnap.isEmpty) {
+                val batch = firestore.batch()
+                for (doc in expiredSnap.documents) {
+                    batch.delete(doc.reference)
+                }
+                batch.commit().awaitResult()
+            }
+            setLongSyncPref(sweepPrefKey, now)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w("OvertimeRepository", "Daily expired tombstone sweep skipped: ${e.message}")
+        }
     }
 
     /**
@@ -3613,13 +3722,10 @@ class OvertimeRepository(private val database: AppDatabase, private val context:
             map["hasAcceptedPrivacyPolicy"] = true
             if (profile.privacyPolicyAcceptedAt > 0L) {
                 map["privacyPolicyAcceptedAt"] = profile.privacyPolicyAcceptedAt
-                map["consentAudit"] = buildConsentAuditMap(
-                    isGiven = true,
-                    consentMillis = profile.privacyPolicyAcceptedAt,
-                    includeServerTimestamp = false
-                )
             }
         }
+        // Intentionally do NOT rewrite `consentAudit` on routine profile syncs so each user's
+        // original accepted policyVersion, appVersion, and consentDeclaration remain immutable.
         return map
     }
 
@@ -3819,7 +3925,8 @@ class OvertimeRepository(private val database: AppDatabase, private val context:
             "date" to CloudSyncDiagnostics.clampBoundedString(item.date, 20),
             "jsonData" to CloudSyncDiagnostics.clampTrashJsonData(item.jsonData),
             "deletedAt" to safeDeletedAt,
-            "expireAt" to expireAt
+            "expireAt" to expireAt,
+            "expireAtTimestamp" to Timestamp(Date(expireAt))
         )
     }
 

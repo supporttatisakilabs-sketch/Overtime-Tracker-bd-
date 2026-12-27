@@ -907,7 +907,9 @@ fun OvertimeApp(
                         viewModel.declinePrivacyConsent()
                     },
                     onViewFullPolicy = {
-                        val privacyUrl = "https://mahmudappsofficial-072.github.io/overtime-tracker-privacy-policy/"
+                        val privacyUrl = RemoteAppConfigManager.supportLinks.value.effectivePrivacyPolicyUrl(
+                            "https://mahmudappsofficial-072.github.io/overtime-tracker-privacy-policy/"
+                        )
                         try {
                             val intent = Intent(Intent.ACTION_VIEW, Uri.parse(privacyUrl))
                             context.startActivity(intent)
@@ -1817,7 +1819,9 @@ fun OvertimeApp(
                     viewModel.declinePrivacyConsent()
                 },
                 onViewFullPolicy = {
-                    val privacyUrl = "https://mahmudappsofficial-072.github.io/overtime-tracker-privacy-policy/"
+                    val privacyUrl = RemoteAppConfigManager.supportLinks.value.effectivePrivacyPolicyUrl(
+                        "https://mahmudappsofficial-072.github.io/overtime-tracker-privacy-policy/"
+                    )
                     try {
                         val intent = Intent(Intent.ACTION_VIEW, Uri.parse(privacyUrl))
                         context.startActivity(intent)
