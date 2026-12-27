@@ -119,7 +119,10 @@ import com.example.receiver.ReminderScheduler
 import com.example.ui.components.AdmobBanner
 import com.example.ui.components.AppToastHost
 import com.example.ui.components.AutoFitSingleLineText
+import com.example.ui.components.FullscreenBlockingNoticeOverlay
+import com.example.ui.components.InAppNoticeModalDialog
 import com.example.util.AppToastManager
+import com.example.util.NoticePriorityResolver
 import com.example.util.RemoteAppConfigManager
 import com.example.util.RemoteAppConfigPolicy
 import com.example.ui.screens.AddPieceRateDialog
@@ -363,10 +366,39 @@ fun OvertimeApp(
         )
     )
 
-    // One-shot Spark $0 TTL-guarded remote config fetch once workspace is ready (zero network on splash).
+    val isInternetActive by NetworkMonitor.isInternetActive.collectAsStateWithLifecycle()
+    val remoteNoticesConfig by RemoteAppConfigManager.inAppNotices.collectAsStateWithLifecycle()
+    val dismissedNoticeIds by RemoteAppConfigManager.dismissedNoticeIds.collectAsStateWithLifecycle()
+    val isCheckingRemoteConfig by RemoteAppConfigManager.isChecking.collectAsStateWithLifecycle()
+    val resolvedRemoteNotices = remember(remoteNoticesConfig, dismissedNoticeIds, isInternetActive) {
+        NoticePriorityResolver.resolve(
+            notices = remoteNoticesConfig.notices,
+            versionCode = BuildConfig.VERSION_CODE,
+            nowMs = System.currentTimeMillis(),
+            dismissedIds = dismissedNoticeIds,
+            isInternetActive = isInternetActive
+        )
+    }
+    var wasInternetActiveForConfig by remember { mutableStateOf(isInternetActive) }
+
+    // One-shot Spark $0 manifest-gated remote config fetch once workspace is ready (zero network on splash).
     LaunchedEffect(startupPhase) {
         if (startupPhase is StartupPhase.WorkspaceReady) {
-            RemoteAppConfigManager.refreshIfDue(context)
+            RemoteAppConfigManager.refreshIfDue(
+                context = context,
+                triggerVersionCheck = { viewModel.refreshUpdateCheckFromManifest() }
+            )
+        }
+    }
+    // Re-check manifest when device transitions offline -> online after entering workspace.
+    LaunchedEffect(isInternetActive, hasEnteredWorkspaceOnce) {
+        val transitionedOnline = !wasInternetActiveForConfig && isInternetActive
+        wasInternetActiveForConfig = isInternetActive
+        if (transitionedOnline && hasEnteredWorkspaceOnce) {
+            RemoteAppConfigManager.refreshIfDue(
+                context = context,
+                triggerVersionCheck = { viewModel.refreshUpdateCheckFromManifest() }
+            )
         }
     }
     LaunchedEffect(startupPhase) {
@@ -510,7 +542,10 @@ fun OvertimeApp(
                 viewModel.refreshUpdateCheckOnResumeIfNeeded()
                 if (hasEnteredWorkspaceOnce) {
                     coroutineScope.launch {
-                        RemoteAppConfigManager.refreshIfDue(context)
+                        RemoteAppConfigManager.refreshIfDue(
+                            context = context,
+                            triggerVersionCheck = { viewModel.refreshUpdateCheckFromManifest() }
+                        )
                     }
                 }
             }
@@ -762,7 +797,9 @@ fun OvertimeApp(
         isProfileSheetOpen ||
         pendingConsentUser != null ||
         shouldShowPostSignInGate ||
-        currentUpdate != null
+        currentUpdate != null ||
+        resolvedRemoteNotices.blockingNotice != null ||
+        resolvedRemoteNotices.dialogNotice != null
 
     // Strict Top-Level Gate Host: Home Scaffold & AdmobBanner NEVER mount before WorkspaceReady
     // (once entered, manual Profile sign-in keeps tab/scroll mounted underneath the restore gate overlay).
@@ -782,6 +819,7 @@ fun OvertimeApp(
         else -> "workspace"
     }
 
+    Box(modifier = Modifier.fillMaxSize()) {
     AnimatedContent(
         targetState = topLevelGateKey,
         transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(180)) },
@@ -1813,6 +1851,46 @@ fun OvertimeApp(
             )
         }
         }
+    }
+    }
+
+    // Priority 1: Fullscreen Blocking Notice Overlay (ONLY when active validated internet is confirmed).
+    // Strictly ordered AFTER StealthLocked & ForceUpdateRequired; preserves workspace underneath.
+    val canHostRemoteOverlays = topLevelGateKey != "stealth" && topLevelGateKey != "force_update"
+    val activeBlockingNotice = resolvedRemoteNotices.blockingNotice
+    val activeDialogNotice = resolvedRemoteNotices.dialogNotice
+    if (canHostRemoteOverlays && isInternetActive && activeBlockingNotice != null) {
+        FullscreenBlockingNoticeOverlay(
+            notice = activeBlockingNotice,
+            effectiveLang = effectiveLangTag,
+            isChecking = isCheckingRemoteConfig,
+            onCheckAgain = {
+                coroutineScope.launch {
+                    RemoteAppConfigManager.refreshIfDue(
+                        context = context,
+                        force = true,
+                        triggerVersionCheck = { viewModel.refreshUpdateCheckFromManifest() }
+                    )
+                }
+            }
+        )
+    } else if (canHostRemoteOverlays && !shouldShowPostSignInGate && activeDialogNotice != null) {
+        // Priority 2: Modal Dialog Notice (max 1 at a time, highest severity first).
+        InAppNoticeModalDialog(
+            notice = activeDialogNotice,
+            effectiveLang = effectiveLangTag,
+            isChecking = isCheckingRemoteConfig,
+            onDismiss = { id -> RemoteAppConfigManager.dismissNotice(context, id) },
+            onCheckAgain = {
+                coroutineScope.launch {
+                    RemoteAppConfigManager.refreshIfDue(
+                        context = context,
+                        force = true,
+                        triggerVersionCheck = { viewModel.refreshUpdateCheckFromManifest() }
+                    )
+                }
+            }
+        )
     }
     }
 }

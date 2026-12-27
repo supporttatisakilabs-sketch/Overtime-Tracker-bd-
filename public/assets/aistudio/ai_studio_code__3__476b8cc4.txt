@@ -1,0 +1,148 @@
+Here is the 100% verified specification from OT Admin's actual source code for BOTH:
+(A) `app_config/sync_manifest` (Smart Read + live enable/disable sync), AND
+(B) `app_config/in_app_notices` (3-Mode In-App Notices + Offline Bypass + Live Preview parity).
+
+====================================================================
+PART A — `app_config/sync_manifest` (All 5 answers verified)
+====================================================================
+
+1. Exact fields & data types in `app_config/sync_manifest`:
+All revisions are strictly monotonic `Long` counters bumped via `FieldValue.increment(1L)`:
+- `version_control_rev`: `Long` (default `0L`)
+- `remote_flags_rev`: `Long` (default `0L`)
+- `in_app_notices_rev`: `Long` (default `0L`)
+- `support_links_rev`: `Long` (default `0L`)
+- `domain_presets_rev`: `Long` (default `0L`)
+- `global_rev`: `Long` (default `0L`, incremented on every publish of any tracked doc)
+- `updated_at_ms`: `Long` (client epoch millis from `System.currentTimeMillis()`, NOT a Firestore `Timestamp`)
+- `updated_by`: `String` (verified admin email)
+
+There is NO `schema_version`, NO `updated_at` Timestamp, and NO `ttl_minutes` field in `sync_manifest`.
+
+Sample `app_config/sync_manifest` JSON:
+{
+  "version_control_rev": 3,
+  "remote_flags_rev": 7,
+  "in_app_notices_rev": 12,
+  "support_links_rev": 2,
+  "domain_presets_rev": 1,
+  "global_rev": 25,
+  "updated_at_ms": 1766840000000,
+  "updated_by": "admin@example.com"
+}
+
+2. Tracked documents (ALL 5):
+1. `version_control` -> `version_control_rev`
+2. `remote_flags` -> `remote_flags_rev`
+3. `in_app_notices` -> `in_app_notices_rev`
+4. `support_links` -> `support_links_rev`
+5. `domain_presets` -> `domain_presets_rev`
+
+3. Atomic Write & Rollback behavior:
+- Every publish method (`saveVersionControl`, `saveRemoteFlags`, `saveInAppNotices`, `saveSupportLinks`, `saveDomainPresets`) executes in a SINGLE atomic Firestore `WriteBatch` updating:
+  (1) `app_config/<docId>` (`SetOptions.merge()`)
+  (2) `app_config/sync_manifest` (`SetOptions.merge()` with `FieldValue.increment(1L)` on `<docId>_rev` AND `global_rev`)
+  (3) `admin_config_history/hist_<timestamp>`
+  (4) `admin_audit_logs/log_<timestamp>`
+- Rollback (`restoreHistoryIntoDraft`) restores an old snapshot into draft first (`version_control`, `remote_flags`, `support_links`, `domain_presets`; `in_app_notices` is preview-only). Publishing that draft goes through the exact same `WriteBatch` with `FieldValue.increment(1L)`, so revision counters ALWAYS strictly increase and NEVER revert to older numbers.
+
+4. Missing document / `!doc.exists()`:
+- OT Admin does NOT pre-seed `app_config/sync_manifest` at startup. It is created lazily via `SetOptions.merge()` on the first config publish.
+- So `!doc.exists()` CAN occur initially. Handle it gracefully by falling back to direct fetch + stamping TTL (no crash, no read spam).
+
+5. Main App sync rules (Spark $0 + 2–4 min effective updates):
+- Update `firestore.rules` first:
+  `allow get: if docId in ['version_control', 'remote_flags', 'in_app_notices', 'support_links', 'domain_presets', 'sync_manifest'] || isAdmin();`
+- Foreground TTL: **3 minutes (`180_000L` ms)** since last successful manifest check (NOT 1–4 hours, so enable/disable changes apply within 2–4 minutes).
+- Trigger check on: cold start, `ON_RESUME` (if TTL elapsed), active internet reconnect (`offline -> online`, debounced), and `Check Again` button tap.
+- Never poll when offline. Use exponential backoff on failures (`5 -> 15 -> 30 min`, reset on success).
+- Read `sync_manifest` with `Source.SERVER` (manual `Map` parsing, ZERO `toObject()`, ZERO `addSnapshotListener()`).
+- Compare per-doc tokens using strict inequality (`remoteRev != cachedRev`) — NOT timestamp comparison.
+  - Also keep a 24-hour full reconciliation fallback.
+  - Save the cached `*_rev` ONLY AFTER that specific doc's fetch + local JSON save succeeds.
+  - If local JSON for any doc is missing/corrupt, ignore its cached token and re-fetch that doc.
+- Make ads (`ads_enabled`, `banner_ads_enabled`, `interstitial_enabled`, `native_ads_enabled`, `app_open_ads_enabled`, `rewarded_ads_enabled`, `ad_crisis_kill_switch`, cooldowns, caps), maintenance flags, feature toggles, and notices react LIVE from `StateFlow` immediately for both ENABLE and DISABLE (no stale cache, no app restart required).
+
+6. Version target & other docs:
+- `version_control`, `remote_flags`, `support_links`, `domain_presets`: NO new fields added beyond previous spec.
+- Current baseline in OT Admin: `versionCode = 46`, `versionName = "1.1.14"`. Keep `46 / 1.1.14` unless cutting a new Play Store release.
+
+====================================================================
+PART B — `app_config/in_app_notices` (ALL New Fields & Main App Work)
+====================================================================
+
+1. Exact Firestore document shape of `app_config/in_app_notices`:
+- `notices_json`: `String` (JSON array, max **10** items enforced by OT Admin)
+- `active_count`: `Int` (count of items where `enabled == true`)
+- `updated_at`: Firestore `Timestamp` (`FieldValue.serverTimestamp()`)
+- `updated_by`: `String` (verified admin email)
+
+2. Exact schema of each object inside `notices_json`:
+{
+  "id": "notice_1766840000000",          // unique non-empty String
+  "severity": "critical",                // "info" | "warning" | "critical"
+  "display_mode": "fullscreen_blocking", // NEW: "banner" | "dialog" | "fullscreen_blocking"
+  "enabled": true,                       // Boolean
+  "dismissible": false,                  // Boolean (always false when fullscreen_blocking)
+  "target_min_version": 1,               // Int >= 1
+  "target_max_version": 999999,          // Int >= target_min_version (default 999999)
+  "start_utc": "2026-12-27T00:00:00Z",   // optional ISO-8601 UTC yyyy-MM-dd'T'HH:mm:ss'Z'
+  "end_utc": "2026-12-28T23:59:59Z",     // optional ISO-8601 UTC yyyy-MM-dd'T'HH:mm:ss'Z'
+  "titles": { "en": "", "bn": "", "hi": "", "ta": "", "ar": "" },
+  "bodies": { "en": "", "bn": "", "hi": "", "ta": "", "ar": "" },
+  "cta_label": "Update Now",             // optional String
+  "cta_url": "https://example.com"       // optional String (open ONLY if starts with "https://")
+}
+
+3. Backward compatibility & validation rules used by OT Admin:
+- If `display_mode` is missing/blank/unknown in legacy JSON:
+  - Resolve to `"dialog"` if `dismissible == false`
+  - Otherwise resolve to `"banner"`
+- When `display_mode == "fullscreen_blocking"`, ALWAYS force `effectiveDismissible = false` (even if raw JSON accidentally has `dismissible: true`).
+- Severity colors/icons parity with OT Admin's `NoticePreviewDialog`:
+  - `info`: info color + `Icons.Rounded.Info`
+  - `warning`: warning/amber color + `Icons.Rounded.WarningAmber`
+  - `critical`: critical/crimson color + `Icons.Rounded.WarningAmber`
+  - When `display_mode == "fullscreen_blocking"`: use `Icons.Rounded.Block` inside a `72.dp` circular badge.
+
+4. Eligibility filtering (evaluate reactively on notice, clock, version, or connectivity change):
+- `enabled == true`
+- `BuildConfig.VERSION_CODE in target_min_version..target_max_version`
+- Strict UTC ISO window (`yyyy-MM-dd'T'HH:mm:ss'Z'`, `TimeZone.getTimeZone("UTC")`, `isLenient = false`): `start_utc <= now <= end_utc` when non-empty
+- Localized text: selected app language -> fallback `"en"` -> first non-empty string
+  - Apply `LayoutDirection.Rtl` ONLY inside the notice text container when resolved language is `"ar"`; keep outer app chrome strictly LTR.
+- Format numbers/versions with ASCII digits `0–9` (`Locale.US`).
+- Persist dismissed notice IDs locally ONLY for dismissible `banner` and `dialog` notices. NEVER suppress a `fullscreen_blocking` notice using a dismissed ID.
+- When a notice is disabled, edited, or deleted in OT Admin (`in_app_notices_rev` changes), immediately remove/dismiss/update it in active UI state (even if previously displayed or cached).
+
+5. Active Internet Check (REQUIRED for offline bypass rule):
+- Expose a singleton `isInternetActive: StateFlow<Boolean>` requiring:
+  - OS `NET_CAPABILITY_INTERNET` AND `NET_CAPABILITY_VALIDATED`
+  - Fast HTTPS 204 fallback probe (`generate_204`, `instanceFollowRedirects = false`, `3.5s` timeout) when needed to avoid captive portal / dead Wi-Fi false positives
+  - `1.2s` debounce on `onLost` to prevent flicker
+
+6. Exact Priority & UI Rendering in the Main App (Root Compose Host):
+- **Priority 1 — `fullscreen_blocking` (Mandatory Gate):**
+  - **OFFLINE BYPASS RULE (CRITICAL):** Show ONLY when `isInternetActive == true`. If the user has NO active internet (`isInternetActive == false`), **BYPASS the blocking gate completely** so the user enters and uses the main app normally offline. The instant internet reconnects, trigger a `sync_manifest` check and enforce the gate if still active.
+  - When active and online, render an opaque full-screen root overlay BEFORE the main app content (covering top bars, bottom nav, and all routes).
+  - Non-bypassable: `BackHandler(enabled = true) { /* blocked */ }`, NO Close (`X`), NO `Later`, NO scrim tap dismiss.
+  - Layout: `72.dp` circular icon badge (`Icons.Rounded.Block`), bold headline title, scrollable body, optional primary `https://` CTA button (`48.dp` min height), **`Check Again`** outlined button (`48.dp` min height, triggers immediate `sync_manifest` refresh so disabling the notice in OT Admin unlocks immediately without restart), and a subtle offline-bypass hint note.
+- **Priority 2 — `dialog` (Modal Popup — NOT above hero card):**
+  - Render at most ONE modal dialog at a time (highest severity first: `critical` > `warning` > `info`).
+  - Rounded Material 3 `Dialog` (`extraLarge` / `24.dp`), `60.dp` circular icon badge, bold centered title, scrollable centered body, optional primary `https://` CTA button (`48.dp`), and `Got It` button (`48.dp`) if `dismissible == true`.
+  - If `dismissible == true`: allow close/back/scrim dismiss and save `id` in dismissed IDs.
+  - If `dismissible == false`: set `dismissOnBackPress = false`, `dismissOnClickOutside = false`, and show `Check Again` refresh button instead of `Got It`.
+- **Priority 3 — `banner` (Inline Card):**
+  - Compact inline card at top of Home screen with icon, title, body, optional `https://` CTA (`48.dp` min height), and `X` close button (`48.dp` touch target) if `dismissible == true`.
+
+7. Required Unit Tests & Checks in Main App:
+- `FirestoreRulesContractTest` updated with all 6 doc IDs (including `'sync_manifest'`).
+- `RemoteAppConfigTest` covering:
+  - manifest diffing (0 extra reads when unchanged; selective fetch on enable, disable, edit, delete)
+  - rollback strictly increasing revision token (`!=` equality check)
+  - `!doc.exists()` fallback + TTL stamp + 24h reconciliation
+  - clock skew & corrupt/missing cached JSON re-fetch
+  - `display_mode` parsing + legacy fallback (`dismissible == false -> dialog`, `true -> banner`, `fullscreen_blocking` forces `dismissible = false`)
+  - offline bypass of `fullscreen_blocking` and re-lock on reconnect
+  - `versionCode` + UTC window + Arabic RTL resolution
+- Zero `addSnapshotListener()`, zero `toObject()`, R8-safe manual JSON/Map parsing, verify `:app:testDebugUnitTest`, `compile_applet`, and `:app:verifyReleaseR8Readiness`.

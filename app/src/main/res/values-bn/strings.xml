@@ -1360,6 +1360,10 @@
     <string name="remote_maintenance_local_safe_note">আপনার অফলাইন হিসাব ও লোকাল ডেটা ১০০% নিরাপদ ও ব্যবহারযোগ্য আছে।</string>
     <string name="remote_notice_dismiss_cd">নোটিশ বন্ধ করুন</string>
     <string name="remote_notice_open_link_default">বিস্তারিত দেখুন</string>
+    <string name="remote_notice_check_again_btn">আবার যাচাই করুন</string>
+    <string name="remote_notice_got_it_btn">বুঝেছি</string>
+    <string name="remote_notice_checking_label">যাচাই হচ্ছে…</string>
+    <string name="remote_notice_offline_bypass_hint">টিপস: ইন্টারনেট ছাড়া অফলাইনে আপনার লোকাল হিসাব স্বাভাবিকভাবে ব্যবহার করতে পারবেন।</string>
     <string name="remote_link_open_error_toast">এই ডিভাইসে লিংকটি খোলা যাচ্ছে না।</string>
     <string name="remote_feature_pdf_paused_toast">রক্ষণাবেক্ষণের জন্য পিডিএফ এক্সপোর্ট সাময়িকভাবে বন্ধ আছে। পরে আবার চেষ্টা করুন।</string>
     <string name="remote_feature_piece_paused_toast">নতুন পিস-রেট এন্ট্রি যোগ করা সাময়িকভাবে বন্ধ আছে। আগের সব হিসাব নিরাপদ আছে।</string>

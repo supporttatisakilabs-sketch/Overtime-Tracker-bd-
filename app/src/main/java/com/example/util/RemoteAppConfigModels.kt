@@ -81,13 +81,64 @@ data class RemoteFlagsConfig(
     }
 }
 
+enum class NoticeDisplayMode(val wireValue: String) {
+    BANNER("banner"),
+    DIALOG("dialog"),
+    FULLSCREEN_BLOCKING("fullscreen_blocking");
+
+    companion object {
+        fun resolveDisplayMode(rawMode: String?, rawDismissible: Boolean): NoticeDisplayMode {
+            return when (rawMode?.trim()?.lowercase(Locale.US)) {
+                "fullscreen_blocking" -> FULLSCREEN_BLOCKING
+                "dialog" -> DIALOG
+                "banner" -> BANNER
+                else -> if (!rawDismissible) DIALOG else BANNER
+            }
+        }
+    }
+}
+
+data class SyncManifestConfig(
+    val versionControlRev: Long = 0L,
+    val remoteFlagsRev: Long = 0L,
+    val inAppNoticesRev: Long = 0L,
+    val supportLinksRev: Long = 0L,
+    val domainPresetsRev: Long = 0L,
+    val globalRev: Long = 0L,
+    val updatedAtMs: Long = 0L,
+    val updatedBy: String = ""
+) {
+    fun revForDoc(docId: String): Long = when (docId) {
+        RemoteAppConfigPolicy.DOC_VERSION_CONTROL -> versionControlRev
+        RemoteAppConfigPolicy.DOC_REMOTE_FLAGS -> remoteFlagsRev
+        RemoteAppConfigPolicy.DOC_IN_APP_NOTICES -> inAppNoticesRev
+        RemoteAppConfigPolicy.DOC_SUPPORT_LINKS -> supportLinksRev
+        RemoteAppConfigPolicy.DOC_DOMAIN_PRESETS -> domainPresetsRev
+        else -> 0L
+    }
+
+    fun toJsonString(): String {
+        return JSONObject().apply {
+            put("version_control_rev", versionControlRev)
+            put("remote_flags_rev", remoteFlagsRev)
+            put("in_app_notices_rev", inAppNoticesRev)
+            put("support_links_rev", supportLinksRev)
+            put("domain_presets_rev", domainPresetsRev)
+            put("global_rev", globalRev)
+            put("updated_at_ms", updatedAtMs)
+            put("updated_by", updatedBy)
+        }.toString()
+    }
+}
+
 data class InAppNoticeItem(
     val id: String,
     val severity: String = "info",
+    val displayMode: NoticeDisplayMode = NoticeDisplayMode.BANNER,
     val enabled: Boolean = true,
     val dismissible: Boolean = true,
     val targetMinVersion: Int = 1,
-    val targetMaxVersion: Int = Int.MAX_VALUE,
+    val targetMaxVersion: Int = 999_999,
     val startUtc: String = "",
     val endUtc: String = "",
     val titles: Map<String, String> = emptyMap(),
@@ -95,18 +146,33 @@ data class InAppNoticeItem(
     val ctaLabel: String = "",
     val ctaUrl: String = ""
 ) {
-    fun resolveTitle(langTag: String): String {
-        val tag = LanguageManager.resolveSupportedTag(langTag)
-        val localized = titles[tag]?.trim().orEmpty()
-        if (localized.isNotEmpty()) return localized
-        return titles["en"]?.trim().orEmpty()
+    /**
+     * Enforces non-dismissible behavior for fullscreen blocking notices regardless of
+     * what the raw `dismissible` flag carries.
+     */
+    val effectiveDismissible: Boolean
+        get() = if (displayMode == NoticeDisplayMode.FULLSCREEN_BLOCKING) false else dismissible
+
+    fun resolveTitleWithLang(langTag: String): Pair<String, String> {
+        return resolveLocalizedEntry(titles, langTag)
     }
 
-    fun resolveBody(langTag: String): String {
-        val tag = LanguageManager.resolveSupportedTag(langTag)
-        val localized = bodies[tag]?.trim().orEmpty()
-        if (localized.isNotEmpty()) return localized
-        return bodies["en"]?.trim().orEmpty()
+    fun resolveBodyWithLang(langTag: String): Pair<String, String> {
+        return resolveLocalizedEntry(bodies, langTag)
+    }
+
+    fun resolveTitle(langTag: String): String = resolveTitleWithLang(langTag).second
+
+    fun resolveBody(langTag: String): String = resolveBodyWithLang(langTag).second
+
+    fun resolvedContentLanguage(langTag: String): String {
+        val (titleLang, titleText) = resolveTitleWithLang(langTag)
+        val (bodyLang, bodyText) = resolveBodyWithLang(langTag)
+        return when {
+            titleText.isNotEmpty() -> titleLang
+            bodyText.isNotEmpty() -> bodyLang
+            else -> LanguageManager.resolveSupportedTag(langTag)
+        }
     }
 
     fun safeCtaUrl(): String? = RemoteAppConfigParser.sanitizeHttpsUrl(ctaUrl)
@@ -114,16 +180,82 @@ data class InAppNoticeItem(
     fun isVisibleFor(
         versionCode: Int,
         nowMs: Long,
-        dismissedIds: Set<String>
+        dismissedIds: Set<String>,
+        isInternetActive: Boolean = true
     ): Boolean {
         if (!enabled) return false
-        if (dismissible && id in dismissedIds) return false
+        if (displayMode == NoticeDisplayMode.FULLSCREEN_BLOCKING) {
+            // Mandatory offline bypass: never block offline users.
+            if (!isInternetActive) return false
+            // Fullscreen blocking notices are never suppressed by dismissedIds.
+        } else if (effectiveDismissible && id in dismissedIds) {
+            return false
+        }
         if (versionCode < targetMinVersion || versionCode > targetMaxVersion) return false
         if (!RemoteAppConfigParser.isWithinUtcWindow(nowMs, startUtc, endUtc)) return false
-        return resolveTitle("en").isNotBlank() ||
-            resolveBody("en").isNotBlank() ||
-            titles.values.any { it.isNotBlank() } ||
-            bodies.values.any { it.isNotBlank() }
+        return titles.values.any { it.isNotBlank() } || bodies.values.any { it.isNotBlank() }
+    }
+
+    private fun resolveLocalizedEntry(map: Map<String, String>, langTag: String): Pair<String, String> {
+        val tag = LanguageManager.resolveSupportedTag(langTag)
+        val localized = map[tag]?.trim().orEmpty()
+        if (localized.isNotEmpty()) return tag to localized
+        val english = map["en"]?.trim().orEmpty()
+        if (english.isNotEmpty()) return "en" to english
+        val firstAvailable = map.entries.firstOrNull { it.value.isNotBlank() }
+        return if (firstAvailable != null) {
+            firstAvailable.key to firstAvailable.value.trim()
+        } else {
+            tag to ""
+        }
+    }
+}
+
+data class ResolvedInAppNotices(
+    val blockingNotice: InAppNoticeItem? = null,
+    val dialogNotice: InAppNoticeItem? = null,
+    val bannerNotices: List<InAppNoticeItem> = emptyList()
+)
+
+object NoticePriorityResolver {
+    private fun severityRank(severity: String): Int = when (severity.lowercase(Locale.US)) {
+        "critical" -> 3
+        "warning" -> 2
+        else -> 1
+    }
+
+    fun resolve(
+        notices: List<InAppNoticeItem>,
+        versionCode: Int,
+        nowMs: Long,
+        dismissedIds: Set<String>,
+        isInternetActive: Boolean
+    ): ResolvedInAppNotices {
+        val visible = notices.filter {
+            it.isVisibleFor(
+                versionCode = versionCode,
+                nowMs = nowMs,
+                dismissedIds = dismissedIds,
+                isInternetActive = isInternetActive
+            )
+        }
+        val blockingNotice = visible
+            .filter { it.displayMode == NoticeDisplayMode.FULLSCREEN_BLOCKING }
+            .maxByOrNull { severityRank(it.severity) }
+
+        val dialogNotice = visible
+            .filter { it.displayMode == NoticeDisplayMode.DIALOG }
+            .maxByOrNull { severityRank(it.severity) }
+
+        val bannerNotices = visible
+            .filter { it.displayMode == NoticeDisplayMode.BANNER }
+            .sortedByDescending { severityRank(it.severity) }
+
+        return ResolvedInAppNotices(
+            blockingNotice = blockingNotice,
+            dialogNotice = dialogNotice,
+            bannerNotices = bannerNotices
+        )
     }
 }
 
@@ -137,8 +269,9 @@ data class InAppNoticesConfig(
             val obj = JSONObject().apply {
                 put("id", item.id)
                 put("severity", item.severity)
+                put("display_mode", item.displayMode.wireValue)
                 put("enabled", item.enabled)
-                put("dismissible", item.dismissible)
+                put("dismissible", item.effectiveDismissible)
                 put("target_min_version", item.targetMinVersion)
                 put("target_max_version", item.targetMaxVersion)
                 put("start_utc", item.startUtc)
@@ -244,6 +377,20 @@ object RemoteAppConfigParser {
             else -> default.toLong()
         }
         return raw.coerceIn(min.toLong(), max.toLong()).toInt()
+    }
+
+    private fun readLong(
+        map: Map<String, Any?>,
+        key: String,
+        default: Long = 0L,
+        min: Long = 0L
+    ): Long {
+        val raw = when (val v = map[key]) {
+            is Number -> v.toLong()
+            is String -> v.trim().toLongOrNull() ?: default
+            else -> default
+        }
+        return raw.coerceAtLeast(min)
     }
 
     private fun readString(map: Map<String, Any?>, key: String, default: String = ""): String {
@@ -387,6 +534,9 @@ object RemoteAppConfigParser {
 
                 val rawSeverity = obj.optString("severity", "info").trim().lowercase(Locale.US)
                 val severity = if (rawSeverity in setOf("info", "warning", "critical")) rawSeverity else "info"
+                val rawDismissible = obj.optBoolean("dismissible", true)
+                val rawDisplayMode = obj.optString("display_mode", "")
+                val displayMode = NoticeDisplayMode.resolveDisplayMode(rawDisplayMode, rawDismissible)
 
                 val minVer = obj.optInt("target_min_version", 1).coerceAtLeast(1)
                 val maxVer = obj.optInt("target_max_version", 999_999).let { if (it < minVer) minVer else it }
@@ -398,8 +548,9 @@ object RemoteAppConfigParser {
                     InAppNoticeItem(
                         id = id,
                         severity = severity,
+                        displayMode = displayMode,
                         enabled = obj.optBoolean("enabled", true),
-                        dismissible = obj.optBoolean("dismissible", true),
+                        dismissible = rawDismissible,
                         targetMinVersion = minVer,
                         targetMaxVersion = maxVer,
                         startUtc = stripControlChars(obj.optString("start_utc", "")),
@@ -475,6 +626,28 @@ object RemoteAppConfigParser {
         }
     }
 
+    fun parseSyncManifest(data: Map<String, Any?>): SyncManifestConfig {
+        return SyncManifestConfig(
+            versionControlRev = readLong(data, "version_control_rev", 0L),
+            remoteFlagsRev = readLong(data, "remote_flags_rev", 0L),
+            inAppNoticesRev = readLong(data, "in_app_notices_rev", 0L),
+            supportLinksRev = readLong(data, "support_links_rev", 0L),
+            domainPresetsRev = readLong(data, "domain_presets_rev", 0L),
+            globalRev = readLong(data, "global_rev", 0L),
+            updatedAtMs = readLong(data, "updated_at_ms", 0L),
+            updatedBy = readString(data, "updated_by")
+        )
+    }
+
+    fun parseSyncManifestJson(rawJson: String?): SyncManifestConfig {
+        if (rawJson.isNullOrBlank()) return SyncManifestConfig()
+        return try {
+            parseSyncManifest(jsonObjectToMap(JSONObject(rawJson)))
+        } catch (_: Exception) {
+            SyncManifestConfig()
+        }
+    }
+
     private fun jsonObjectToMap(obj: JSONObject): Map<String, Any?> {
         val map = mutableMapOf<String, Any?>()
         val keys = obj.keys()
@@ -488,8 +661,39 @@ object RemoteAppConfigParser {
 }
 
 object RemoteAppConfigPolicy {
-    const val CACHE_TTL_MS = 4L * 60L * 60L * 1000L // 4 hours ($0 Spark Free Tier)
-    const val FAILURE_BACKOFF_MS = 15L * 60L * 1000L // 15 minutes backoff on outage
+    const val DOC_SYNC_MANIFEST = "sync_manifest"
+    const val DOC_VERSION_CONTROL = "version_control"
+    const val DOC_REMOTE_FLAGS = "remote_flags"
+    const val DOC_IN_APP_NOTICES = "in_app_notices"
+    const val DOC_SUPPORT_LINKS = "support_links"
+    const val DOC_DOMAIN_PRESETS = "domain_presets"
+
+    val CONFIG_CONTENT_DOCS = listOf(
+        DOC_REMOTE_FLAGS,
+        DOC_IN_APP_NOTICES,
+        DOC_SUPPORT_LINKS,
+        DOC_DOMAIN_PRESETS
+    )
+
+    val ALL_MANIFEST_TRACKED_DOCS = listOf(
+        DOC_VERSION_CONTROL,
+        DOC_REMOTE_FLAGS,
+        DOC_IN_APP_NOTICES,
+        DOC_SUPPORT_LINKS,
+        DOC_DOMAIN_PRESETS
+    )
+
+    const val CACHE_TTL_MS = 4L * 60L * 60L * 1000L // Legacy 4-hour full fallback TTL
+    const val FAILURE_BACKOFF_MS = 15L * 60L * 1000L // Legacy 15-minute backoff reference
+    const val FOREGROUND_MANIFEST_TTL_MS = 3L * 60L * 1000L // 3 minutes (Smart Read manifest check)
+    const val DIRECT_FALLBACK_COOLDOWN_MS = 60L * 60L * 1000L // 60 minutes when manifest does not exist
+    const val RECONCILE_INTERVAL_MS = 24L * 60L * 60L * 1000L // 24 hours reconciliation
+    const val CHECK_AGAIN_DEBOUNCE_MS = 3_000L // 3-second manual button debounce
+    val FAILURE_BACKOFF_SCHEDULE_MS = longArrayOf(
+        5L * 60L * 1000L,
+        15L * 60L * 1000L,
+        30L * 60L * 1000L
+    )
     private const val MS_PER_DAY = 24L * 60L * 60L * 1000L
 
     fun shouldFetchRemoteConfig(
@@ -505,6 +709,79 @@ object RemoteAppConfigPolicy {
         if (lastFetchedAtMs <= 0L) return true
         val ageMs = nowMs - lastFetchedAtMs
         return ageMs < 0L || ageMs >= CACHE_TTL_MS
+    }
+
+    fun computeFailureBackoffMs(consecutiveFailures: Int): Long {
+        if (consecutiveFailures <= 0) return 0L
+        val idx = (consecutiveFailures - 1).coerceIn(0, FAILURE_BACKOFF_SCHEDULE_MS.lastIndex)
+        return FAILURE_BACKOFF_SCHEDULE_MS[idx]
+    }
+
+    fun shouldCheckManifest(
+        nowMs: Long,
+        lastManifestCheckMs: Long,
+        lastFailedAtMs: Long,
+        consecutiveFailures: Int,
+        force: Boolean = false
+    ): Boolean {
+        if (force) return true
+        val backoffMs = computeFailureBackoffMs(consecutiveFailures)
+        if (backoffMs > 0L && lastFailedAtMs > 0L) {
+            val failElapsed = nowMs - lastFailedAtMs
+            if (failElapsed in 0L until backoffMs) return false
+        }
+        if (lastManifestCheckMs <= 0L) return true
+        val ageMs = nowMs - lastManifestCheckMs
+        return ageMs < 0L || ageMs >= FOREGROUND_MANIFEST_TTL_MS
+    }
+
+    fun shouldRunDirectFallback(
+        nowMs: Long,
+        lastDirectFallbackMs: Long,
+        force: Boolean = false
+    ): Boolean {
+        if (force) return true
+        if (lastDirectFallbackMs <= 0L) return true
+        val ageMs = nowMs - lastDirectFallbackMs
+        return ageMs < 0L || ageMs >= DIRECT_FALLBACK_COOLDOWN_MS
+    }
+
+    fun shouldForceReconcile(nowMs: Long, lastReconcileMs: Long): Boolean {
+        if (lastReconcileMs <= 0L) return true
+        val ageMs = nowMs - lastReconcileMs
+        return ageMs < 0L || ageMs >= RECONCILE_INTERVAL_MS
+    }
+
+    fun isManualCheckAllowed(nowMs: Long, lastManualCheckMs: Long): Boolean {
+        if (lastManualCheckMs <= 0L) return true
+        val elapsed = nowMs - lastManualCheckMs
+        return elapsed < 0L || elapsed >= CHECK_AGAIN_DEBOUNCE_MS
+    }
+
+    /**
+     * Resolves which documents must be fetched from Firestore using strict inequality
+     * (`remoteRev != cachedRev`) on monotonic Long counters, never timestamps.
+     * Also forces re-fetch if a cached JSON payload is missing/corrupt or 24h reconcile is due.
+     */
+    fun resolveDocsToFetch(
+        remoteManifest: SyncManifestConfig,
+        cachedRevs: Map<String, Long>,
+        jsonValidFlags: Map<String, Boolean>,
+        forceReconcile: Boolean
+    ): Set<String> {
+        val toFetch = linkedSetOf<String>()
+        for (docId in ALL_MANIFEST_TRACKED_DOCS) {
+            val remoteRev = remoteManifest.revForDoc(docId)
+            val cachedRev = cachedRevs[docId]
+            val jsonValid = jsonValidFlags[docId] ?: true
+            when {
+                forceReconcile -> toFetch.add(docId)
+                !jsonValid -> toFetch.add(docId)
+                cachedRev == null -> toFetch.add(docId)
+                remoteRev != cachedRev -> toFetch.add(docId)
+            }
+        }
+        return toFetch
     }
 
     fun isBannerAdAllowed(flags: RemoteFlagsConfig): Boolean {

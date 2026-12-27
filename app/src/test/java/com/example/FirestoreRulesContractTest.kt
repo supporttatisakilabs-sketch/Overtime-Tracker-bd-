@@ -42,13 +42,14 @@ class FirestoreRulesContractTest {
             assertTrue("Missing subcollection $sub", rules.contains("match /$sub/"))
         }
 
-        // All 5 app_config docs readable via get; write/list admin-only; delete forbidden
+        // All 6 app_config docs readable via get; write/list admin-only; delete forbidden
         listOf(
             "'version_control'",
             "'remote_flags'",
             "'in_app_notices'",
             "'support_links'",
-            "'domain_presets'"
+            "'domain_presets'",
+            "'sync_manifest'"
         ).forEach { docId ->
             assertTrue("Missing app_config doc $docId", rules.contains(docId))
         }

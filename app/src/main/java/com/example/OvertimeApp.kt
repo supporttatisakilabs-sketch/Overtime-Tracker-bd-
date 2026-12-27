@@ -85,6 +85,11 @@ class OvertimeApp : Application() {
             Log.w("OvertimeApp", "Remote app config hydration failed: ${e.message}")
         }
         try {
+            com.example.util.NetworkMonitor.startActiveInternetMonitoring(this)
+        } catch (e: Exception) {
+            Log.w("OvertimeApp", "Active internet monitoring start failed: ${e.message}")
+        }
+        try {
             com.example.receiver.TrashAutoDeleteScheduler.scheduleNextAutoDelete(this)
         } catch (e: Exception) {
             Log.w("OvertimeApp", "Trash auto-delete scheduling failed: ${e.message}")

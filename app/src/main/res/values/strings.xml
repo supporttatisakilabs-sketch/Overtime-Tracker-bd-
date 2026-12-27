@@ -1361,6 +1361,10 @@
     <string name="remote_maintenance_local_safe_note">Your offline work and local records remain 100% available.</string>
     <string name="remote_notice_dismiss_cd">Dismiss notice</string>
     <string name="remote_notice_open_link_default">Learn More</string>
+    <string name="remote_notice_check_again_btn">Check Again</string>
+    <string name="remote_notice_got_it_btn">Got It</string>
+    <string name="remote_notice_checking_label">Checking…</string>
+    <string name="remote_notice_offline_bypass_hint">Tip: You can keep using your local records offline without internet.</string>
     <string name="remote_link_open_error_toast">Unable to open link on this device.</string>
     <string name="remote_feature_pdf_paused_toast">PDF export is temporarily paused for maintenance. Please try again later.</string>
     <string name="remote_feature_piece_paused_toast">Adding new piece-rate entries is temporarily paused. Your existing records are safe.</string>

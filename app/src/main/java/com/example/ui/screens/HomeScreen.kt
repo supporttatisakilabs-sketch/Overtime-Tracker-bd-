@@ -71,6 +71,7 @@ import com.example.util.LanguageManager
 import com.example.util.MonthLockPolicy
 import com.example.util.PaydayCountdownCalculator
 import com.example.BuildConfig
+import com.example.util.NoticePriorityResolver
 import com.example.util.PaydayCountdownResult
 import com.example.util.RemoteAppConfigManager
 import com.example.util.ResponsiveUtils
@@ -145,13 +146,13 @@ fun HomeScreen(
     val hasActiveRemoteBanners = remember(remoteFlags, remoteNoticesConfig, dismissedNoticeIds) {
         val nowMs = System.currentTimeMillis()
         remoteFlags.isMaintenanceBannerActive(nowMs) ||
-            remoteNoticesConfig.notices.any {
-                it.isVisibleFor(
-                    versionCode = BuildConfig.VERSION_CODE,
-                    nowMs = nowMs,
-                    dismissedIds = dismissedNoticeIds
-                )
-            }
+            NoticePriorityResolver.resolve(
+                notices = remoteNoticesConfig.notices,
+                versionCode = BuildConfig.VERSION_CODE,
+                nowMs = nowMs,
+                dismissedIds = dismissedNoticeIds,
+                isInternetActive = true
+            ).bannerNotices.isNotEmpty()
     }
 
     var showAdvanceDialog by remember { mutableStateOf(false) }

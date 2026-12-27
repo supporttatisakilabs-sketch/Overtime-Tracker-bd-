@@ -1340,6 +1340,10 @@
     <string name="remote_maintenance_local_safe_note">عملك دون اتصال وسجلاتك المحلية آمنة ومتاحة 100%.</string>
     <string name="remote_notice_dismiss_cd">إغلاق الإشعار</string>
     <string name="remote_notice_open_link_default">اعرف المزيد</string>
+    <string name="remote_notice_check_again_btn">تحقق مرة أخرى</string>
+    <string name="remote_notice_got_it_btn">فهمت</string>
+    <string name="remote_notice_checking_label">جارٍ التحقق…</string>
+    <string name="remote_notice_offline_bypass_hint">ملاحظة: يمكنك متابعة استخدام سجلاتك المحلية دون اتصال بالإنترنت.</string>
     <string name="remote_link_open_error_toast">تعذر فتح الرابط على هذا الجهاز.</string>
     <string name="remote_feature_pdf_paused_toast">تم إيقاف تصدير PDF مؤقتًا للصيانة. يرجى المحاولة لاحقًا.</string>
     <string name="remote_feature_piece_paused_toast">تم إيقاف إضافة سجلات القطعة الجديدة مؤقتًا. سجلاتك الحالية محفوظة بأمان.</string>

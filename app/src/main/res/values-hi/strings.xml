@@ -1340,6 +1340,10 @@
     <string name="remote_maintenance_local_safe_note">आपका ऑफ़लाइन कार्य और लोकल डेटा 100% सुरक्षित व उपलब्ध है।</string>
     <string name="remote_notice_dismiss_cd">सूचना बंद करें</string>
     <string name="remote_notice_open_link_default">और जानें</string>
+    <string name="remote_notice_check_again_btn">फिर से जांचें</string>
+    <string name="remote_notice_got_it_btn">समझ गया</string>
+    <string name="remote_notice_checking_label">जांच हो रही है…</string>
+    <string name="remote_notice_offline_bypass_hint">सुझाव: बिना इंटरनेट ऑफ़लाइन रहकर आप अपने लोकल रिकॉर्ड उपयोग कर सकते हैं।</string>
     <string name="remote_link_open_error_toast">इस डिवाइस पर लिंक नहीं खोला जा सका।</string>
     <string name="remote_feature_pdf_paused_toast">रखरखाव के कारण PDF एक्सपोर्ट अस्थायी रूप से रुका हुआ है। बाद में प्रयास करें।</string>
     <string name="remote_feature_piece_paused_toast">नए पीस-रेट रिकॉर्ड जोड़ना अस्थायी रूप से बंद है। आपके पुराने रिकॉर्ड सुरक्षित हैं।</string>

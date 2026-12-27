@@ -1262,6 +1262,33 @@ class OvertimeViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    /**
+     * Triggered when `app_config/sync_manifest.version_control_rev` changes.
+     * Bypasses the 2-hour cooldown and updates `_appUpdateInfo` only after a confirmed
+     * server read so both upgrades and rollbacks reflect immediately.
+     */
+    suspend fun refreshUpdateCheckFromManifest(): Boolean {
+        val app = getApplication<Application>()
+        if (!com.example.util.AppUpdateChecker.isNetworkAvailable(app)) return false
+        return try {
+            val (serverResponded, update) = com.example.util.AppUpdateChecker.checkUpdateWithServerStatus(
+                context = app,
+                ignoreSnooze = false,
+                forceCheck = true
+            )
+            if (serverResponded) {
+                _appUpdateInfo.value = update
+                _isUpdateCheckSettled.value = true
+            }
+            serverResponded
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w("OvertimeViewModel", "Manifest-triggered update check skipped: ${e.message}")
+            false
+        }
+    }
+
     fun dismissOptionalUpdate() {
         val current = _appUpdateInfo.value ?: return
         if (!current.isForceUpdate) {

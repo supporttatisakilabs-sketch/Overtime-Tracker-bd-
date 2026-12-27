@@ -153,22 +153,34 @@ object AppUpdateChecker {
         context: Context,
         ignoreSnooze: Boolean = false,
         forceCheck: Boolean = false
-    ): AppUpdateInfo? = withContext(Dispatchers.IO) {
+    ): AppUpdateInfo? = checkUpdateWithServerStatus(context, ignoreSnooze, forceCheck).second
+
+    /**
+     * Checks Firebase Firestore for remote version control and reports whether
+     * the server responded (used by manifest-gated sync to avoid advancing
+     * `version_control_rev` on transient cache/timeout fallbacks).
+     */
+    suspend fun checkUpdateWithServerStatus(
+        context: Context,
+        ignoreSnooze: Boolean = false,
+        forceCheck: Boolean = false
+    ): Pair<Boolean, AppUpdateInfo?> = withContext(Dispatchers.IO) {
         // If user is offline, skip check immediately to let app operate normally
         if (!isNetworkAvailable(context)) {
             Log.d(TAG, "Device is offline. Bypassing update check for normal offline usage.")
-            return@withContext null
+            return@withContext false to null
         }
 
         if (!forceCheck && !shouldCheckUpdate(context)) {
             Log.d(TAG, "Update check skipped (checked recently within 2 hours).")
-            return@withContext null
+            return@withContext false to null
         }
 
         if (!isCheckingInProgress.compareAndSet(false, true)) {
-            return@withContext null
+            return@withContext false to null
         }
 
+        var serverResponded = false
         try {
             val db = FirebaseFirestore.getInstance()
             val docRef = db.collection("app_config").document("version_control")
@@ -188,6 +200,7 @@ object AppUpdateChecker {
             }
 
             if (serverDoc != null) {
+                serverResponded = true
                 markUpdateChecked(context)
             }
 
@@ -222,7 +235,7 @@ object AppUpdateChecker {
                 if (isMandatory || isOptional) {
                     if (isOptional && !ignoreSnooze && isOptionalUpdateSnoozed(context, latestVersionCode)) {
                         Log.d(TAG, "Optional update for version $latestVersionCode is snoozed. Skipping.")
-                        return@withContext null
+                        return@withContext serverResponded to null
                     }
 
                     val titles = mutableMapOf<String, String>()
@@ -240,7 +253,7 @@ object AppUpdateChecker {
                     val updateUrl = doc.getString("update_url") ?: ""
                     val playStoreUrl = doc.getString("play_store_url") ?: ""
 
-                    return@withContext AppUpdateInfo(
+                    return@withContext serverResponded to AppUpdateInfo(
                         isForceUpdate = isMandatory,
                         minVersionCode = minVersionCode,
                         latestVersionCode = latestVersionCode,
@@ -253,10 +266,10 @@ object AppUpdateChecker {
                     )
                 }
             }
-            null
+            serverResponded to null
         } catch (e: Exception) {
             Log.w(TAG, "Failed to check update from Firestore: ${e.message}")
-            null
+            false to null
         } finally {
             isCheckingInProgress.set(false)
         }

@@ -11,34 +11,54 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import org.json.JSONObject
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
 
 /**
- * Spark $0 Free Tier remote configuration manager for OT Admin ↔ Main App integration.
+ * Spark $0 Free Tier Smart-Read remote configuration manager for OT Admin ↔ Main App.
  *
  * Guarantees:
- * - ZERO realtime Firestore snapshot listeners.
- * - Strictly 4-hour TTL cache + 15-minute failure backoff + single in-flight lock.
- * - Non-blocking SharedPreferences hydration on cold start (zero network on splash).
- * - Silent graceful fallback to last cache or safe defaults on offline/timeout/PERMISSION_DENIED.
+ * - ZERO realtime Firestore listeners.
+ * - Manifest-gated reads via `app_config/sync_manifest` (1 read per 3-minute foreground TTL).
+ * - Strict inequality (`!=`) on monotonic Long revision counters (never timestamp diffs).
+ * - Lazy `!doc.exists()` fallback with 60-minute cooldown when manifest is absent.
+ * - 24-hour full reconciliation + automatic re-fetch of corrupt/missing cached JSON.
+ * - Exponential failure backoff: 5 → 15 → 30 min (reset on success).
+ * - Single in-flight lock + 3-second manual "Check Again" debounce.
+ * - Per-doc rev token saved ONLY AFTER that specific doc succeeds & serializes.
  */
 object RemoteAppConfigManager {
     private const val TAG = "RemoteAppConfig"
     private const val PREFS_NAME = "remote_app_config_cache"
     private const val COLLECTION_APP_CONFIG = "app_config"
-    private const val DOC_REMOTE_FLAGS = "remote_flags"
-    private const val DOC_IN_APP_NOTICES = "in_app_notices"
-    private const val DOC_SUPPORT_LINKS = "support_links"
-    private const val DOC_DOMAIN_PRESETS = "domain_presets"
+    private const val DOC_SYNC_MANIFEST = RemoteAppConfigPolicy.DOC_SYNC_MANIFEST
+    private const val DOC_VERSION_CONTROL = RemoteAppConfigPolicy.DOC_VERSION_CONTROL
+    private const val DOC_REMOTE_FLAGS = RemoteAppConfigPolicy.DOC_REMOTE_FLAGS
+    private const val DOC_IN_APP_NOTICES = RemoteAppConfigPolicy.DOC_IN_APP_NOTICES
+    private const val DOC_SUPPORT_LINKS = RemoteAppConfigPolicy.DOC_SUPPORT_LINKS
+    private const val DOC_DOMAIN_PRESETS = RemoteAppConfigPolicy.DOC_DOMAIN_PRESETS
 
     private const val KEY_CACHE_VERSION = "cache_version"
-    private const val CURRENT_CACHE_VERSION = 1
+    private const val CURRENT_CACHE_VERSION = 2
+
+    private const val KEY_SYNC_MANIFEST_JSON = "sync_manifest_json"
     private const val KEY_REMOTE_FLAGS_JSON = "remote_flags_json"
     private const val KEY_IN_APP_NOTICES_JSON = "in_app_notices_json"
     private const val KEY_SUPPORT_LINKS_JSON = "support_links_json"
     private const val KEY_DOMAIN_PRESETS_JSON = "domain_presets_json"
-    private const val KEY_LAST_FETCHED_AT_MS = "last_fetched_at_ms"
+
+    private const val KEY_REV_VERSION_CONTROL = "rev_version_control"
+    private const val KEY_REV_REMOTE_FLAGS = "rev_remote_flags"
+    private const val KEY_REV_IN_APP_NOTICES = "rev_in_app_notices"
+    private const val KEY_REV_SUPPORT_LINKS = "rev_support_links"
+    private const val KEY_REV_DOMAIN_PRESETS = "rev_domain_presets"
+
+    private const val KEY_LAST_MANIFEST_CHECK_MS = "last_manifest_check_ms"
+    private const val KEY_LAST_DIRECT_FALLBACK_MS = "last_direct_fallback_ms"
+    private const val KEY_LAST_RECONCILE_MS = "last_reconcile_ms"
     private const val KEY_LAST_FAILED_AT_MS = "last_failed_at_ms"
+    private const val KEY_CONSECUTIVE_FAILURES = "consecutive_failures"
     private const val KEY_DISMISSED_NOTICE_IDS = "dismissed_notice_ids"
     private const val KEY_INTERSTITIAL_DAY_KEY = "interstitial_day_key"
     private const val KEY_INTERSTITIAL_DAY_COUNT = "interstitial_day_count"
@@ -46,6 +66,7 @@ object RemoteAppConfigManager {
 
     private val isHydrated = AtomicBoolean(false)
     private val isRefreshInFlight = AtomicBoolean(false)
+    private val lastManualCheckAtMs = AtomicLong(0L)
 
     private val _remoteFlags = MutableStateFlow(RemoteFlagsConfig())
     val remoteFlags: StateFlow<RemoteFlagsConfig> = _remoteFlags.asStateFlow()
@@ -59,137 +80,302 @@ object RemoteAppConfigManager {
     private val _domainPresets = MutableStateFlow(DomainPresetsConfig())
     val domainPresets: StateFlow<DomainPresetsConfig> = _domainPresets.asStateFlow()
 
+    private val _syncManifest = MutableStateFlow(SyncManifestConfig())
+    val syncManifest: StateFlow<SyncManifestConfig> = _syncManifest.asStateFlow()
+
     private val _dismissedNoticeIds = MutableStateFlow<Set<String>>(emptySet())
     val dismissedNoticeIds: StateFlow<Set<String>> = _dismissedNoticeIds.asStateFlow()
+
+    private val _isChecking = MutableStateFlow(false)
+    val isChecking: StateFlow<Boolean> = _isChecking.asStateFlow()
 
     @Volatile
     private var cachedFirstInstallTimeMs: Long = -1L
 
     /**
      * Loads cached remote config synchronously from SharedPreferences (<1ms, zero network).
-     * Safe to invoke from Application.onCreate().
+     * Migrates v1 caches gracefully while preserving dismissed notice IDs and ad counters.
      */
     fun hydrate(context: Context) {
         if (!isHydrated.compareAndSet(false, true)) return
         try {
             val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             val cacheVersion = prefs.getInt(KEY_CACHE_VERSION, 0)
-            if (cacheVersion != CURRENT_CACHE_VERSION) {
+            if (cacheVersion < CURRENT_CACHE_VERSION) {
                 prefs.edit().putInt(KEY_CACHE_VERSION, CURRENT_CACHE_VERSION).apply()
-            } else {
-                _remoteFlags.value = RemoteAppConfigParser.parseRemoteFlagsJson(prefs.getString(KEY_REMOTE_FLAGS_JSON, null))
-                _inAppNotices.value = RemoteAppConfigParser.parseInAppNoticesJson(prefs.getString(KEY_IN_APP_NOTICES_JSON, null))
-                _supportLinks.value = RemoteAppConfigParser.parseSupportLinksJson(prefs.getString(KEY_SUPPORT_LINKS_JSON, null))
-                _domainPresets.value = RemoteAppConfigParser.parseDomainPresetsJson(prefs.getString(KEY_DOMAIN_PRESETS_JSON, null))
-                _dismissedNoticeIds.value = prefs.getStringSet(KEY_DISMISSED_NOTICE_IDS, emptySet())?.toSet().orEmpty()
             }
+            _remoteFlags.value = RemoteAppConfigParser.parseRemoteFlagsJson(prefs.getString(KEY_REMOTE_FLAGS_JSON, null))
+            _inAppNotices.value = RemoteAppConfigParser.parseInAppNoticesJson(prefs.getString(KEY_IN_APP_NOTICES_JSON, null))
+            _supportLinks.value = RemoteAppConfigParser.parseSupportLinksJson(prefs.getString(KEY_SUPPORT_LINKS_JSON, null))
+            _domainPresets.value = RemoteAppConfigParser.parseDomainPresetsJson(prefs.getString(KEY_DOMAIN_PRESETS_JSON, null))
+            _syncManifest.value = RemoteAppConfigParser.parseSyncManifestJson(prefs.getString(KEY_SYNC_MANIFEST_JSON, null))
+            _dismissedNoticeIds.value = prefs.getStringSet(KEY_DISMISSED_NOTICE_IDS, emptySet())?.toSet().orEmpty()
         } catch (e: Exception) {
             Log.w(TAG, "Failed to hydrate cached remote config: ${e.message}")
         }
     }
 
     /**
-     * One-shot Firestore `.get(Source.SERVER)` fetch gated by 4-hour TTL and 15-minute backoff.
-     * Never throws; silently preserves last cache or safe defaults.
+     * One-shot manifest-gated Firestore `.get(Source.SERVER)` refresh.
+     *
+     * @param force True when invoked by the user tapping "Check Again" (applies 3s debounce
+     *              and re-probes active internet).
+     * @param triggerVersionCheck Optional callback invoked when `version_control_rev` changes;
+     *                            must return true ONLY when a server read succeeded.
      */
-    suspend fun refreshIfDue(context: Context, force: Boolean = false) {
+    suspend fun refreshIfDue(
+        context: Context,
+        force: Boolean = false,
+        triggerVersionCheck: (suspend () -> Boolean)? = null
+    ) {
         val appContext = context.applicationContext
         hydrate(appContext)
         if (!NetworkMonitor.hasAnyInternetConnection(appContext)) return
 
-        val prefs = appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val nowMs = System.currentTimeMillis()
-        val lastFetched = prefs.getLong(KEY_LAST_FETCHED_AT_MS, 0L)
-        val lastFailed = prefs.getLong(KEY_LAST_FAILED_AT_MS, 0L)
+        if (force) {
+            val prevManual = lastManualCheckAtMs.get()
+            if (!RemoteAppConfigPolicy.isManualCheckAllowed(nowMs, prevManual)) {
+                return
+            }
+            lastManualCheckAtMs.set(nowMs)
+        }
 
-        if (!RemoteAppConfigPolicy.shouldFetchRemoteConfig(nowMs, lastFetched, lastFailed, force)) {
+        val prefs = appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val lastManifestCheck = prefs.getLong(KEY_LAST_MANIFEST_CHECK_MS, 0L)
+        val lastFailed = prefs.getLong(KEY_LAST_FAILED_AT_MS, 0L)
+        val consecutiveFailures = prefs.getInt(KEY_CONSECUTIVE_FAILURES, 0)
+
+        if (!RemoteAppConfigPolicy.shouldCheckManifest(
+                nowMs = nowMs,
+                lastManifestCheckMs = lastManifestCheck,
+                lastFailedAtMs = lastFailed,
+                consecutiveFailures = consecutiveFailures,
+                force = force
+            )
+        ) {
             return
         }
         if (!isRefreshInFlight.compareAndSet(false, true)) return
+        _isChecking.value = true
 
         withContext(Dispatchers.IO) {
             try {
+                if (force) {
+                    val active = NetworkMonitor.probeActiveInternetNow(appContext)
+                    if (!active) {
+                        return@withContext
+                    }
+                }
+
                 val db = try {
                     FirebaseFirestore.getInstance()
                 } catch (e: Exception) {
                     Log.w(TAG, "Firestore unavailable for remote config: ${e.message}")
-                    prefs.edit().putLong(KEY_LAST_FAILED_AT_MS, System.currentTimeMillis()).apply()
+                    recordFailure(prefs)
                     return@withContext
                 }
 
-                var anyServerSuccess = false
-                val editor = prefs.edit().putInt(KEY_CACHE_VERSION, CURRENT_CACHE_VERSION)
+                val manifestSnap = fetchDocSafely(db, DOC_SYNC_MANIFEST)
+                if (!manifestSnap.first) {
+                    recordFailure(prefs)
+                    return@withContext
+                }
 
-                // 1. remote_flags
-                val flagsSnap = fetchDocSafely(db, DOC_REMOTE_FLAGS)
-                if (flagsSnap.first) {
-                    anyServerSuccess = true
-                    val data = flagsSnap.second
-                    if (data != null) {
-                        val parsed = RemoteAppConfigParser.parseRemoteFlags(data)
-                        _remoteFlags.value = parsed
-                        editor.putString(KEY_REMOTE_FLAGS_JSON, parsed.toJsonString())
-                        if (!RemoteAppConfigPolicy.canShowInterstitial(parsed, getFirstInstallTimeMs(appContext), System.currentTimeMillis(), getDailyInterstitialCount(appContext))) {
-                            GeneralInterstitialAdManager.clearCachedAdOnRemoteDisable()
+                val editor = prefs.edit().putInt(KEY_CACHE_VERSION, CURRENT_CACHE_VERSION)
+                val checkFinishedAt = System.currentTimeMillis()
+
+                // Case A: sync_manifest does not exist yet (OT Admin hasn't published once)
+                val manifestData = manifestSnap.second
+                if (manifestData == null) {
+                    val lastDirect = prefs.getLong(KEY_LAST_DIRECT_FALLBACK_MS, 0L)
+                    if (RemoteAppConfigPolicy.shouldRunDirectFallback(checkFinishedAt, lastDirect, force)) {
+                        var anyDirectSuccess = false
+                        for (docId in RemoteAppConfigPolicy.CONFIG_CONTENT_DOCS) {
+                            if (fetchAndPersistContentDoc(db, appContext, editor, docId, revToPersist = null)) {
+                                anyDirectSuccess = true
+                            }
+                        }
+                        if (anyDirectSuccess) {
+                            editor.putLong(KEY_LAST_DIRECT_FALLBACK_MS, checkFinishedAt)
                         }
                     }
+                    editor
+                        .putLong(KEY_LAST_MANIFEST_CHECK_MS, checkFinishedAt)
+                        .putLong(KEY_LAST_FAILED_AT_MS, 0L)
+                        .putInt(KEY_CONSECUTIVE_FAILURES, 0)
+                        .apply()
+                    return@withContext
                 }
 
-                // 2. in_app_notices
-                val noticesSnap = fetchDocSafely(db, DOC_IN_APP_NOTICES)
-                if (noticesSnap.first) {
-                    anyServerSuccess = true
-                    val data = noticesSnap.second
-                    if (data != null) {
-                        val parsed = RemoteAppConfigParser.parseInAppNotices(data)
-                        _inAppNotices.value = parsed
-                        editor.putString(KEY_IN_APP_NOTICES_JSON, parsed.toJsonString())
-                    }
-                }
+                // Case B: sync_manifest exists -> strict inequality diffing on Long rev tokens
+                val remoteManifest = RemoteAppConfigParser.parseSyncManifest(manifestData)
+                _syncManifest.value = remoteManifest
+                editor.putString(KEY_SYNC_MANIFEST_JSON, remoteManifest.toJsonString())
 
-                // 3. support_links
-                val linksSnap = fetchDocSafely(db, DOC_SUPPORT_LINKS)
-                if (linksSnap.first) {
-                    anyServerSuccess = true
-                    val data = linksSnap.second
-                    if (data != null) {
-                        val parsed = RemoteAppConfigParser.parseSupportLinks(data)
-                        _supportLinks.value = parsed
-                        editor.putString(KEY_SUPPORT_LINKS_JSON, parsed.toJsonString())
-                    }
-                }
+                val cachedRevs = readCachedRevs(prefs)
+                val jsonValidFlags = mapOf(
+                    DOC_VERSION_CONTROL to true,
+                    DOC_REMOTE_FLAGS to isValidJsonObject(prefs.getString(KEY_REMOTE_FLAGS_JSON, null)),
+                    DOC_IN_APP_NOTICES to isValidJsonObject(prefs.getString(KEY_IN_APP_NOTICES_JSON, null)),
+                    DOC_SUPPORT_LINKS to isValidJsonObject(prefs.getString(KEY_SUPPORT_LINKS_JSON, null)),
+                    DOC_DOMAIN_PRESETS to isValidJsonObject(prefs.getString(KEY_DOMAIN_PRESETS_JSON, null))
+                )
+                val lastReconcile = prefs.getLong(KEY_LAST_RECONCILE_MS, 0L)
+                val forceReconcile = RemoteAppConfigPolicy.shouldForceReconcile(checkFinishedAt, lastReconcile)
 
-                // 4. domain_presets
-                val presetsSnap = fetchDocSafely(db, DOC_DOMAIN_PRESETS)
-                if (presetsSnap.first) {
-                    anyServerSuccess = true
-                    val data = presetsSnap.second
-                    if (data != null) {
-                        val parsed = RemoteAppConfigParser.parseDomainPresets(data)
-                        _domainPresets.value = parsed
-                        editor.putString(KEY_DOMAIN_PRESETS_JSON, parsed.toJsonString())
+                val docsToFetch = RemoteAppConfigPolicy.resolveDocsToFetch(
+                    remoteManifest = remoteManifest,
+                    cachedRevs = cachedRevs,
+                    jsonValidFlags = jsonValidFlags,
+                    forceReconcile = forceReconcile
+                )
+
+                var allRequestedSucceeded = true
+                for (docId in docsToFetch) {
+                    val targetRev = remoteManifest.revForDoc(docId)
+                    if (docId == DOC_VERSION_CONTROL) {
+                        val versionOk = try {
+                            if (triggerVersionCheck != null) {
+                                triggerVersionCheck()
+                            } else {
+                                AppUpdateChecker.checkUpdateWithServerStatus(
+                                    context = appContext,
+                                    ignoreSnooze = false,
+                                    forceCheck = true
+                                ).first
+                            }
+                        } catch (e: Exception) {
+                            Log.w(TAG, "version_control refresh failed: ${e.message}")
+                            false
+                        }
+                        if (versionOk) {
+                            editor.putLong(KEY_REV_VERSION_CONTROL, targetRev)
+                        } else {
+                            allRequestedSucceeded = false
+                        }
+                    } else {
+                        val ok = fetchAndPersistContentDoc(db, appContext, editor, docId, revToPersist = targetRev)
+                        if (!ok) allRequestedSucceeded = false
                     }
                 }
 
                 val finishedAt = System.currentTimeMillis()
-                if (anyServerSuccess) {
-                    // Mark TTL even when docs do not exist yet so missing docs don't spam Firestore
-                    editor.putLong(KEY_LAST_FETCHED_AT_MS, finishedAt)
-                    editor.putLong(KEY_LAST_FAILED_AT_MS, 0L)
-                } else {
-                    editor.putLong(KEY_LAST_FAILED_AT_MS, finishedAt)
+                if (forceReconcile && allRequestedSucceeded) {
+                    editor.putLong(KEY_LAST_RECONCILE_MS, finishedAt)
                 }
-                editor.apply()
+                editor
+                    .putLong(KEY_LAST_MANIFEST_CHECK_MS, finishedAt)
+                    .putLong(KEY_LAST_FAILED_AT_MS, 0L)
+                    .putInt(KEY_CONSECUTIVE_FAILURES, 0)
+                    .apply()
             } catch (e: Exception) {
                 Log.w(TAG, "Remote config refresh skipped safely: ${e.message}")
                 try {
-                    prefs.edit().putLong(KEY_LAST_FAILED_AT_MS, System.currentTimeMillis()).apply()
+                    recordFailure(prefs)
                 } catch (_: Exception) {
                     // Ignore storage error
                 }
             } finally {
+                _isChecking.value = false
                 isRefreshInFlight.set(false)
             }
+        }
+    }
+
+    private suspend fun fetchAndPersistContentDoc(
+        db: FirebaseFirestore,
+        appContext: Context,
+        editor: android.content.SharedPreferences.Editor,
+        docId: String,
+        revToPersist: Long?
+    ): Boolean {
+        val snap = fetchDocSafely(db, docId)
+        if (!snap.first) return false
+        val data = snap.second
+        try {
+            if (data != null) {
+                when (docId) {
+                    DOC_REMOTE_FLAGS -> {
+                        val parsed = RemoteAppConfigParser.parseRemoteFlags(data)
+                        val serialized = parsed.toJsonString()
+                        _remoteFlags.value = parsed
+                        editor.putString(KEY_REMOTE_FLAGS_JSON, serialized)
+                        if (!RemoteAppConfigPolicy.canShowInterstitial(
+                                parsed,
+                                getFirstInstallTimeMs(appContext),
+                                System.currentTimeMillis(),
+                                getDailyInterstitialCount(appContext)
+                            )
+                        ) {
+                            GeneralInterstitialAdManager.clearCachedAdOnRemoteDisable()
+                        }
+                    }
+                    DOC_IN_APP_NOTICES -> {
+                        val parsed = RemoteAppConfigParser.parseInAppNotices(data)
+                        val serialized = parsed.toJsonString()
+                        _inAppNotices.value = parsed
+                        editor.putString(KEY_IN_APP_NOTICES_JSON, serialized)
+                    }
+                    DOC_SUPPORT_LINKS -> {
+                        val parsed = RemoteAppConfigParser.parseSupportLinks(data)
+                        val serialized = parsed.toJsonString()
+                        _supportLinks.value = parsed
+                        editor.putString(KEY_SUPPORT_LINKS_JSON, serialized)
+                    }
+                    DOC_DOMAIN_PRESETS -> {
+                        val parsed = RemoteAppConfigParser.parseDomainPresets(data)
+                        val serialized = parsed.toJsonString()
+                        _domainPresets.value = parsed
+                        editor.putString(KEY_DOMAIN_PRESETS_JSON, serialized)
+                    }
+                }
+            }
+            if (revToPersist != null) {
+                editor.putLong(revPrefKeyFor(docId), revToPersist)
+            }
+            return true
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed persisting app_config/$docId: ${e.message}")
+            return false
+        }
+    }
+
+    private fun readCachedRevs(prefs: android.content.SharedPreferences): Map<String, Long> {
+        val out = mutableMapOf<String, Long>()
+        for (docId in RemoteAppConfigPolicy.ALL_MANIFEST_TRACKED_DOCS) {
+            val key = revPrefKeyFor(docId)
+            if (prefs.contains(key)) {
+                out[docId] = prefs.getLong(key, -1L)
+            }
+        }
+        return out
+    }
+
+    private fun revPrefKeyFor(docId: String): String = when (docId) {
+        DOC_VERSION_CONTROL -> KEY_REV_VERSION_CONTROL
+        DOC_REMOTE_FLAGS -> KEY_REV_REMOTE_FLAGS
+        DOC_IN_APP_NOTICES -> KEY_REV_IN_APP_NOTICES
+        DOC_SUPPORT_LINKS -> KEY_REV_SUPPORT_LINKS
+        DOC_DOMAIN_PRESETS -> KEY_REV_DOMAIN_PRESETS
+        else -> "rev_$docId"
+    }
+
+    private fun recordFailure(prefs: android.content.SharedPreferences) {
+        val nextFailures = (prefs.getInt(KEY_CONSECUTIVE_FAILURES, 0) + 1).coerceAtMost(10)
+        prefs.edit()
+            .putLong(KEY_LAST_FAILED_AT_MS, System.currentTimeMillis())
+            .putInt(KEY_CONSECUTIVE_FAILURES, nextFailures)
+            .apply()
+    }
+
+    internal fun isValidJsonObject(raw: String?): Boolean {
+        if (raw.isNullOrBlank()) return false
+        return try {
+            JSONObject(raw)
+            true
+        } catch (_: Exception) {
+            false
         }
     }
 
