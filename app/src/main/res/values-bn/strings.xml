@@ -1379,4 +1379,9 @@
     <string name="support_faq_title">সহায়তা ও প্রশ্নোত্তর (FAQ)</string>
     <string name="support_faq_sub">সাধারণ প্রশ্ন ও উত্তর</string>
     <string name="support_email_title">ইমেইল সাপোর্ট</string>
+
+    <!-- Masking & Temporary Reveal -->
+    <string name="mask_reveal_cd">৩ সেকেন্ডের জন্য লুকানো মান দেখুন</string>
+    <string name="mask_hide_cd_fmt">এখনই লুকান (%1$s সেকেন্ড বাকি)</string>
+    <string name="mask_hidden_value_cd">লুকানো মান। দেখতে চোখের আইকনে ট্যাপ করুন।</string>
 </resources>

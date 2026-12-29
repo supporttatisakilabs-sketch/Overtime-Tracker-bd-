@@ -1359,4 +1359,9 @@
     <string name="support_faq_title">المساعدة والأسئلة الشائعة</string>
     <string name="support_faq_sub">الأسئلة الشائعة وإجاباتها</string>
     <string name="support_email_title">الدعم عبر البريد الإلكتروني</string>
+
+    <!-- Masking & Temporary Reveal -->
+    <string name="mask_reveal_cd">إظهار القيم المخفية لمدة 3 ثوانٍ</string>
+    <string name="mask_hide_cd_fmt">إخفاء القيم الآن (%1$s ث متبقية)</string>
+    <string name="mask_hidden_value_cd">قيمة مخفية. اضغط على أيقونة العين للعرض.</string>
 </resources>

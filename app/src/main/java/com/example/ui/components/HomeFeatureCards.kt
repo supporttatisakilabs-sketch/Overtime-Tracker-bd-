@@ -88,6 +88,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
 import com.example.data.model.PersonalExpenseRecord
 import com.example.ui.screens.ProfessionalDatePickerField
@@ -102,6 +103,9 @@ import com.example.util.LaborLawCalculator
 import com.example.util.LanguageManager
 import com.example.util.LeaveBalanceAndHolidayCalculator
 import com.example.util.LeaveCategory
+import com.example.util.MaskCardState
+import com.example.util.MaskRevealController
+import com.example.util.MaskedCardKey
 import com.example.util.PaydayCountdownResult
 import com.example.util.PaydayDisplayMode
 import com.example.util.ResponsiveUtils
@@ -540,9 +544,16 @@ private fun PaydayDisplayModeOptionCard(
 fun AnnualLeaveBalanceCard(
     balance: AnnualLeaveBalanceSummary,
     isBnDigits: Boolean,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    maskController: MaskRevealController? = null
 ) {
     val spacing = ResponsiveUtils.rememberAppSpacing()
+    val effectiveMaskController = maskController ?: rememberMaskRevealController()
+    val maskStates by effectiveMaskController.states.collectAsStateWithLifecycle()
+    val maskState = maskStates[MaskedCardKey.LEAVE_BALANCE] ?: MaskCardState()
+    val isRevealed = maskState.isRevealed
+    val maskShort = stringResource(R.string.mask_short_placeholder)
+
     val formattedYear = remember(balance.year, isBnDigits) {
         if (isBnDigits) LaborLawCalculator.toBengaliDigits(balance.year) else balance.year
     }
@@ -587,19 +598,42 @@ fun AnnualLeaveBalanceCard(
                     )
                 }
 
-                val earnedRemStr = LaborLawCalculator.formatNumber(balance.earnedRemaining.toDouble(), isBnDigits, 0)
-                Surface(
-                    shape = RoundedCornerShape(spacing.badgeRadius),
-                    color = SuccessGreen.copy(alpha = 0.14f)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
-                    AutoFitSingleLineText(
-                        text = "${stringResource(R.string.leave_earned_label)}: $earnedRemStr",
-                        style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                        fontWeight = FontWeight.Bold,
-                        color = SuccessGreen,
-                        maxFontSize = 11.sp,
-                        minFontSize = 8.5.sp,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                    val earnedRemStr = LaborLawCalculator.formatNumber(balance.earnedRemaining.toDouble(), isBnDigits, 0)
+                    Surface(
+                        shape = RoundedCornerShape(spacing.badgeRadius),
+                        color = if (isRevealed) {
+                            SuccessGreen.copy(alpha = 0.14f)
+                        } else {
+                            MaterialTheme.colorScheme.surfaceVariant
+                        },
+                        modifier = Modifier.maskedAccessibility(isRevealed)
+                    ) {
+                        MaskedTextTransition(
+                            isRevealed = isRevealed,
+                            maskedText = "${stringResource(R.string.leave_earned_label)}: $maskShort",
+                            revealedText = "${stringResource(R.string.leave_earned_label)}: $earnedRemStr"
+                        ) { text, revealed ->
+                            AutoFitSingleLineText(
+                                text = text,
+                                style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                                fontWeight = FontWeight.Bold,
+                                color = if (revealed) SuccessGreen else MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxFontSize = 11.sp,
+                                minFontSize = 8.5.sp,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                            )
+                        }
+                    }
+
+                    MaskRevealEyeButton(
+                        state = maskState,
+                        isBnDigits = isBnDigits,
+                        onToggle = { effectiveMaskController.onToggle(MaskedCardKey.LEAVE_BALANCE) },
+                        testTag = "leave_balance_mask_toggle"
                     )
                 }
             }
@@ -615,6 +649,7 @@ fun AnnualLeaveBalanceCard(
                     remaining = balance.casualRemaining,
                     accentColor = NightBlue,
                     isBnDigits = isBnDigits,
+                    isMasked = !isRevealed,
                     modifier = Modifier.weight(1f)
                 )
                 LeaveQuotaMiniTile(
@@ -624,26 +659,37 @@ fun AnnualLeaveBalanceCard(
                     remaining = balance.sickRemaining,
                     accentColor = WarningOrange,
                     isBnDigits = isBnDigits,
+                    isMasked = !isRevealed,
                     modifier = Modifier.weight(1f)
                 )
             }
 
             if (balance.maternityUsed > 0) {
-                val matStr = LaborLawCalculator.formatNumber(balance.maternityUsed.toDouble(), isBnDigits, 0)
+                val matStr = if (isRevealed) {
+                    LaborLawCalculator.formatNumber(balance.maternityUsed.toDouble(), isBnDigits, 0)
+                } else {
+                    maskShort
+                }
                 Text(
                     text = stringResource(R.string.leave_maternity_days_fmt, matStr),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary,
-                    fontWeight = FontWeight.SemiBold
+                    style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                    color = if (isRevealed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.maskedAccessibility(isRevealed)
                 )
             }
 
             if (balance.unspecifiedUsed > 0) {
-                val unspecStr = LaborLawCalculator.formatNumber(balance.unspecifiedUsed.toDouble(), isBnDigits, 0)
+                val unspecStr = if (isRevealed) {
+                    LaborLawCalculator.formatNumber(balance.unspecifiedUsed.toDouble(), isBnDigits, 0)
+                } else {
+                    maskShort
+                }
                 Text(
                     text = stringResource(R.string.leave_legacy_unspecified_fmt, unspecStr),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.maskedAccessibility(isRevealed)
                 )
             }
         }
@@ -658,13 +704,19 @@ private fun LeaveQuotaMiniTile(
     remaining: Int,
     accentColor: Color,
     isBnDigits: Boolean,
+    isMasked: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val spacing = ResponsiveUtils.rememberAppSpacing()
-    val usedStr = LaborLawCalculator.formatNumber(used.toDouble(), isBnDigits, 0)
-    val limitStr = LaborLawCalculator.formatNumber(limit.toDouble(), isBnDigits, 0)
-    val remStr = LaborLawCalculator.formatNumber(remaining.toDouble(), isBnDigits, 0)
-    val progress = if (limit > 0) (used.toFloat() / limit.toFloat()).coerceIn(0f, 1f) else 0f
+    val maskShort = stringResource(R.string.mask_short_placeholder)
+    val usedStr = if (isMasked) maskShort else LaborLawCalculator.formatNumber(used.toDouble(), isBnDigits, 0)
+    val limitStr = if (isMasked) maskShort else LaborLawCalculator.formatNumber(limit.toDouble(), isBnDigits, 0)
+    val remStr = if (isMasked) maskShort else LaborLawCalculator.formatNumber(remaining.toDouble(), isBnDigits, 0)
+    val progress = when {
+        isMasked -> 0f
+        limit > 0 -> (used.toFloat() / limit.toFloat()).coerceIn(0f, 1f)
+        else -> 0f
+    }
 
     Surface(
         shape = RoundedCornerShape(spacing.subCardRadius),
@@ -689,11 +741,21 @@ private fun LeaveQuotaMiniTile(
                     .fillMaxWidth()
                     .height(6.dp)
                     .clip(RoundedCornerShape(3.dp)),
-                color = if (remaining == 0) MaterialTheme.colorScheme.error else accentColor,
-                trackColor = accentColor.copy(alpha = 0.16f)
+                color = when {
+                    isMasked -> MaterialTheme.colorScheme.surfaceVariant
+                    remaining == 0 -> MaterialTheme.colorScheme.error
+                    else -> accentColor
+                },
+                trackColor = if (isMasked) {
+                    MaterialTheme.colorScheme.surfaceVariant
+                } else {
+                    accentColor.copy(alpha = 0.16f)
+                }
             )
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .maskedAccessibility(!isMasked),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -710,7 +772,11 @@ private fun LeaveQuotaMiniTile(
                     fontWeight = FontWeight.Bold,
                     maxFontSize = 10.5.sp,
                     minFontSize = 8.sp,
-                    color = if (remaining == 0) MaterialTheme.colorScheme.error else accentColor
+                    color = when {
+                        isMasked -> MaterialTheme.colorScheme.onSurfaceVariant
+                        remaining == 0 -> MaterialTheme.colorScheme.error
+                        else -> accentColor
+                    }
                 )
             }
         }
@@ -724,9 +790,16 @@ fun PersonalExpenseSummaryCard(
     onAddClick: () -> Unit,
     onEditClick: (PersonalExpenseRecord) -> Unit,
     onDeleteClick: (PersonalExpenseRecord) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    maskController: MaskRevealController? = null
 ) {
     val spacing = ResponsiveUtils.rememberAppSpacing()
+    val effectiveMaskController = maskController ?: rememberMaskRevealController()
+    val maskStates by effectiveMaskController.states.collectAsStateWithLifecycle()
+    val maskState = maskStates[MaskedCardKey.PERSONAL_EXPENSE] ?: MaskCardState()
+    val isRevealed = maskState.isRevealed
+    val maskedCurrency = stringResource(R.string.mask_currency_placeholder)
+
     val expenseBreakdown = remember(expenses) {
         com.example.util.calculation.CalculationEngine.calculatePersonalExpenseBreakdown(expenses)
     }
@@ -783,10 +856,21 @@ fun PersonalExpenseSummaryCard(
                     }
                 }
 
-                FilledTonalAddButton(
-                    label = stringResource(R.string.personal_expense_add_btn),
-                    onClick = onAddClick
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    MaskRevealEyeButton(
+                        state = maskState,
+                        isBnDigits = isBnDigits,
+                        onToggle = { effectiveMaskController.onToggle(MaskedCardKey.PERSONAL_EXPENSE) },
+                        testTag = "personal_expense_mask_toggle"
+                    )
+                    FilledTonalAddButton(
+                        label = stringResource(R.string.personal_expense_add_btn),
+                        onClick = onAddClick
+                    )
+                }
             }
 
             // Summary KPI pills
@@ -796,19 +880,25 @@ fun PersonalExpenseSummaryCard(
             ) {
                 ExpenseKpiPill(
                     label = stringResource(R.string.expense_cat_remittance),
-                    value = LaborLawCalculator.formatCurrency(remittanceTotal, isBnDigits),
+                    revealedValue = LaborLawCalculator.formatCurrency(remittanceTotal, isBnDigits),
+                    maskedValue = maskedCurrency,
+                    isRevealed = isRevealed,
                     color = NightBlue,
                     modifier = Modifier.weight(1f)
                 )
                 ExpenseKpiPill(
                     label = stringResource(R.string.expense_cat_savings),
-                    value = LaborLawCalculator.formatCurrency(savingsTotal, isBnDigits),
+                    revealedValue = LaborLawCalculator.formatCurrency(savingsTotal, isBnDigits),
+                    maskedValue = maskedCurrency,
+                    isRevealed = isRevealed,
                     color = SuccessGreen,
                     modifier = Modifier.weight(1f)
                 )
                 ExpenseKpiPill(
                     label = stringResource(R.string.personal_expense_total_fmt, "").replace(":", "").trim(),
-                    value = LaborLawCalculator.formatCurrency(totalAmount, isBnDigits),
+                    revealedValue = LaborLawCalculator.formatCurrency(totalAmount, isBnDigits),
+                    maskedValue = maskedCurrency,
+                    isRevealed = isRevealed,
                     color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.weight(1f)
                 )
@@ -876,12 +966,21 @@ fun PersonalExpenseSummaryCard(
 
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     AutoFitSingleLineText(
-                                        text = LaborLawCalculator.formatCurrency(item.amount, isBnDigits),
+                                        text = if (isRevealed) {
+                                            LaborLawCalculator.formatCurrency(item.amount, isBnDigits)
+                                        } else {
+                                            maskedCurrency
+                                        },
                                         style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
                                         fontWeight = FontWeight.Bold,
-                                        color = if (catOption == PersonalExpenseCategoryOption.SAVINGS) SuccessGreen else MaterialTheme.colorScheme.primary,
+                                        color = when {
+                                            !isRevealed -> MaterialTheme.colorScheme.onSurfaceVariant
+                                            catOption == PersonalExpenseCategoryOption.SAVINGS -> SuccessGreen
+                                            else -> MaterialTheme.colorScheme.primary
+                                        },
                                         maxFontSize = 13.5.sp,
-                                        minFontSize = 10.sp
+                                        minFontSize = 10.sp,
+                                        modifier = Modifier.maskedAccessibility(isRevealed)
                                     )
                                     IconButton(
                                         onClick = { onDeleteClick(item) },
@@ -944,7 +1043,9 @@ private fun FilledTonalAddButton(
 @Composable
 private fun ExpenseKpiPill(
     label: String,
-    value: String,
+    revealedValue: String,
+    maskedValue: String,
+    isRevealed: Boolean,
     color: Color,
     modifier: Modifier = Modifier
 ) {
@@ -964,13 +1065,21 @@ private fun ExpenseKpiPill(
                 minFontSize = 7.5.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            AutoFitSingleLineText(
-                text = value,
-                fontWeight = FontWeight.Bold,
-                maxFontSize = 13.5.sp,
-                minFontSize = 9.sp,
-                color = color
-            )
+            MaskedTextTransition(
+                isRevealed = isRevealed,
+                maskedText = maskedValue,
+                revealedText = revealedValue,
+                modifier = Modifier.maskedAccessibility(isRevealed)
+            ) { text, revealed ->
+                AutoFitSingleLineText(
+                    text = text,
+                    style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                    fontWeight = FontWeight.Bold,
+                    maxFontSize = 13.5.sp,
+                    minFontSize = 9.sp,
+                    color = if (revealed) color else MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
     }
 }

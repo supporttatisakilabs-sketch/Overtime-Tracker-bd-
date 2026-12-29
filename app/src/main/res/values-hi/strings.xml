@@ -1359,4 +1359,9 @@
     <string name="support_faq_title">सहायता और FAQ</string>
     <string name="support_faq_sub">सामान्य प्रश्न और उत्तर</string>
     <string name="support_email_title">ईमेल सहायता</string>
+
+    <!-- Masking & Temporary Reveal -->
+    <string name="mask_reveal_cd">3 सेकंड के लिए छिपे हुए मान दिखाएं</string>
+    <string name="mask_hide_cd_fmt">अभी छिपाएं (%1$s सेकंड शेष)</string>
+    <string name="mask_hidden_value_cd">छिपा हुआ मान। देखने के लिए आँख के आइकन पर टैप करें।</string>
 </resources>

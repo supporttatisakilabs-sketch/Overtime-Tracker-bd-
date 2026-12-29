@@ -58,6 +58,7 @@ import com.example.ui.components.PaydayPickerDialog
 import com.example.ui.components.PersonalExpenseEntrySheet
 import com.example.ui.components.PersonalExpenseSummaryCard
 import com.example.ui.components.RemoteNoticesStack
+import com.example.ui.components.rememberMaskRevealController
 import com.example.ui.theme.NightBlue
 import com.example.ui.theme.SuccessGreen
 import com.example.ui.theme.WarningOrange
@@ -140,6 +141,7 @@ fun HomeScreen(
     val showPersonalExpenseCard by AppCustomizeManager.showPersonalExpenseCardFlow.collectAsStateWithLifecycle(
         initialValue = initialShowPersonalExpense
     )
+    val maskRevealController = rememberMaskRevealController()
     val remoteFlags by RemoteAppConfigManager.remoteFlags.collectAsStateWithLifecycle()
     val remoteNoticesConfig by RemoteAppConfigManager.inAppNotices.collectAsStateWithLifecycle()
     val dismissedNoticeIds by RemoteAppConfigManager.dismissedNoticeIds.collectAsStateWithLifecycle()
@@ -1838,6 +1840,7 @@ fun HomeScreen(
                         summary = annualEarnedLeave,
                         isBnDigits = isBnDigits,
                         cardTestTag = "earned_leave_compact_card_home",
+                        maskController = maskRevealController,
                         onOpenServiceBenefit = onOpenServiceBenefit
                     )
                 }
@@ -1848,7 +1851,8 @@ fun HomeScreen(
                 item(key = "home_annual_leave_balance_card") {
                     AnnualLeaveBalanceCard(
                         balance = annualLeaveBalance,
-                        isBnDigits = isBnDigits
+                        isBnDigits = isBnDigits,
+                        maskController = maskRevealController
                     )
                 }
             }
@@ -2097,7 +2101,8 @@ fun HomeScreen(
                         },
                         onDeleteClick = { item ->
                             personalExpenseToDelete = item
-                        }
+                        },
+                        maskController = maskRevealController
                     )
                 }
             }

@@ -1380,4 +1380,12 @@
     <string name="support_faq_title">Help &amp; FAQ</string>
     <string name="support_faq_sub">Common questions &amp; answers</string>
     <string name="support_email_title">Email Support</string>
+
+    <!-- Masking & Temporary Reveal -->
+    <string name="mask_reveal_cd">Show hidden values for 3 seconds</string>
+    <string name="mask_hide_cd_fmt">Hide values now (%1$s s left)</string>
+    <string name="mask_hidden_value_cd">Hidden value. Tap the eye icon to view.</string>
+    <string name="mask_short_placeholder" translatable="false">••</string>
+    <string name="mask_medium_placeholder" translatable="false">•••</string>
+    <string name="mask_currency_placeholder" translatable="false">৳ ••••</string>
 </resources>

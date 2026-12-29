@@ -1359,4 +1359,9 @@
     <string name="support_faq_title">உதவி &amp; FAQ</string>
     <string name="support_faq_sub">பொதுவான கேள்விகள் மற்றும் பதில்கள்</string>
     <string name="support_email_title">மின்னஞ்சல் உதவி</string>
+
+    <!-- Masking & Temporary Reveal -->
+    <string name="mask_reveal_cd">மறைந்த மதிப்புகளை 3 விநாடிகளுக்குக் காட்டு</string>
+    <string name="mask_hide_cd_fmt">இப்போதே மறை (%1$s விநாடி மீதம்)</string>
+    <string name="mask_hidden_value_cd">மறைந்த மதிப்பு. காண கண் ஐகானைத் தட்டவும்.</string>
 </resources>
