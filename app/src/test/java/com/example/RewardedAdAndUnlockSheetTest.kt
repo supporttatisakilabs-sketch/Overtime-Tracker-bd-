@@ -144,10 +144,10 @@ class RewardedAdAndUnlockSheetTest {
             "Defaults to disabled",
             RemoteAppConfigPolicy.canShowRewardedAd(RemoteFlagsConfig(), installTime, afterGrace)
         )
-        val enabled = RemoteFlagsConfig(adsEnabled = true, rewardedAdsEnabled = true, newUserAdGraceDays = 2)
+        val enabled = RemoteFlagsConfig(adsEnabled = true, rewardedAdsEnabled = true, newUserAdGraceDays = 3)
         assertTrue(RemoteAppConfigPolicy.canShowRewardedAd(enabled, installTime, afterGrace))
-        assertFalse(
-            "New-user grace period must block rewarded gate",
+        assertTrue(
+            "Opt-in Rewarded remains allowed during Interstitial-only new-user grace period",
             RemoteAppConfigPolicy.canShowRewardedAd(enabled, installTime, installTime + 86_400_000L)
         )
         assertFalse(

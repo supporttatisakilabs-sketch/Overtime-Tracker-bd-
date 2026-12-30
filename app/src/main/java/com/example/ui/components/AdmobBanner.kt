@@ -1,12 +1,5 @@
 package com.example.ui.components
 
-import android.content.Context
-import android.net.ConnectivityManager
-import android.net.Network
-import android.net.NetworkCapabilities
-import android.os.Handler
-import android.os.Looper
-import android.util.Log
 import android.view.ViewGroup
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,6 +22,9 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.OvertimeApp
+import com.example.util.AdOrchestrator
+import com.example.util.NetworkMonitor
+import com.example.util.UmpConsentManager
 import com.google.android.gms.ads.AdListener
 import com.google.android.gms.ads.AdRequest
 import com.google.android.gms.ads.AdSize
@@ -36,20 +32,16 @@ import com.google.android.gms.ads.AdView
 import com.google.android.gms.ads.LoadAdError
 import kotlinx.coroutines.delay
 
-private fun checkNetworkAvailable(context: Context): Boolean {
-    val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return false
-    val network = cm.activeNetwork ?: return false
-    val caps = cm.getNetworkCapabilities(network) ?: return false
-    return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
-}
-
 /**
  * AdMob Persistent Anchored Adaptive Banner Composable.
  * Features:
  * 1. Exact pixel-matched Anchored Adaptive Banner sizing + requestLayout() on load so Compose
  *    never clips or measures 0px during async WebView inflation.
- * 2. Waits for app readiness, MobileAds initialization, non-occluded banner space, and connectivity.
- * 3. Exponential backoff (15s -> 30s -> 60s, max 3 retries) on transient errors only; avoids NO_FILL spam.
+ * 2. Gated behind Google UMP consent (`UmpConsentManager.canRequestAds`), MobileAds initialization,
+ *    non-occluded banner space, and shared `NetworkMonitor.observeIsOnline`.
+ * 3. Automatically pauses when occluded by dialogs/sheets/IME, when a UMP form is open,
+ *    when a full-screen Interstitial/Rewarded ad is active, or when the Activity pauses.
+ * 4. Exponential backoff (15s -> 30s -> 60s, max 3 retries) on transient errors only; avoids NO_FILL spam.
  */
 @Composable
 fun AdmobBanner(
@@ -66,8 +58,18 @@ fun AdmobBanner(
     val configuration = LocalConfiguration.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val density = LocalDensity.current
-    val isBannerVisible = canLoadAd && !isOccluded
+
     val isMobileAdsInitialized by OvertimeApp.isMobileAdsInitialized.collectAsStateWithLifecycle()
+    val canRequestAds by UmpConsentManager.canRequestAds.collectAsStateWithLifecycle()
+    val isUmpFormShowing by UmpConsentManager.isConsentFormShowing.collectAsStateWithLifecycle()
+    val isFullScreenAdShowing by AdOrchestrator.isFullScreenAdShowing.collectAsStateWithLifecycle()
+    val isOnline by remember(context) {
+        NetworkMonitor.observeIsOnline(context)
+    }.collectAsStateWithLifecycle(initialValue = NetworkMonitor.hasAnyInternetConnection(context))
+
+    val effectiveCanLoad = canLoadAd && canRequestAds
+    val effectiveOccluded = isOccluded || isUmpFormShowing || isFullScreenAdShowing
+    val isBannerVisible = effectiveCanLoad && !effectiveOccluded
 
     val screenWidthDp = configuration.screenWidthDp.coerceAtLeast(320)
     val adSize = remember(screenWidthDp) {
@@ -90,60 +92,24 @@ fun AdmobBanner(
     var failedRetryCount by remember(screenWidthDp) { mutableIntStateOf(0) }
     var pendingRetryAttempt by remember(screenWidthDp) { mutableIntStateOf(0) }
     var adViewRef by remember(screenWidthDp) { mutableStateOf<AdView?>(null) }
-    var isOnline by remember { mutableStateOf(checkNetworkAvailable(context)) }
     var isLifecycleResumed by remember {
         mutableStateOf(lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))
     }
     val latestIsBannerVisible by rememberUpdatedState(isBannerVisible)
 
-    DisposableEffect(context) {
-        val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
-        val mainHandler = Handler(Looper.getMainLooper())
-        val callback = object : ConnectivityManager.NetworkCallback() {
-            override fun onAvailable(network: Network) {
-                mainHandler.post { isOnline = true }
-            }
-
-            override fun onLost(network: Network) {
-                mainHandler.post { isOnline = checkNetworkAvailable(context) }
-            }
-
-            override fun onCapabilitiesChanged(network: Network, networkCapabilities: NetworkCapabilities) {
-                val hasInternet = networkCapabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
-                mainHandler.post { isOnline = hasInternet }
-            }
-        }
-        val registered = try {
-            cm?.registerDefaultNetworkCallback(callback)
-            cm != null
-        } catch (e: Exception) {
-            Log.w("AdmobBanner", "Failed to register network callback: ${e.message}")
-            false
-        }
-        onDispose {
-            if (registered) {
-                try {
-                    cm?.unregisterNetworkCallback(callback)
-                } catch (e: Exception) {
-                    Log.w("AdmobBanner", "Failed to unregister network callback: ${e.message}")
-                }
-            }
-        }
-    }
-
-    // Initial ad request: only fire once main app UI is ready, SDK is initialized, banner is visible, and online
-    LaunchedEffect(adViewRef, isMobileAdsInitialized, isBannerVisible, isOnline, canLoadAd, isLifecycleResumed) {
+    // Initial ad request: only fire once UI is ready, UMP consent permits ads, SDK initialized, visible & online
+    LaunchedEffect(adViewRef, isMobileAdsInitialized, isBannerVisible, isOnline, effectiveCanLoad, isLifecycleResumed) {
         val adView = adViewRef ?: return@LaunchedEffect
-        if (!hasRequestedAd && canLoadAd && isMobileAdsInitialized && isBannerVisible && isOnline && isLifecycleResumed) {
+        if (!hasRequestedAd && effectiveCanLoad && isMobileAdsInitialized && isBannerVisible && isOnline && isLifecycleResumed) {
             hasRequestedAd = true
             adView.loadAd(AdRequest.Builder().build())
         }
     }
 
     // Rate-limited exponential backoff retry for transient network/internal errors only
-    LaunchedEffect(adViewRef, pendingRetryAttempt, isMobileAdsInitialized, isBannerVisible, isOnline, canLoadAd, isLifecycleResumed) {
+    LaunchedEffect(adViewRef, pendingRetryAttempt, isMobileAdsInitialized, isBannerVisible, isOnline, effectiveCanLoad, isLifecycleResumed) {
         val adView = adViewRef ?: return@LaunchedEffect
-        if (pendingRetryAttempt > 0 && canLoadAd && isMobileAdsInitialized && isBannerVisible && isOnline && isLifecycleResumed) {
+        if (pendingRetryAttempt > 0 && effectiveCanLoad && isMobileAdsInitialized && isBannerVisible && isOnline && isLifecycleResumed) {
             val backoffMs = when (pendingRetryAttempt) {
                 1 -> 15_000L
                 2 -> 30_000L
@@ -155,7 +121,7 @@ fun AdmobBanner(
         }
     }
 
-    // Pause banner timers/refresh only when actually occluded by IME/bottom-covering modals or backgrounded
+    // Pause banner timers/refresh whenever occluded, consent form opens, full-screen ad shows, or backgrounded
     LaunchedEffect(adViewRef, isBannerVisible, isLifecycleResumed) {
         val adView = adViewRef ?: return@LaunchedEffect
         if (isBannerVisible && isLifecycleResumed) {
@@ -196,6 +162,9 @@ fun AdmobBanner(
             }
         }
     }
+
+    // Hide container cleanly if consent is denied/withdrawn so no empty ad slot reserves screen height
+    if (!canRequestAds) return
 
     Surface(
         modifier = modifier

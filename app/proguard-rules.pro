@@ -82,6 +82,23 @@
     public *;
 }
 
+# Google User Messaging Platform (UMP) SDK — GDPR/EEA/UK Consent callbacks
+-keepclassmembers class * implements com.google.android.ump.ConsentInformation$OnConsentInfoUpdateSuccessListener {
+    public *;
+}
+-keepclassmembers class * implements com.google.android.ump.ConsentInformation$OnConsentInfoUpdateFailureListener {
+    public *;
+}
+-keepclassmembers class * implements com.google.android.ump.ConsentForm$OnConsentFormDismissedListener {
+    public *;
+}
+-keepclassmembers class * implements com.google.android.ump.UserMessagingPlatform$OnConsentFormLoadSuccessListener {
+    public *;
+}
+-keepclassmembers class * implements com.google.android.ump.UserMessagingPlatform$OnConsentFormLoadFailureListener {
+    public *;
+}
+
 # Jetpack Credential Manager & Google Identity Services
 # Retained conservatively to avoid OEM / older Play Services reflective instantiation failures under R8 Full Mode.
 -keep class androidx.credentials.CredentialManager { public *; }

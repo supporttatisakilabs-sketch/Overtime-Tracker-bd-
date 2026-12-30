@@ -1,0 +1,345 @@
+package com.example
+
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
+import com.example.util.AdClock
+import com.example.util.AdFormat
+import com.example.util.AdOrchestrator
+import com.example.util.AdOrchestratorPolicy
+import com.example.util.AdOrchestratorSnapshot
+import com.example.util.AdOrchestratorStore
+import com.example.util.InterstitialGateResult
+import com.example.util.RemoteFlagsConfig
+import com.example.util.UmpConsentManager
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+class AdOrchestratorAndUmpTest {
+
+    private class MutableAdClock(
+        var wall: Long,
+        var elapsed: Long
+    ) : AdClock {
+        override fun wallTimeMs(): Long = wall
+        override fun elapsedRealtimeMs(): Long = elapsed
+    }
+
+    @After
+    fun tearDown() {
+        AdOrchestrator.releaseFullScreenLock(AdFormat.INTERSTITIAL)
+        AdOrchestrator.releaseFullScreenLock(AdFormat.REWARDED)
+        UmpConsentManager.setStateForTest(canRequestAds = false, privacyOptionsRequired = false)
+    }
+
+    @Test
+    fun internationalDefaults_andSafeRemoteClamping() {
+        val defaults = RemoteFlagsConfig()
+        assertEquals(3, defaults.newUserAdGraceDays)
+        assertEquals(180, defaults.interstitialCooldownSec)
+        assertEquals(4, defaults.maxInterstitialsPerDay)
+        assertEquals(2, defaults.maxInterstitialsPerSession)
+        assertEquals(90, defaults.coldStartWarmupSec)
+        assertEquals(30, defaults.rewardedShieldMinutes)
+
+        assertEquals(120_000L, AdOrchestratorPolicy.resolveEffectiveCooldownMs(0))
+        assertEquals(120_000L, AdOrchestratorPolicy.resolveEffectiveCooldownMs(60))
+        assertEquals(180_000L, AdOrchestratorPolicy.resolveEffectiveCooldownMs(180))
+        assertEquals(3_600_000L, AdOrchestratorPolicy.resolveEffectiveCooldownMs(9_999))
+        assertEquals(10, AdOrchestratorPolicy.resolveEffectiveDailyCap(99))
+        assertEquals(0, AdOrchestratorPolicy.resolveEffectiveDailyCap(0))
+        assertEquals(5, AdOrchestratorPolicy.resolveEffectiveSessionCap(99))
+    }
+
+    @Test
+    fun interstitialGate_enforcesConsentGraceWarmupShieldCooldownSessionAndDailyCaps() {
+        val dayMs = 86_400_000L
+        val installWall = 1_700_000_000_000L
+        val nowWall = installWall + 5L * dayMs
+        val nowElapsed = 600_000L
+        val flags = RemoteFlagsConfig(adsEnabled = true, interstitialEnabled = true)
+        val baseSnap = AdOrchestratorSnapshot(
+            sessionStartWallMs = nowWall - 120_000L,
+            sessionStartElapsedMs = nowElapsed - 120_000L
+        )
+
+        // 1. Consent blocked
+        assertEquals(
+            InterstitialGateResult.BlockedConsent,
+            AdOrchestratorPolicy.evaluateInterstitial(
+                canRequestAds = false,
+                flags = flags,
+                firstInstallTimeMs = installWall,
+                snapshot = baseSnap,
+                activeFormat = null,
+                nowWallMs = nowWall,
+                nowElapsedMs = nowElapsed
+            )
+        )
+
+        // 2. Kill switch
+        assertEquals(
+            InterstitialGateResult.BlockedRemoteDisabled,
+            AdOrchestratorPolicy.evaluateInterstitial(
+                canRequestAds = true,
+                flags = flags.copy(adCrisisKillSwitch = true),
+                firstInstallTimeMs = installWall,
+                snapshot = baseSnap,
+                activeFormat = null,
+                nowWallMs = nowWall,
+                nowElapsedMs = nowElapsed
+            )
+        )
+
+        // 3. Cross-format mutex active
+        assertEquals(
+            InterstitialGateResult.BlockedAnotherFormatActive,
+            AdOrchestratorPolicy.evaluateInterstitial(
+                canRequestAds = true,
+                flags = flags,
+                firstInstallTimeMs = installWall,
+                snapshot = baseSnap,
+                activeFormat = AdFormat.REWARDED,
+                nowWallMs = nowWall,
+                nowElapsedMs = nowElapsed
+            )
+        )
+
+        // 4. 3-day new-user grace period
+        assertEquals(
+            InterstitialGateResult.BlockedNewUserGrace,
+            AdOrchestratorPolicy.evaluateInterstitial(
+                canRequestAds = true,
+                flags = flags,
+                firstInstallTimeMs = nowWall - 2L * dayMs,
+                snapshot = baseSnap,
+                activeFormat = null,
+                nowWallMs = nowWall,
+                nowElapsedMs = nowElapsed
+            )
+        )
+
+        // 5. 30-min Rewarded -> Interstitial Shield
+        assertEquals(
+            InterstitialGateResult.BlockedRewardedShield,
+            AdOrchestratorPolicy.evaluateInterstitial(
+                canRequestAds = true,
+                flags = flags,
+                firstInstallTimeMs = installWall,
+                snapshot = baseSnap.copy(
+                    rewardedShieldUntilWallMs = nowWall + 600_000L,
+                    rewardedShieldUntilElapsedMs = nowElapsed + 600_000L
+                ),
+                activeFormat = null,
+                nowWallMs = nowWall,
+                nowElapsedMs = nowElapsed
+            )
+        )
+
+        // 6. 90-second cold-start warmup
+        assertEquals(
+            InterstitialGateResult.BlockedColdStartWarmup,
+            AdOrchestratorPolicy.evaluateInterstitial(
+                canRequestAds = true,
+                flags = flags,
+                firstInstallTimeMs = installWall,
+                snapshot = AdOrchestratorSnapshot(
+                    sessionStartWallMs = nowWall - 30_000L,
+                    sessionStartElapsedMs = nowElapsed - 30_000L
+                ),
+                activeFormat = null,
+                nowWallMs = nowWall,
+                nowElapsedMs = nowElapsed
+            )
+        )
+
+        // 7. 180-second persistent global cooldown
+        assertEquals(
+            InterstitialGateResult.BlockedCooldown,
+            AdOrchestratorPolicy.evaluateInterstitial(
+                canRequestAds = true,
+                flags = flags,
+                firstInstallTimeMs = installWall,
+                snapshot = baseSnap.copy(
+                    lastFullScreenShownWallMs = nowWall - 90_000L,
+                    lastFullScreenShownElapsedMs = nowElapsed - 90_000L
+                ),
+                activeFormat = null,
+                nowWallMs = nowWall,
+                nowElapsedMs = nowElapsed
+            )
+        )
+
+        // 8. 2-per-session cap
+        assertEquals(
+            InterstitialGateResult.BlockedSessionCap,
+            AdOrchestratorPolicy.evaluateInterstitial(
+                canRequestAds = true,
+                flags = flags,
+                firstInstallTimeMs = installWall,
+                snapshot = baseSnap.copy(sessionInterstitialCount = 2),
+                activeFormat = null,
+                nowWallMs = nowWall,
+                nowElapsedMs = nowElapsed
+            )
+        )
+
+        // 9. 4-per-day cap
+        assertEquals(
+            InterstitialGateResult.BlockedDailyCap,
+            AdOrchestratorPolicy.evaluateInterstitial(
+                canRequestAds = true,
+                flags = flags,
+                firstInstallTimeMs = installWall,
+                snapshot = baseSnap.copy(
+                    dailyKey = com.example.util.RemoteAppConfigPolicy.localDateKey(nowWall),
+                    dailyInterstitialCount = 4
+                ),
+                activeFormat = null,
+                nowWallMs = nowWall,
+                nowElapsedMs = nowElapsed
+            )
+        )
+
+        // 10. All gates clear -> Allowed
+        assertEquals(
+            InterstitialGateResult.Allowed,
+            AdOrchestratorPolicy.evaluateInterstitial(
+                canRequestAds = true,
+                flags = flags,
+                firstInstallTimeMs = installWall,
+                snapshot = baseSnap.copy(
+                    lastFullScreenShownWallMs = nowWall - 200_000L,
+                    lastFullScreenShownElapsedMs = nowElapsed - 200_000L
+                ),
+                activeFormat = null,
+                nowWallMs = nowWall,
+                nowElapsedMs = nowElapsed
+            )
+        )
+    }
+
+    @Test
+    fun persistentStore_survivesRebootAndResetsSessionAfterIdle() {
+        val ctx = ApplicationProvider.getApplicationContext<Context>()
+        val prefs = ctx.getSharedPreferences("test_ad_orchestrator_reboot", Context.MODE_PRIVATE)
+        prefs.edit().clear().commit()
+
+        val clock = MutableAdClock(wall = 1_750_000_000_000L, elapsed = 500_000L)
+        val store = AdOrchestratorStore(prefs, clock)
+        store.onForeground()
+        store.recordInterstitialShown()
+
+        // Simulate phone reboot: elapsedRealtime resets to 10_000L while wall moves +60s
+        clock.wall += 60_000L
+        clock.elapsed = 10_000L
+        val restartedStore = AdOrchestratorStore(prefs, clock)
+        val snapAfterReboot = restartedStore.readSnapshot()
+        assertEquals(1, snapAfterReboot.dailyInterstitialCount)
+        assertEquals(1, snapAfterReboot.sessionInterstitialCount)
+        assertFalse(
+            "60s after reboot must still be blocked by 180s cooldown",
+            AdOrchestratorPolicy.hasWindowElapsed(
+                anchorWallMs = snapAfterReboot.lastFullScreenShownWallMs,
+                anchorElapsedMs = snapAfterReboot.lastFullScreenShownElapsedMs,
+                nowWallMs = clock.wall,
+                nowElapsedMs = clock.elapsed,
+                windowMs = 180_000L
+            )
+        )
+
+        // Move past 180s cooldown
+        clock.wall += 130_000L
+        clock.elapsed += 130_000L
+        assertTrue(
+            "190s after reboot must clear 180s cooldown",
+            AdOrchestratorPolicy.hasWindowElapsed(
+                anchorWallMs = snapAfterReboot.lastFullScreenShownWallMs,
+                anchorElapsedMs = snapAfterReboot.lastFullScreenShownElapsedMs,
+                nowWallMs = clock.wall,
+                nowElapsedMs = clock.elapsed,
+                windowMs = 180_000L
+            )
+        )
+
+        // Background for 31 minutes -> fresh session resets session count, preserves daily count
+        restartedStore.onBackground()
+        clock.wall += 31L * 60_000L
+        clock.elapsed += 31L * 60_000L
+        restartedStore.onForeground()
+        val snapNewSession = restartedStore.readSnapshot()
+        assertEquals(0, snapNewSession.sessionInterstitialCount)
+        assertEquals(1, snapNewSession.dailyInterstitialCount)
+    }
+
+    @Test
+    fun persistentStore_exponentialBackoffAndRewardedShield() {
+        val ctx = ApplicationProvider.getApplicationContext<Context>()
+        val prefs = ctx.getSharedPreferences("test_ad_orchestrator_backoff", Context.MODE_PRIVATE)
+        prefs.edit().clear().commit()
+
+        val clock = MutableAdClock(wall = 1_750_000_000_000L, elapsed = 100_000L)
+        val store = AdOrchestratorStore(prefs, clock)
+
+        // Fail 1 -> 15s backoff
+        store.recordLoadFailure(AdFormat.INTERSTITIAL)
+        assertTrue(
+            AdOrchestratorPolicy.isPreloadInBackoff(AdFormat.INTERSTITIAL, store.readSnapshot(), clock.wall, clock.elapsed)
+        )
+        assertEquals(15_000L, AdOrchestratorPolicy.computeBackoffMs(1))
+        assertEquals(60_000L, AdOrchestratorPolicy.computeBackoffMs(2))
+        assertEquals(300_000L, AdOrchestratorPolicy.computeBackoffMs(3))
+        assertEquals(900_000L, AdOrchestratorPolicy.computeBackoffMs(4))
+        assertEquals(900_000L, AdOrchestratorPolicy.computeBackoffMs(9))
+
+        // Success clears backoff immediately
+        store.recordLoadSuccess(AdFormat.INTERSTITIAL)
+        assertFalse(
+            AdOrchestratorPolicy.isPreloadInBackoff(AdFormat.INTERSTITIAL, store.readSnapshot(), clock.wall, clock.elapsed)
+        )
+
+        // Rewarded completion sets 30-min shield
+        store.recordRewardedCompleted(30L * 60_000L)
+        val remAfter10m = AdOrchestratorPolicy.computeRemainingMs(
+            expiresAtWallMs = store.readSnapshot().rewardedShieldUntilWallMs,
+            expiresAtElapsedMs = store.readSnapshot().rewardedShieldUntilElapsedMs,
+            nowWallMs = clock.wall + 10L * 60_000L,
+            nowElapsedMs = clock.elapsed + 10L * 60_000L,
+            maxBoundMs = 30L * 60_000L
+        )
+        assertEquals(20L * 60_000L, remAfter10m)
+
+        // Backward clock jump never locks forever
+        val remSkew = AdOrchestratorPolicy.computeRemainingMs(
+            expiresAtWallMs = store.readSnapshot().rewardedShieldUntilWallMs,
+            expiresAtElapsedMs = 0L,
+            nowWallMs = clock.wall - 86_400_000L,
+            nowElapsedMs = 1_000L,
+            maxBoundMs = 30L * 60_000L
+        )
+        assertEquals(0L, remSkew)
+    }
+
+    @Test
+    fun crossFormatMutex_preventsOverlappingFullScreenAds() {
+        assertNull(AdOrchestrator.currentActiveFormat())
+        assertTrue(AdOrchestrator.tryAcquireFullScreenLock(AdFormat.REWARDED))
+        assertTrue(AdOrchestrator.isFullScreenAdShowing.value)
+        assertFalse(AdOrchestrator.tryAcquireFullScreenLock(AdFormat.INTERSTITIAL))
+        // Interstitial cannot release Rewarded lock
+        AdOrchestrator.releaseFullScreenLock(AdFormat.INTERSTITIAL)
+        assertEquals(AdFormat.REWARDED, AdOrchestrator.currentActiveFormat())
+        // Rewarded releases cleanly
+        AdOrchestrator.releaseFullScreenLock(AdFormat.REWARDED)
+        assertNull(AdOrchestrator.currentActiveFormat())
+        assertFalse(AdOrchestrator.isFullScreenAdShowing.value)
+    }
+}

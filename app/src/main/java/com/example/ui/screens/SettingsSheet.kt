@@ -50,6 +50,7 @@ import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Forum
 import androidx.compose.material.icons.filled.PlayCircleOutline
+import androidx.compose.material.icons.filled.PrivacyTip
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.SupportAgent
@@ -109,6 +110,8 @@ import com.example.util.PrivacySecurityManager
 import com.example.util.RemoteAppConfigManager
 import com.example.util.StealthCoverType
 import com.example.util.SyncFailureCategory
+import com.example.util.UmpConsentManager
+import com.example.util.findActivity
 import com.google.firebase.auth.FirebaseUser
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -153,6 +156,7 @@ fun SettingsSheet(
     val initialOtEntryInputMode = remember { AppCustomizeManager.getOtEntryInputMode(context) }
     val otEntryInputMode by AppCustomizeManager.otEntryInputModeFlow.collectAsStateWithLifecycle(initialValue = initialOtEntryInputMode)
     val supportLinks by RemoteAppConfigManager.supportLinks.collectAsStateWithLifecycle()
+    val privacyOptionsRequired by UmpConsentManager.privacyOptionsRequired.collectAsStateWithLifecycle()
     var showPrivacySecurityDialog by remember { mutableStateOf(false) }
     var showAppCustomizeScreen by remember { mutableStateOf(false) }
     var isAppCustomizeDialogOpen by remember { mutableStateOf(false) }
@@ -476,6 +480,26 @@ fun SettingsSheet(
                             },
                             testTag = "privacy_policy_button"
                         )
+                        if (privacyOptionsRequired) {
+                            SettingsRowDivider()
+                            SettingsActionRow(
+                                icon = Icons.Default.PrivacyTip,
+                                iconTint = MaterialTheme.colorScheme.primary,
+                                title = stringResource(R.string.ad_privacy_choices_title),
+                                subtitle = stringResource(R.string.ad_privacy_choices_subtitle),
+                                onClick = {
+                                    val act = context.findActivity()
+                                    if (act != null) {
+                                        UmpConsentManager.showPrivacyOptionsForm(act) { errorMsg ->
+                                            if (!errorMsg.isNullOrBlank()) {
+                                                AppToastManager.showError(errorMsg)
+                                            }
+                                        }
+                                    }
+                                },
+                                testTag = "ad_privacy_choices_button"
+                            )
+                        }
                     }
 
                     // 4. Danger Zone (Isolated cleanly from Account)

@@ -1405,4 +1405,6 @@
     <string name="rewarded_no_fill_message">এই মুহূর্তে কোনো অ্যাড পাওয়া যায়নি। একটু পরে আবার চেষ্টা করুন।</string>
     <string name="rewarded_unlocked_toast">৩টি কার্ডেই ৩০ মিনিটের জন্য আনলক হয়েছে</string>
     <string name="rewarded_closed_early_toast">অ্যাক্সেস আনলক করতে অ্যাডটি সম্পূর্ণ দেখুন।</string>
+    <string name="ad_privacy_choices_title">অ্যাড প্রাইভেসি পছন্দ</string>
+    <string name="ad_privacy_choices_subtitle">আপনার বিজ্ঞাপন সম্মতির পছন্দ দেখুন বা পরিবর্তন করুন</string>
 </resources>

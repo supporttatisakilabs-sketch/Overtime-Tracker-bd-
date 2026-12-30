@@ -1385,4 +1385,6 @@
     <string name="rewarded_no_fill_message">لا يتوفر إعلان حاليًا. يرجى المحاولة بعد قليل.</string>
     <string name="rewarded_unlocked_toast">تم الفتح لمدة 30 دقيقة للبطاقات الثلاث</string>
     <string name="rewarded_closed_early_toast">أكمل الإعلان لفتح الوصول.</string>
+    <string name="ad_privacy_choices_title">خيارات خصوصية الإعلانات</string>
+    <string name="ad_privacy_choices_subtitle">مراجعة أو تحديث تفضيلات الموافقة على الإعلانات</string>
 </resources>

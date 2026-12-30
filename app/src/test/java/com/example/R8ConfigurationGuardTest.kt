@@ -87,6 +87,11 @@ class R8ConfigurationGuardTest {
             "com.google.android.gms.ads.rewarded.RewardedAdLoadCallback",
             "com.google.android.gms.ads.OnUserEarnedRewardListener",
             "com.google.android.gms.ads.FullScreenContentCallback",
+            "com.google.android.ump.ConsentInformation\$OnConsentInfoUpdateSuccessListener",
+            "com.google.android.ump.ConsentInformation\$OnConsentInfoUpdateFailureListener",
+            "com.google.android.ump.ConsentForm\$OnConsentFormDismissedListener",
+            "com.google.android.ump.UserMessagingPlatform\$OnConsentFormLoadSuccessListener",
+            "com.google.android.ump.UserMessagingPlatform\$OnConsentFormLoadFailureListener",
             "androidx.credentials.CredentialManager",
             "com.google.android.libraries.identity.googleid.**"
         ).forEach { protectedSymbol ->

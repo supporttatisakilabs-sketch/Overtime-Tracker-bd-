@@ -29,7 +29,13 @@ import kotlin.coroutines.resume
 sealed class InterstitialOutcome {
     data object ShownAndDismissed : InterstitialOutcome()
     data object SkippedOffline : InterstitialOutcome()
+    data object SkippedConsent : InterstitialOutcome()
     data object SkippedCooldown : InterstitialOutcome()
+    data object SkippedColdStartWarmup : InterstitialOutcome()
+    data object SkippedRewardedShield : InterstitialOutcome()
+    data object SkippedSessionCap : InterstitialOutcome()
+    data object SkippedDailyCap : InterstitialOutcome()
+    data object SkippedAnotherFormatActive : InterstitialOutcome()
     data object SkippedRemoteDisabled : InterstitialOutcome()
     data object SkippedNotResumed : InterstitialOutcome()
     data class LoadFailed(
@@ -45,13 +51,13 @@ sealed class InterstitialOutcome {
 /**
  * Pure, testable AdMob + Play Console policy gate for Pay Slip Interstitial ads.
  * Combines Show-Rate-safe intent preloading, 50-minute session cache TTL,
- * 60-second anti-spam cooldown, and bounded single-retry recovery.
+ * 180-second international anti-spam cooldown, and bounded single-retry recovery.
  */
 object InterstitialAdGatePolicy {
     const val DEBUG_TEST_AD_UNIT_ID = "ca-app-pub-3940256099942544/1033173712"
     const val RELEASE_GENERAL_AD_UNIT_ID = "ca-app-pub-9027708775227838/6430017173"
-    const val AD_LOAD_TIMEOUT_MS = 10_000L
-    const val INTERSTITIAL_COOLDOWN_MS = 60_000L
+    const val AD_LOAD_TIMEOUT_MS = 8_000L
+    const val INTERSTITIAL_COOLDOWN_MS = 180_000L
     const val PRELOAD_DEBOUNCE_MS = 600L
     const val PRELOAD_FAILURE_BACKOFF_MS = 15_000L
     const val AD_CACHE_MAX_AGE_MS = 50L * 60L * 1000L // 50 minutes (inside AdMob's 60m expiry)
@@ -130,10 +136,16 @@ object InterstitialAdGatePolicy {
         return when (outcome) {
             InterstitialOutcome.ShownAndDismissed -> null
             InterstitialOutcome.SkippedOffline -> "Debug AdInfo: Offline (no internet capability)"
-            InterstitialOutcome.SkippedCooldown -> "Debug AdInfo: 60s ad cooldown active"
-            InterstitialOutcome.SkippedRemoteDisabled -> "Debug AdInfo: Disabled by remote config / grace period / daily cap"
+            InterstitialOutcome.SkippedConsent -> "Debug AdInfo: Blocked until UMP consent allows ads"
+            InterstitialOutcome.SkippedCooldown -> "Debug AdInfo: Global full-screen cooldown active (180s)"
+            InterstitialOutcome.SkippedColdStartWarmup -> "Debug AdInfo: Cold-start warmup active (90s)"
+            InterstitialOutcome.SkippedRewardedShield -> "Debug AdInfo: Rewarded 30m Interstitial shield active"
+            InterstitialOutcome.SkippedSessionCap -> "Debug AdInfo: Session Interstitial cap reached"
+            InterstitialOutcome.SkippedDailyCap -> "Debug AdInfo: Daily Interstitial cap reached"
+            InterstitialOutcome.SkippedAnotherFormatActive -> "Debug AdInfo: Another full-screen ad is active"
+            InterstitialOutcome.SkippedRemoteDisabled -> "Debug AdInfo: Disabled by remote config / grace period"
             InterstitialOutcome.SkippedNotResumed -> null
-            InterstitialOutcome.LoadTimedOut -> "Debug AdInfo: Ad request timed out (10s) — cached when ready"
+            InterstitialOutcome.LoadTimedOut -> "Debug AdInfo: Ad request timed out (8s) — cached when ready"
             is InterstitialOutcome.LoadFailed -> buildString {
                 append("Debug AdInfo: Load failed (code ${outcome.code}) — ${outcome.message}")
                 if (outcome.adUnitSuffix.isNotBlank()) {
@@ -234,36 +246,35 @@ object GeneralInterstitialAdManager {
      * Safe to invoke across re-compositions; deduplicates in-flight work and reuses valid cache.
      */
     suspend fun preloadOnPaySlipIfEligible(context: Context) {
+        val appContext = context.applicationContext
         val nowMs = System.currentTimeMillis()
-        if (!RemoteAppConfigManager.canShowInterstitialNow(context, nowMs)) {
-            clearCachedAdOnRemoteDisable()
+        if (!AdOrchestrator.canPreloadInterstitial(appContext)) {
+            if (!UmpConsentManager.canRequestAds.value ||
+                RemoteAppConfigManager.remoteFlags.value.adCrisisKillSwitch ||
+                !RemoteAppConfigManager.remoteFlags.value.adsEnabled ||
+                !RemoteAppConfigManager.remoteFlags.value.interstitialEnabled
+            ) {
+                clearCachedAdOnRemoteDisable()
+            }
             return
         }
-        val hasInternet = NetworkMonitor.hasAnyInternetConnection(context)
-        val cooldownMs = RemoteAppConfigManager.interstitialCooldownMs()
         val canPreload = synchronized(stateLock) {
             val validCache = peekValidCachedAdLocked(nowMs) != null
             val activeFlight = inFlightLoad?.isActive == true
-            InterstitialAdGatePolicy.shouldPreloadOnPaySlip(
-                hasInternet = hasInternet,
-                hasValidCache = validCache,
-                isPreloadInFlight = activeFlight,
-                nowMs = nowMs,
-                lastShownAtMs = lastAdShownAtMs,
-                lastPreloadFailedAtMs = lastPreloadFailedAtMs,
-                cooldownMs = cooldownMs
-            )
+            !validCache && !activeFlight
         }
         if (!canPreload) return
 
-        val appContext = context.applicationContext
-        OvertimeApp.ensureMobileAdsInitialized(appContext, timeoutMs = 4_000L)
+        val ready = OvertimeApp.ensureMobileAdsInitialized(appContext, timeoutMs = 4_000L)
+        if (!ready) return
         val deferred = getOrStartInFlightLoad(appContext, retryOnTransientError = true)
         val result = deferred.await()
         if (result is LoadAttempt.Failed) {
             lastPreloadFailedAtMs = System.currentTimeMillis()
+            AdOrchestrator.recordLoadFailure(appContext, AdFormat.INTERSTITIAL)
         } else if (result is LoadAttempt.Loaded) {
             lastPreloadFailedAtMs = 0L
+            AdOrchestrator.recordLoadSuccess(appContext, AdFormat.INTERSTITIAL)
         }
     }
 
@@ -286,86 +297,113 @@ object GeneralInterstitialAdManager {
         }
     }
 
+    private fun mapGateResultToOutcome(result: InterstitialGateResult): InterstitialOutcome? = when (result) {
+        InterstitialGateResult.Allowed -> null
+        InterstitialGateResult.BlockedConsent -> InterstitialOutcome.SkippedConsent
+        InterstitialGateResult.BlockedRemoteDisabled,
+        InterstitialGateResult.BlockedNewUserGrace -> InterstitialOutcome.SkippedRemoteDisabled
+        InterstitialGateResult.BlockedColdStartWarmup -> InterstitialOutcome.SkippedColdStartWarmup
+        InterstitialGateResult.BlockedRewardedShield -> InterstitialOutcome.SkippedRewardedShield
+        InterstitialGateResult.BlockedCooldown -> InterstitialOutcome.SkippedCooldown
+        InterstitialGateResult.BlockedSessionCap -> InterstitialOutcome.SkippedSessionCap
+        InterstitialGateResult.BlockedDailyCap -> InterstitialOutcome.SkippedDailyCap
+        InterstitialGateResult.BlockedAnotherFormatActive -> InterstitialOutcome.SkippedAnotherFormatActive
+    }
+
     suspend fun showIfEligibleAndAwaitDismiss(
         context: Context,
         onPreparingChanged: (Boolean) -> Unit
     ): InterstitialOutcome {
+        val appContext = context.applicationContext
         val nowMs = System.currentTimeMillis()
-        if (!RemoteAppConfigManager.canShowInterstitialNow(context, nowMs)) {
-            clearCachedAdOnRemoteDisable()
-            return InterstitialOutcome.SkippedRemoteDisabled
+        val gateResult = AdOrchestrator.evaluateInterstitial(appContext)
+        mapGateResultToOutcome(gateResult)?.let { blocked ->
+            if (blocked == InterstitialOutcome.SkippedConsent ||
+                blocked == InterstitialOutcome.SkippedRemoteDisabled
+            ) {
+                clearCachedAdOnRemoteDisable()
+            }
+            return blocked
         }
 
-        val hasInternet = NetworkMonitor.hasAnyInternetConnection(context)
-        if (!hasInternet) {
+        if (!NetworkMonitor.hasAnyInternetConnection(appContext)) {
             return InterstitialOutcome.SkippedOffline
-        }
-
-        val cooldownMs = RemoteAppConfigManager.interstitialCooldownMs()
-        if (!InterstitialAdGatePolicy.shouldRequestInterstitial(
-                hasInternet = true,
-                nowMs = nowMs,
-                lastShownAtMs = lastAdShownAtMs,
-                cooldownMs = cooldownMs
-            )
-        ) {
-            return InterstitialOutcome.SkippedCooldown
         }
 
         val activity = context.findActivity() ?: return InterstitialOutcome.SkippedNotResumed
         if (!isActivityAliveAndResumed(activity)) return InterstitialOutcome.SkippedNotResumed
 
-        // Fast path: show already-preloaded ad immediately with 0ms wait and no loading overlay
-        val readyCachedAd = synchronized(stateLock) { consumeValidCachedAdLocked(nowMs) }
-        if (readyCachedAd != null) {
-            return showAndAwaitDismiss(activity = activity, interstitialAd = readyCachedAd)
+        if (!AdOrchestrator.tryAcquireFullScreenLock(AdFormat.INTERSTITIAL)) {
+            return InterstitialOutcome.SkippedAnotherFormatActive
         }
 
-        val appContext = context.applicationContext
-        onPreparingChanged(true)
-        val loadAttempt: LoadAttempt? = try {
-            OvertimeApp.ensureMobileAdsInitialized(appContext, timeoutMs = 4_000L)
-            val deferred = getOrStartInFlightLoad(appContext, retryOnTransientError = true)
-            withTimeoutOrNull(InterstitialAdGatePolicy.AD_LOAD_TIMEOUT_MS) {
-                deferred.await()
+        try {
+            // Fast path: show already-preloaded ad immediately with 0ms wait and no loading overlay
+            val readyCachedAd = synchronized(stateLock) { consumeValidCachedAdLocked(nowMs) }
+            if (readyCachedAd != null) {
+                return showAndAwaitDismiss(activity = activity, interstitialAd = readyCachedAd)
             }
+
+            onPreparingChanged(true)
+            val loadAttempt: LoadAttempt? = try {
+                val ready = OvertimeApp.ensureMobileAdsInitialized(appContext, timeoutMs = 4_000L)
+                if (!ready) return InterstitialOutcome.SkippedConsent
+                val deferred = getOrStartInFlightLoad(appContext, retryOnTransientError = true)
+                withTimeoutOrNull(InterstitialAdGatePolicy.AD_LOAD_TIMEOUT_MS) {
+                    deferred.await()
+                }
+            } finally {
+                onPreparingChanged(false)
+            }
+
+            val loadedAd = when (loadAttempt) {
+                null -> return InterstitialOutcome.LoadTimedOut
+                is LoadAttempt.Failed -> {
+                    AdOrchestrator.recordLoadFailure(appContext, AdFormat.INTERSTITIAL)
+                    return InterstitialOutcome.LoadFailed(
+                        code = loadAttempt.code,
+                        message = loadAttempt.message,
+                        adUnitSuffix = loadAttempt.adUnitSuffix,
+                        responseDetail = loadAttempt.responseDetail
+                    )
+                }
+                is LoadAttempt.Loaded -> {
+                    AdOrchestrator.recordLoadSuccess(appContext, AdFormat.INTERSTITIAL)
+                    loadAttempt.ad
+                }
+            }
+
+            if (!InterstitialAdGatePolicy.canShowLoadedAd(
+                    isActivityAlive = !activity.isFinishing && !activity.isDestroyed,
+                    isActivityResumed = isActivityAliveAndResumed(activity),
+                    isTimedOutOrCancelled = false
+                )
+            ) {
+                // Keep loadedAd in session cache rather than wasting a matched ad
+                return InterstitialOutcome.SkippedNotResumed
+            }
+
+            // Re-check policy after async load in case consent or remote kill switch changed mid-flight
+            val postLoadGate = AdOrchestrator.evaluateInterstitial(appContext)
+            mapGateResultToOutcome(postLoadGate)?.let { blocked ->
+                if (blocked == InterstitialOutcome.SkippedConsent ||
+                    blocked == InterstitialOutcome.SkippedRemoteDisabled
+                ) {
+                    clearCachedAdOnRemoteDisable()
+                }
+                return blocked
+            }
+
+            // Consume matching reference from cache so the same single-use ad cannot be shown twice
+            synchronized(stateLock) {
+                if (cachedInterstitial?.ad === loadedAd) {
+                    cachedInterstitial = null
+                }
+            }
+            return showAndAwaitDismiss(activity = activity, interstitialAd = loadedAd)
         } finally {
-            onPreparingChanged(false)
+            AdOrchestrator.releaseFullScreenLock(AdFormat.INTERSTITIAL)
         }
-
-        val loadedAd = when (loadAttempt) {
-            null -> return InterstitialOutcome.LoadTimedOut
-            is LoadAttempt.Failed -> return InterstitialOutcome.LoadFailed(
-                code = loadAttempt.code,
-                message = loadAttempt.message,
-                adUnitSuffix = loadAttempt.adUnitSuffix,
-                responseDetail = loadAttempt.responseDetail
-            )
-            is LoadAttempt.Loaded -> loadAttempt.ad
-        }
-
-        if (!InterstitialAdGatePolicy.canShowLoadedAd(
-                isActivityAlive = !activity.isFinishing && !activity.isDestroyed,
-                isActivityResumed = isActivityAliveAndResumed(activity),
-                isTimedOutOrCancelled = false
-            )
-        ) {
-            // Keep loadedAd in session cache rather than wasting a matched ad
-            return InterstitialOutcome.SkippedNotResumed
-        }
-
-        if (!RemoteAppConfigManager.canShowInterstitialNow(appContext, System.currentTimeMillis())) {
-            clearCachedAdOnRemoteDisable()
-            return InterstitialOutcome.SkippedRemoteDisabled
-        }
-
-        // Consume matching reference from cache so the same single-use ad cannot be shown twice
-        synchronized(stateLock) {
-            if (cachedInterstitial?.ad === loadedAd) {
-                cachedInterstitial = null
-            }
-        }
-        return showAndAwaitDismiss(activity = activity, interstitialAd = loadedAd)
     }
 
     private fun getOrStartInFlightLoad(

@@ -446,36 +446,14 @@ object RemoteAppConfigManager {
     }
 
     fun getDailyInterstitialCount(context: Context, nowMs: Long = System.currentTimeMillis()): Int {
-        return try {
-            val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            val today = RemoteAppConfigPolicy.localDateKey(nowMs)
-            val savedDay = prefs.getString(KEY_INTERSTITIAL_DAY_KEY, null)
-            if (savedDay == today) prefs.getInt(KEY_INTERSTITIAL_DAY_COUNT, 0).coerceAtLeast(0) else 0
-        } catch (_: Exception) {
-            0
-        }
+        return AdOrchestrator.getDailyInterstitialCount(context, nowMs)
     }
 
     /**
      * MUST only be invoked inside onAdShowedFullScreenContent() (actual impression).
      */
-    fun recordInterstitialShown(context: Context, nowMs: Long = System.currentTimeMillis()) {
-        try {
-            val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            val today = RemoteAppConfigPolicy.localDateKey(nowMs)
-            val savedDay = prefs.getString(KEY_INTERSTITIAL_DAY_KEY, null)
-            val nextCount = if (savedDay == today) {
-                prefs.getInt(KEY_INTERSTITIAL_DAY_COUNT, 0).coerceAtLeast(0) + 1
-            } else {
-                1
-            }
-            prefs.edit()
-                .putString(KEY_INTERSTITIAL_DAY_KEY, today)
-                .putInt(KEY_INTERSTITIAL_DAY_COUNT, nextCount)
-                .apply()
-        } catch (e: Exception) {
-            Log.w(TAG, "Failed to record interstitial impression count: ${e.message}")
-        }
+    fun recordInterstitialShown(context: Context, @Suppress("UNUSED_PARAMETER") nowMs: Long = System.currentTimeMillis()) {
+        AdOrchestrator.recordInterstitialShown(context)
     }
 
     fun isBannerAdAllowed(): Boolean = RemoteAppConfigPolicy.isBannerAdAllowed(_remoteFlags.value)
@@ -502,6 +480,6 @@ object RemoteAppConfigManager {
     }
 
     fun interstitialCooldownMs(): Long {
-        return _remoteFlags.value.interstitialCooldownSec.coerceIn(30, 3600) * 1000L
+        return AdOrchestratorPolicy.resolveEffectiveCooldownMs(_remoteFlags.value.interstitialCooldownSec)
     }
 }

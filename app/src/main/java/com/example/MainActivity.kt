@@ -121,10 +121,12 @@ import com.example.ui.components.AppToastHost
 import com.example.ui.components.AutoFitSingleLineText
 import com.example.ui.components.FullscreenBlockingNoticeOverlay
 import com.example.ui.components.InAppNoticeModalDialog
+import com.example.util.AdOrchestrator
 import com.example.util.AppToastManager
 import com.example.util.NoticePriorityResolver
 import com.example.util.RemoteAppConfigManager
 import com.example.util.RemoteAppConfigPolicy
+import com.example.util.UmpConsentManager
 import com.example.ui.screens.AddPieceRateDialog
 import com.example.ui.screens.FirstLaunchLanguageScreen
 import com.example.ui.screens.ForceUpdateDialog
@@ -287,6 +289,9 @@ fun OvertimeApp(
     )
     val remoteFlags by RemoteAppConfigManager.remoteFlags.collectAsStateWithLifecycle()
     val isBannerAdAllowed = RemoteAppConfigPolicy.isBannerAdAllowed(remoteFlags)
+    val canRequestAds by UmpConsentManager.canRequestAds.collectAsStateWithLifecycle()
+    val isUmpFormShowing by UmpConsentManager.isConsentFormShowing.collectAsStateWithLifecycle()
+    val isFullScreenAdShowing by AdOrchestrator.isFullScreenAdShowing.collectAsStateWithLifecycle()
 
     val initialPrivacyConfig = remember { PrivacySecurityManager.getConfig(context) }
     val privacyConfig by PrivacySecurityManager.configFlow.collectAsStateWithLifecycle(initialValue = initialPrivacyConfig)
@@ -407,9 +412,19 @@ fun OvertimeApp(
         }
     }
 
-    // Deferred AdMob SDK initialization strictly after WorkspaceReady (zero premature traffic/impressions)
-    LaunchedEffect(startupPhase, isOnline) {
+    // Deferred Google UMP consent check + AdMob SDK init strictly after WorkspaceReady (zero premature traffic/impressions)
+    LaunchedEffect(activity, startupPhase, isOnline) {
         if (StartupCoordinator.shouldInitializeMobileAds(startupPhase, isOnline)) {
+            val act = activity
+            if (act != null) {
+                UmpConsentManager.gatherConsentIfRequired(act)
+            } else {
+                UmpConsentManager.syncCachedState(context)
+            }
+        }
+    }
+    LaunchedEffect(startupPhase, isOnline, canRequestAds) {
+        if (StartupCoordinator.shouldInitializeMobileAds(startupPhase, isOnline) && canRequestAds) {
             com.example.OvertimeApp.ensureMobileAdsInitialized(context)
         }
     }
@@ -524,11 +539,15 @@ fun OvertimeApp(
 
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_STOP && latestPrivacyEnabled && !latestIsExternalAuthFlow) {
-                isStealthSessionUnlocked = false
-                showPdfHubScreen = false
+            if (event == Lifecycle.Event.ON_STOP) {
+                AdOrchestrator.onAppBackground(context)
+                if (latestPrivacyEnabled && !latestIsExternalAuthFlow) {
+                    isStealthSessionUnlocked = false
+                    showPdfHubScreen = false
+                }
             }
             if (event == Lifecycle.Event.ON_START) {
+                AdOrchestrator.onAppForeground(context)
                 viewModel.triggerAutoSyncOnForeground()
             }
             if (event == Lifecycle.Event.ON_RESUME) {
@@ -799,7 +818,9 @@ fun OvertimeApp(
         shouldShowPostSignInGate ||
         currentUpdate != null ||
         resolvedRemoteNotices.blockingNotice != null ||
-        resolvedRemoteNotices.dialogNotice != null
+        resolvedRemoteNotices.dialogNotice != null ||
+        isUmpFormShowing ||
+        isFullScreenAdShowing
 
     // Strict Top-Level Gate Host: Home Scaffold & AdmobBanner NEVER mount before WorkspaceReady
     // (once entered, manual Profile sign-in keeps tab/scroll mounted underneath the restore gate overlay).
@@ -1033,11 +1054,11 @@ fun OvertimeApp(
                                         .only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
                                 )
                         ) {
-                            if (!hideBannerForTightIme && isBannerAdAllowed) {
+                            if (!hideBannerForTightIme && isBannerAdAllowed && canRequestAds) {
                                 AdmobBanner(
                                     modifier = Modifier.fillMaxWidth(),
                                     isOccluded = isAnyOverlayOccludingBanner,
-                                    canLoadAd = startupPhase is StartupPhase.WorkspaceReady && isBannerAdAllowed
+                                    canLoadAd = startupPhase is StartupPhase.WorkspaceReady && isBannerAdAllowed && canRequestAds
                                 )
                             }
                             val spacing = ResponsiveUtils.rememberAppSpacing()

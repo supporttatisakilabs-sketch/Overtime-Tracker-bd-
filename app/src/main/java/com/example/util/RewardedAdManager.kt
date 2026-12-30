@@ -262,33 +262,33 @@ object RewardedAdManager {
         context: Context,
         hasActivePass: Boolean
     ) {
+        val appContext = context.applicationContext
         val nowMs = System.currentTimeMillis()
-        if (!RemoteAppConfigManager.canShowRewardedAdNow(context, nowMs)) {
-            clearCachedAdOnRemoteDisable()
+        if (!AdOrchestrator.canPreloadRewarded(appContext, hasActivePass)) {
+            if (!UmpConsentManager.canRequestAds.value ||
+                !RemoteAppConfigManager.canShowRewardedAdNow(appContext, nowMs)
+            ) {
+                clearCachedAdOnRemoteDisable()
+            }
             return
         }
-        val hasInternet = NetworkMonitor.hasAnyInternetConnection(context)
         val canPreload = synchronized(stateLock) {
-            RewardedAdGatePolicy.shouldPreload(
-                hasInternet = hasInternet,
-                hasValidCache = peekValidCachedAdLocked(nowMs) != null,
-                isPreloadInFlight = inFlightLoad?.isActive == true,
-                isShowInFlight = showInFlight.get(),
-                hasActivePass = hasActivePass,
-                nowMs = nowMs,
-                lastPreloadFailedAtMs = lastPreloadFailedAtMs
-            )
+            peekValidCachedAdLocked(nowMs) == null &&
+                inFlightLoad?.isActive != true &&
+                !showInFlight.get()
         }
         if (!canPreload) return
 
-        val appContext = context.applicationContext
-        OvertimeApp.ensureMobileAdsInitialized(appContext, timeoutMs = 4_000L)
+        val ready = OvertimeApp.ensureMobileAdsInitialized(appContext, timeoutMs = 4_000L)
+        if (!ready) return
         val deferred = getOrStartInFlightLoad(appContext, retryOnTransientError = true)
         val result = deferred.await()
         if (result is LoadAttempt.Failed) {
             lastPreloadFailedAtMs = System.currentTimeMillis()
+            AdOrchestrator.recordLoadFailure(appContext, AdFormat.REWARDED)
         } else if (result is LoadAttempt.Loaded) {
             lastPreloadFailedAtMs = 0L
+            AdOrchestrator.recordLoadSuccess(appContext, AdFormat.REWARDED)
         }
     }
 
@@ -300,17 +300,24 @@ object RewardedAdManager {
         context: Context,
         onLoadingChanged: (Boolean) -> Unit
     ): RewardedOutcome {
+        val appContext = context.applicationContext
         val nowMs = System.currentTimeMillis()
-        if (!RemoteAppConfigManager.canShowRewardedAdNow(context, nowMs)) {
+        if (!UmpConsentManager.canRequestAds.value ||
+            !RemoteAppConfigManager.canShowRewardedAdNow(appContext, nowMs)
+        ) {
             clearCachedAdOnRemoteDisable()
             return RewardedOutcome.SkippedRemoteDisabled
         }
 
-        if (!NetworkMonitor.hasAnyInternetConnection(context)) {
+        if (!NetworkMonitor.hasAnyInternetConnection(appContext)) {
             return RewardedOutcome.SkippedOffline
         }
 
+        if (!AdOrchestrator.tryAcquireFullScreenLock(AdFormat.REWARDED)) {
+            return RewardedOutcome.SkippedAlreadyShowing
+        }
         if (!showInFlight.compareAndSet(false, true)) {
+            AdOrchestrator.releaseFullScreenLock(AdFormat.REWARDED)
             return RewardedOutcome.SkippedAlreadyShowing
         }
 
@@ -324,10 +331,10 @@ object RewardedAdManager {
                 return showAndAwaitDismiss(activity = activity, rewardedAd = readyCachedAd)
             }
 
-            val appContext = context.applicationContext
             onLoadingChanged(true)
             val loadAttempt: LoadAttempt? = try {
-                OvertimeApp.ensureMobileAdsInitialized(appContext, timeoutMs = 4_000L)
+                val ready = OvertimeApp.ensureMobileAdsInitialized(appContext, timeoutMs = 4_000L)
+                if (!ready) return RewardedOutcome.SkippedRemoteDisabled
                 val deferred = getOrStartInFlightLoad(appContext, retryOnTransientError = true)
                 withTimeoutOrNull(RewardedAdGatePolicy.AD_LOAD_TIMEOUT_MS) {
                     deferred.await()
@@ -340,6 +347,7 @@ object RewardedAdManager {
                 null -> return RewardedOutcome.LoadTimedOut
                 is LoadAttempt.Failed -> {
                     lastPreloadFailedAtMs = System.currentTimeMillis()
+                    AdOrchestrator.recordLoadFailure(appContext, AdFormat.REWARDED)
                     return RewardedOutcome.LoadFailed(
                         code = loadAttempt.code,
                         message = loadAttempt.message,
@@ -347,7 +355,10 @@ object RewardedAdManager {
                         responseDetail = loadAttempt.responseDetail
                     )
                 }
-                is LoadAttempt.Loaded -> loadAttempt.ad
+                is LoadAttempt.Loaded -> {
+                    AdOrchestrator.recordLoadSuccess(appContext, AdFormat.REWARDED)
+                    loadAttempt.ad
+                }
             }
 
             if (!RewardedAdGatePolicy.canShowLoadedAd(
@@ -361,7 +372,9 @@ object RewardedAdManager {
                 return RewardedOutcome.SkippedNotResumed
             }
 
-            if (!RemoteAppConfigManager.canShowRewardedAdNow(appContext, System.currentTimeMillis())) {
+            if (!UmpConsentManager.canRequestAds.value ||
+                !RemoteAppConfigManager.canShowRewardedAdNow(appContext, System.currentTimeMillis())
+            ) {
                 clearCachedAdOnRemoteDisable()
                 return RewardedOutcome.SkippedRemoteDisabled
             }
@@ -374,6 +387,7 @@ object RewardedAdManager {
             return showAndAwaitDismiss(activity = activity, rewardedAd = loadedAd)
         } finally {
             showInFlight.set(false)
+            AdOrchestrator.releaseFullScreenLock(AdFormat.REWARDED)
         }
     }
 
@@ -511,9 +525,14 @@ object RewardedAdManager {
                 resumed.set(true)
             }
 
+            val appContext = activity.applicationContext
             rewardedAd.fullScreenContentCallback = object : FullScreenContentCallback() {
                 override fun onAdDismissedFullScreenContent() {
-                    finishOnce(tracker.resolveOnDismiss())
+                    val outcome = tracker.resolveOnDismiss()
+                    if (outcome is RewardedOutcome.RewardEarnedAndDismissed) {
+                        AdOrchestrator.recordRewardedCompleted(appContext)
+                    }
+                    finishOnce(outcome)
                 }
 
                 override fun onAdFailedToShowFullScreenContent(adError: AdError) {

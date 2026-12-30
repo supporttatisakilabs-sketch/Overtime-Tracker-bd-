@@ -1385,4 +1385,6 @@
     <string name="rewarded_no_fill_message">இப்போது விளம்பரம் கிடைக்கவில்லை. சிறிது நேரத்தில் முயற்சிக்கவும்.</string>
     <string name="rewarded_unlocked_toast">3 அட்டைகளும் 30 நிமிடங்களுக்குத் திறக்கப்பட்டன</string>
     <string name="rewarded_closed_early_toast">அணுகலைத் திறக்க விளம்பரத்தை முழுமையாகப் பார்க்கவும்.</string>
+    <string name="ad_privacy_choices_title">விளம்பர தனியுரிமை விருப்பங்கள்</string>
+    <string name="ad_privacy_choices_subtitle">விளம்பர ஒப்புதல் விருப்பங்களைப் பார்க்கவும் அல்லது மாற்றவும்</string>
 </resources>

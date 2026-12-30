@@ -1409,4 +1409,6 @@
     <string name="rewarded_no_fill_message">No ad available right now. Please try again shortly.</string>
     <string name="rewarded_unlocked_toast">30 minutes unlocked for all 3 cards</string>
     <string name="rewarded_closed_early_toast">Complete the ad to unlock access.</string>
+    <string name="ad_privacy_choices_title">Ad Privacy Choices</string>
+    <string name="ad_privacy_choices_subtitle">Review or update your ad consent preferences</string>
 </resources>

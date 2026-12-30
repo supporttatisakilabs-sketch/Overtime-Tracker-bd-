@@ -869,7 +869,7 @@ class ExampleUnitTest {
       "ca-app-pub-9027708775227838/6430017173",
       com.example.util.InterstitialAdGatePolicy.resolveAdUnitId(isDebug = false)
     )
-    assertEquals(10_000L, com.example.util.InterstitialAdGatePolicy.AD_LOAD_TIMEOUT_MS)
+    assertEquals(8_000L, com.example.util.InterstitialAdGatePolicy.AD_LOAD_TIMEOUT_MS)
 
     // Banner-parity internet capability check works even when VALIDATED flag is false
     assertTrue(com.example.util.NetworkMonitor.hasInternetCapability(true))
@@ -902,11 +902,11 @@ class ExampleUnitTest {
       )
     )
 
-    // After 60s cooldown -> eligible again
+    // After 180s cooldown -> eligible again
     assertTrue(
       com.example.util.InterstitialAdGatePolicy.shouldRequestInterstitial(
         hasInternet = true,
-        nowMs = 1_060_000L,
+        nowMs = 1_180_000L,
         lastShownAtMs = 1_000_000L
       )
     )

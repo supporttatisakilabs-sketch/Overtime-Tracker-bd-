@@ -115,7 +115,41 @@ fun PdfDownloadHubScreen(
     var activePdfDownloadJob by remember { mutableStateOf<Job?>(null) }
     var debugAdDiagnostic by remember { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(selectedMonth) {
+    val selectedMonthHasExportableData = remember(
+        selectedMonth,
+        clearedMonths,
+        summary,
+        otRecords,
+        pieceRecords,
+        deductions,
+        allOtRecords,
+        allPieceRecords,
+        allDeductions,
+        festivalBonusesByMonth
+    ) {
+        val monthOt = allOtRecords.filter { it.date.startsWith(selectedMonth) }
+            .ifEmpty { if (selectedMonth !in clearedMonths) otRecords else emptyList() }
+        val monthPiece = allPieceRecords.filter { it.date.startsWith(selectedMonth) }
+            .ifEmpty { if (selectedMonth !in clearedMonths) pieceRecords else emptyList() }
+        val monthDed = allDeductions.filter { it.date.startsWith(selectedMonth) }
+            .ifEmpty { if (selectedMonth !in clearedMonths) deductions else emptyList() }
+        val bonusEntry = festivalBonusesByMonth[selectedMonth]
+        val bonusAmount = when {
+            bonusEntry != null && bonusEntry.isEnabled && bonusEntry.customAmount > 0.0 -> bonusEntry.customAmount
+            bonusEntry != null && bonusEntry.isEnabled -> maxOf(summary.festivalBonus, 1.0)
+            else -> summary.festivalBonus
+        }
+        PdfDataAvailabilityChecker.hasMonthlyData(
+            isMonthCleared = (selectedMonth in clearedMonths) || summary.isMonthCleared,
+            otRecords = monthOt,
+            pieceRecords = monthPiece,
+            deductions = monthDed,
+            festivalBonusAmount = bonusAmount
+        )
+    }
+
+    LaunchedEffect(selectedMonth, selectedMonthHasExportableData) {
+        if (!selectedMonthHasExportableData) return@LaunchedEffect
         delay(InterstitialAdGatePolicy.PRELOAD_DEBOUNCE_MS)
         GeneralInterstitialAdManager.preloadOnPaySlipIfEligible(context)
     }
@@ -247,13 +281,6 @@ fun PdfDownloadHubScreen(
                             if (!isGeneratingPdf && !isPreparingPdfAd) {
                                 activePdfDownloadJob = coroutineScope.launch {
                                     try {
-                                        val outcome = GeneralInterstitialAdManager.showIfEligibleAndAwaitDismiss(
-                                            context = context,
-                                            onPreparingChanged = { preparing -> isPreparingPdfAd = preparing }
-                                        )
-                                        val diagMsg = InterstitialAdGatePolicy.formatDebugDiagnostic(outcome)
-                                        debugAdDiagnostic = diagMsg
-
                                         val useLiveSummary = targetMonth == selectedMonth &&
                                             targetMonth !in clearedMonths &&
                                             allOtRecords.isEmpty() &&
@@ -275,6 +302,12 @@ fun PdfDownloadHubScreen(
                                                 AppToastManager.showInfo(lctx.getString(R.string.pdf_no_data_found_toast))
                                                 return@launch
                                             }
+                                            val outcome = GeneralInterstitialAdManager.showIfEligibleAndAwaitDismiss(
+                                                context = context,
+                                                onPreparingChanged = { preparing -> isPreparingPdfAd = preparing }
+                                            )
+                                            val diagMsg = InterstitialAdGatePolicy.formatDebugDiagnostic(outcome)
+                                            debugAdDiagnostic = diagMsg
                                             diagMsg?.let { AppToastManager.showInfo(it) }
                                             isGeneratingPdf = true
                                             PdfSlipGenerator.generateAndDownloadPdf(
@@ -311,6 +344,12 @@ fun PdfDownloadHubScreen(
                                                 AppToastManager.showInfo(lctx.getString(R.string.pdf_no_data_found_toast))
                                                 return@launch
                                             }
+                                            val outcome = GeneralInterstitialAdManager.showIfEligibleAndAwaitDismiss(
+                                                context = context,
+                                                onPreparingChanged = { preparing -> isPreparingPdfAd = preparing }
+                                            )
+                                            val diagMsg = InterstitialAdGatePolicy.formatDebugDiagnostic(outcome)
+                                            debugAdDiagnostic = diagMsg
                                             diagMsg?.let { AppToastManager.showInfo(it) }
                                             isGeneratingPdf = true
                                             PdfSlipGenerator.generateAndDownloadPdf(
@@ -343,13 +382,6 @@ fun PdfDownloadHubScreen(
                             if (!isGeneratingPdf && !isPreparingPdfAd) {
                                 activePdfDownloadJob = coroutineScope.launch {
                                     try {
-                                        val outcome = GeneralInterstitialAdManager.showIfEligibleAndAwaitDismiss(
-                                            context = context,
-                                            onPreparingChanged = { preparing -> isPreparingPdfAd = preparing }
-                                        )
-                                        val diagMsg = InterstitialAdGatePolicy.formatDebugDiagnostic(outcome)
-                                        debugAdDiagnostic = diagMsg
-
                                         val payload = PdfReportAggregator.buildDateRangeStatementPayload(
                                             startDate = startDate,
                                             endDate = endDate,
@@ -367,6 +399,12 @@ fun PdfDownloadHubScreen(
                                             AppToastManager.showInfo(lctx.getString(R.string.pdf_no_data_found_toast))
                                             return@launch
                                         }
+                                        val outcome = GeneralInterstitialAdManager.showIfEligibleAndAwaitDismiss(
+                                            context = context,
+                                            onPreparingChanged = { preparing -> isPreparingPdfAd = preparing }
+                                        )
+                                        val diagMsg = InterstitialAdGatePolicy.formatDebugDiagnostic(outcome)
+                                        debugAdDiagnostic = diagMsg
                                         diagMsg?.let { AppToastManager.showInfo(it) }
                                         isGeneratingPdf = true
                                         PdfMultiScopeGenerator.generateDateRangeStatementPdf(
@@ -394,13 +432,6 @@ fun PdfDownloadHubScreen(
                             if (!isGeneratingPdf && !isPreparingPdfAd) {
                                 activePdfDownloadJob = coroutineScope.launch {
                                     try {
-                                        val outcome = GeneralInterstitialAdManager.showIfEligibleAndAwaitDismiss(
-                                            context = context,
-                                            onPreparingChanged = { preparing -> isPreparingPdfAd = preparing }
-                                        )
-                                        val diagMsg = InterstitialAdGatePolicy.formatDebugDiagnostic(outcome)
-                                        debugAdDiagnostic = diagMsg
-
                                         val effectiveAllOt = allOtRecords.ifEmpty { otRecords }
                                         val effectiveAllPiece = allPieceRecords.ifEmpty { pieceRecords }
                                         val effectiveAllDed = allDeductions.ifEmpty { deductions }
@@ -429,6 +460,12 @@ fun PdfDownloadHubScreen(
                                             AppToastManager.showInfo(lctx.getString(R.string.pdf_no_data_found_toast))
                                             return@launch
                                         }
+                                        val outcome = GeneralInterstitialAdManager.showIfEligibleAndAwaitDismiss(
+                                            context = context,
+                                            onPreparingChanged = { preparing -> isPreparingPdfAd = preparing }
+                                        )
+                                        val diagMsg = InterstitialAdGatePolicy.formatDebugDiagnostic(outcome)
+                                        debugAdDiagnostic = diagMsg
                                         diagMsg?.let { AppToastManager.showInfo(it) }
                                         isGeneratingPdf = true
                                         val insights = AnnualAnalyticsAggregator.computeInsights(

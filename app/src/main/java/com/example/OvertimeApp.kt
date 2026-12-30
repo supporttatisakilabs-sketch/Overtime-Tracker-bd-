@@ -46,6 +46,9 @@ class OvertimeApp : Application() {
          * without firing conflicting duplicate initialize() calls.
          */
         suspend fun ensureMobileAdsInitialized(context: Context, timeoutMs: Long = 4_000L): Boolean {
+            if (!com.example.util.UmpConsentManager.canRequestAds.value) {
+                return false
+            }
             if (_isMobileAdsInitialized.value) return true
             if (isMobileAdsInitStarted.compareAndSet(false, true)) {
                 withContext(Dispatchers.Main.immediate) {
@@ -83,6 +86,11 @@ class OvertimeApp : Application() {
             com.example.util.RemoteAppConfigManager.hydrate(this)
         } catch (e: Exception) {
             Log.w("OvertimeApp", "Remote app config hydration failed: ${e.message}")
+        }
+        try {
+            com.example.util.AdOrchestrator.initialize(this)
+        } catch (e: Exception) {
+            Log.w("OvertimeApp", "Ad orchestrator initialization failed: ${e.message}")
         }
         try {
             com.example.util.NetworkMonitor.startActiveInternetMonitoring(this)

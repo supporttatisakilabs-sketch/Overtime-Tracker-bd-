@@ -22,10 +22,13 @@ data class RemoteFlagsConfig(
     val appOpenAdsEnabled: Boolean = false,
     val rewardedAdsEnabled: Boolean = false,
     val adCrisisKillSwitch: Boolean = false,
-    val interstitialCooldownSec: Int = 60,
-    val maxInterstitialsPerDay: Int = 6,
+    val interstitialCooldownSec: Int = AdOrchestratorPolicy.DEFAULT_COOLDOWN_SEC,
+    val maxInterstitialsPerDay: Int = AdOrchestratorPolicy.DEFAULT_MAX_INTERSTITIALS_PER_DAY,
+    val maxInterstitialsPerSession: Int = AdOrchestratorPolicy.DEFAULT_MAX_INTERSTITIALS_PER_SESSION,
+    val coldStartWarmupSec: Int = AdOrchestratorPolicy.DEFAULT_COLD_START_WARMUP_SEC,
+    val rewardedShieldMinutes: Int = AdOrchestratorPolicy.DEFAULT_REWARDED_SHIELD_MINUTES,
     val appOpenCooldownHours: Int = 4,
-    val newUserAdGraceDays: Int = 2,
+    val newUserAdGraceDays: Int = AdOrchestratorPolicy.DEFAULT_NEW_USER_GRACE_DAYS,
     val maintenanceModeEnabled: Boolean = false,
     val maintenanceBannerEnabled: Boolean = false,
     val maintenanceStartUtc: String = "",
@@ -62,6 +65,9 @@ data class RemoteFlagsConfig(
             put("ad_crisis_kill_switch", adCrisisKillSwitch)
             put("interstitial_cooldown_sec", interstitialCooldownSec)
             put("max_interstitials_per_day", maxInterstitialsPerDay)
+            put("max_interstitials_per_session", maxInterstitialsPerSession)
+            put("cold_start_warmup_sec", coldStartWarmupSec)
+            put("rewarded_shield_minutes", rewardedShieldMinutes)
             put("app_open_cooldown_hours", appOpenCooldownHours)
             put("new_user_ad_grace_days", newUserAdGraceDays)
             put("maintenance_mode_enabled", maintenanceModeEnabled)
@@ -475,10 +481,49 @@ object RemoteAppConfigParser {
             appOpenAdsEnabled = readBool(data, "app_open_ads_enabled", false),
             rewardedAdsEnabled = readBool(data, "rewarded_ads_enabled", false),
             adCrisisKillSwitch = readBool(data, "ad_crisis_kill_switch", false),
-            interstitialCooldownSec = readInt(data, "interstitial_cooldown_sec", 60, min = 30, max = 3600),
-            maxInterstitialsPerDay = readInt(data, "max_interstitials_per_day", 6, min = 0, max = 100),
+            interstitialCooldownSec = readInt(
+                data,
+                "interstitial_cooldown_sec",
+                AdOrchestratorPolicy.DEFAULT_COOLDOWN_SEC,
+                min = AdOrchestratorPolicy.MIN_REMOTE_COOLDOWN_SEC,
+                max = AdOrchestratorPolicy.MAX_REMOTE_COOLDOWN_SEC
+            ),
+            maxInterstitialsPerDay = readInt(
+                data,
+                "max_interstitials_per_day",
+                AdOrchestratorPolicy.DEFAULT_MAX_INTERSTITIALS_PER_DAY,
+                min = 0,
+                max = AdOrchestratorPolicy.MAX_REMOTE_INTERSTITIALS_PER_DAY
+            ),
+            maxInterstitialsPerSession = readInt(
+                data,
+                "max_interstitials_per_session",
+                AdOrchestratorPolicy.DEFAULT_MAX_INTERSTITIALS_PER_SESSION,
+                min = 0,
+                max = AdOrchestratorPolicy.MAX_REMOTE_INTERSTITIALS_PER_SESSION
+            ),
+            coldStartWarmupSec = readInt(
+                data,
+                "cold_start_warmup_sec",
+                AdOrchestratorPolicy.DEFAULT_COLD_START_WARMUP_SEC,
+                min = 0,
+                max = AdOrchestratorPolicy.MAX_COLD_START_WARMUP_SEC
+            ),
+            rewardedShieldMinutes = readInt(
+                data,
+                "rewarded_shield_minutes",
+                AdOrchestratorPolicy.DEFAULT_REWARDED_SHIELD_MINUTES,
+                min = 0,
+                max = AdOrchestratorPolicy.MAX_REWARDED_SHIELD_MINUTES
+            ),
             appOpenCooldownHours = readInt(data, "app_open_cooldown_hours", 4, min = 1, max = 72),
-            newUserAdGraceDays = readInt(data, "new_user_ad_grace_days", 2, min = 0, max = 30),
+            newUserAdGraceDays = readInt(
+                data,
+                "new_user_ad_grace_days",
+                AdOrchestratorPolicy.DEFAULT_NEW_USER_GRACE_DAYS,
+                min = 0,
+                max = 30
+            ),
             maintenanceModeEnabled = readBool(data, "maintenance_mode_enabled", false),
             maintenanceBannerEnabled = readBool(data, "maintenance_banner_enabled", false),
             maintenanceStartUtc = readString(data, "maintenance_start_utc"),
@@ -816,12 +861,12 @@ object RemoteAppConfigPolicy {
 
     fun canShowRewardedAd(
         flags: RemoteFlagsConfig,
-        firstInstallTimeMs: Long,
-        nowMs: Long
+        @Suppress("UNUSED_PARAMETER") firstInstallTimeMs: Long,
+        @Suppress("UNUSED_PARAMETER") nowMs: Long
     ): Boolean {
-        if (flags.adCrisisKillSwitch || !flags.adsEnabled || !flags.rewardedAdsEnabled) return false
-        if (isInNewUserAdGracePeriod(firstInstallTimeMs, nowMs, flags.newUserAdGraceDays)) return false
-        return true
+        // Opt-in Rewarded ads are strictly user-initiated and remain available during
+        // the 3-day Interstitial-only new-user grace window.
+        return !flags.adCrisisKillSwitch && flags.adsEnabled && flags.rewardedAdsEnabled
     }
 
     fun localDateKey(nowMs: Long = System.currentTimeMillis()): String {
