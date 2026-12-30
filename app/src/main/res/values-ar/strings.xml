@@ -1364,4 +1364,25 @@
     <string name="mask_reveal_cd">إظهار القيم المخفية لمدة 3 ثوانٍ</string>
     <string name="mask_hide_cd_fmt">إخفاء القيم الآن (%1$s ث متبقية)</string>
     <string name="mask_hidden_value_cd">قيمة مخفية. اضغط على أيقونة العين للعرض.</string>
+    <string name="mask_reveal_pass_active_cd">إظهار القيم المخفية (تصريح 30 دقيقة نشط)</string>
+    <string name="mask_reveal_locked_cd">افتح القيم المخفية بمشاهدة إعلان</string>
+    <string name="mask_hide_cd_min_fmt">إخفاء القيم الآن (%1$s د متبقية)</string>
+
+    <!-- Rewarded Ad Opt-In Unlock Sheet -->
+    <string name="rewarded_duration_pill">30د</string>
+    <string name="rewarded_sheet_title">فتح الوصول</string>
+    <string name="rewarded_sheet_subtitle">وصول لمدة 30 دقيقة</string>
+    <string name="rewarded_benefit_earned_leave">الإجازة المكتسبة</string>
+    <string name="rewarded_benefit_leave_balance">رصيد الإجازات</string>
+    <string name="rewarded_benefit_sent_spent">المنفق / المرسل</string>
+    <string name="rewarded_watch_ad_btn">شاهد إعلانًا للفتح</string>
+    <string name="rewarded_loading_ad">جارٍ تحميل الإعلان…</string>
+    <string name="rewarded_retry_btn">إعادة المحاولة</string>
+    <string name="rewarded_not_now">ليس الآن</string>
+    <string name="rewarded_footer_trust">يتم تفعيل الوصول بعد إكمال الإعلان.</string>
+    <string name="rewarded_offline_message">اتصل بالإنترنت لمشاهدة الإعلان.</string>
+    <string name="rewarded_offline_toast">اتصل بالإنترنت لفتح القيم المخفية.</string>
+    <string name="rewarded_no_fill_message">لا يتوفر إعلان حاليًا. يرجى المحاولة بعد قليل.</string>
+    <string name="rewarded_unlocked_toast">تم الفتح لمدة 30 دقيقة للبطاقات الثلاث</string>
+    <string name="rewarded_closed_early_toast">أكمل الإعلان لفتح الوصول.</string>
 </resources>

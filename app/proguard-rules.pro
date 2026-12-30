@@ -66,6 +66,12 @@
 -keepclassmembers class * extends com.google.android.gms.ads.interstitial.InterstitialAdLoadCallback {
     public *;
 }
+-keepclassmembers class * extends com.google.android.gms.ads.rewarded.RewardedAdLoadCallback {
+    public *;
+}
+-keepclassmembers class * implements com.google.android.gms.ads.OnUserEarnedRewardListener {
+    public *;
+}
 -keepclassmembers class * extends com.google.android.gms.ads.FullScreenContentCallback {
     public *;
 }

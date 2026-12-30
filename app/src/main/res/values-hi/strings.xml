@@ -1364,4 +1364,25 @@
     <string name="mask_reveal_cd">3 सेकंड के लिए छिपे हुए मान दिखाएं</string>
     <string name="mask_hide_cd_fmt">अभी छिपाएं (%1$s सेकंड शेष)</string>
     <string name="mask_hidden_value_cd">छिपा हुआ मान। देखने के लिए आँख के आइकन पर टैप करें।</string>
+    <string name="mask_reveal_pass_active_cd">छिपे मान दिखाएं (30 मिनट का पास सक्रिय है)</string>
+    <string name="mask_reveal_locked_cd">विज्ञापन देखकर छिपे मान अनलॉक करें</string>
+    <string name="mask_hide_cd_min_fmt">अभी छिपाएं (%1$s मि. शेष)</string>
+
+    <!-- Rewarded Ad Opt-In Unlock Sheet -->
+    <string name="rewarded_duration_pill">30मि.</string>
+    <string name="rewarded_sheet_title">एक्सेस अनलॉक करें</string>
+    <string name="rewarded_sheet_subtitle">30 मिनट का एक्सेस</string>
+    <string name="rewarded_benefit_earned_leave">अर्जित अवकाश</string>
+    <string name="rewarded_benefit_leave_balance">अवकाश शेष</string>
+    <string name="rewarded_benefit_sent_spent">खर्च / भेजा</string>
+    <string name="rewarded_watch_ad_btn">विज्ञापन देखकर अनलॉक करें</string>
+    <string name="rewarded_loading_ad">विज्ञापन लोड हो रहा है…</string>
+    <string name="rewarded_retry_btn">पुनः प्रयास करें</string>
+    <string name="rewarded_not_now">अभी नहीं</string>
+    <string name="rewarded_footer_trust">विज्ञापन पूरा होने के बाद एक्सेस चालू होगा।</string>
+    <string name="rewarded_offline_message">विज्ञापन देखने के लिए इंटरनेट से जुड़ें।</string>
+    <string name="rewarded_offline_toast">छिपे हुए मान अनलॉक करने के लिए इंटरनेट से जुड़ें।</string>
+    <string name="rewarded_no_fill_message">अभी कोई विज्ञापन उपलब्ध नहीं है। थोड़ी देर बाद पुनः प्रयास करें।</string>
+    <string name="rewarded_unlocked_toast">सभी 3 कार्ड 30 मिनट के लिए अनलॉक हुए</string>
+    <string name="rewarded_closed_early_toast">एक्सेस अनलॉक करने के लिए विज्ञापन पूरा देखें।</string>
 </resources>

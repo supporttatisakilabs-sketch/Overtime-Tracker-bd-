@@ -1388,4 +1388,25 @@
     <string name="mask_short_placeholder" translatable="false">••</string>
     <string name="mask_medium_placeholder" translatable="false">•••</string>
     <string name="mask_currency_placeholder" translatable="false">৳ ••••</string>
+    <string name="mask_reveal_pass_active_cd">Show hidden values (30-minute pass active)</string>
+    <string name="mask_reveal_locked_cd">Unlock hidden values by watching an ad</string>
+    <string name="mask_hide_cd_min_fmt">Hide values now (%1$s m left)</string>
+
+    <!-- Rewarded Ad Opt-In Unlock Sheet -->
+    <string name="rewarded_duration_pill">30m</string>
+    <string name="rewarded_sheet_title">Unlock Access</string>
+    <string name="rewarded_sheet_subtitle">30 minutes of access</string>
+    <string name="rewarded_benefit_earned_leave">Leave Earned</string>
+    <string name="rewarded_benefit_leave_balance">Leave Balance</string>
+    <string name="rewarded_benefit_sent_spent">Sent / Spent</string>
+    <string name="rewarded_watch_ad_btn">Watch Ad to Unlock</string>
+    <string name="rewarded_loading_ad">Loading ad…</string>
+    <string name="rewarded_retry_btn">Retry</string>
+    <string name="rewarded_not_now">Not now</string>
+    <string name="rewarded_footer_trust">Access activates after ad completion.</string>
+    <string name="rewarded_offline_message">Connect to the internet to watch an ad.</string>
+    <string name="rewarded_offline_toast">Connect to the internet to unlock hidden values.</string>
+    <string name="rewarded_no_fill_message">No ad available right now. Please try again shortly.</string>
+    <string name="rewarded_unlocked_toast">30 minutes unlocked for all 3 cards</string>
+    <string name="rewarded_closed_early_toast">Complete the ad to unlock access.</string>
 </resources>

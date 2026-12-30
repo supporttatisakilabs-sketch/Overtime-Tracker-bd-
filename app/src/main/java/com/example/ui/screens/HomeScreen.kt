@@ -58,6 +58,8 @@ import com.example.ui.components.PaydayPickerDialog
 import com.example.ui.components.PersonalExpenseEntrySheet
 import com.example.ui.components.PersonalExpenseSummaryCard
 import com.example.ui.components.RemoteNoticesStack
+import com.example.ui.components.RewardedSheetUiState
+import com.example.ui.components.RewardedUnlockSheet
 import com.example.ui.components.rememberMaskRevealController
 import com.example.ui.theme.NightBlue
 import com.example.ui.theme.SuccessGreen
@@ -69,14 +71,24 @@ import com.example.util.AppToastManager
 import com.example.util.EarnedLeaveSummary
 import com.example.util.LaborLawCalculator
 import com.example.util.LanguageManager
+import com.example.util.MaskedCardKey
 import com.example.util.MonthLockPolicy
+import com.example.util.NetworkMonitor
 import com.example.util.PaydayCountdownCalculator
 import com.example.BuildConfig
 import com.example.util.NoticePriorityResolver
 import com.example.util.PaydayCountdownResult
 import com.example.util.RemoteAppConfigManager
+import com.example.util.RemoteAppConfigPolicy
 import com.example.util.ResponsiveUtils
+import com.example.util.RewardedAdGatePolicy
+import com.example.util.RewardedAdManager
+import com.example.util.RewardedOutcome
+import com.example.util.RewardedUnlockPassStore
 import com.example.util.TargetProgressColorHelper
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -141,10 +153,66 @@ fun HomeScreen(
     val showPersonalExpenseCard by AppCustomizeManager.showPersonalExpenseCardFlow.collectAsStateWithLifecycle(
         initialValue = initialShowPersonalExpense
     )
-    val maskRevealController = rememberMaskRevealController()
     val remoteFlags by RemoteAppConfigManager.remoteFlags.collectAsStateWithLifecycle()
     val remoteNoticesConfig by RemoteAppConfigManager.inAppNotices.collectAsStateWithLifecycle()
     val dismissedNoticeIds by RemoteAppConfigManager.dismissedNoticeIds.collectAsStateWithLifecycle()
+    val isOnline by NetworkMonitor.observeIsOnline(context).collectAsStateWithLifecycle(
+        initialValue = remember(context) { NetworkMonitor.hasAnyInternetConnection(context) }
+    )
+    val passStore = remember(context) { RewardedUnlockPassStore.get(context) }
+    val firstInstallTimeMs = remember(context) { RemoteAppConfigManager.getFirstInstallTimeMs(context) }
+    val isRewardedGateActive = remember(remoteFlags, firstInstallTimeMs) {
+        RemoteAppConfigPolicy.canShowRewardedAd(
+            flags = remoteFlags,
+            firstInstallTimeMs = firstInstallTimeMs,
+            nowMs = System.currentTimeMillis()
+        )
+    }
+    val passRemainingMs by passStore.remainingMs.collectAsStateWithLifecycle()
+    val hasActivePass = passRemainingMs > 0L
+
+    var pendingUnlockKey by remember { mutableStateOf<MaskedCardKey?>(null) }
+    var rewardedSheetState by remember { mutableStateOf<RewardedSheetUiState>(RewardedSheetUiState.Ready) }
+    var activeRewardedJob by remember { mutableStateOf<Job?>(null) }
+    val homeCoroutineScope = rememberCoroutineScope()
+
+    val maskRevealController = rememberMaskRevealController(
+        isStrictGateActive = isRewardedGateActive,
+        activePassRemainingProvider = remember(passStore) { { passStore.getRemainingMs() } },
+        onUnlockRequired = remember(context, localizedCtx) {
+            { key: MaskedCardKey ->
+                if (!NetworkMonitor.hasAnyInternetConnection(context)) {
+                    AppToastManager.showInfo(localizedCtx.getString(R.string.rewarded_offline_toast))
+                } else {
+                    rewardedSheetState = RewardedSheetUiState.Ready
+                    pendingUnlockKey = key
+                }
+            }
+        }
+    )
+
+    // Keep active 30m pass ring synced smoothly (1s tick ONLY while pass is active)
+    LaunchedEffect(isRewardedGateActive, hasActivePass, maskRevealController) {
+        if (!isRewardedGateActive) {
+            pendingUnlockKey = null
+            return@LaunchedEffect
+        }
+        var currentRem = passStore.getRemainingMs()
+        maskRevealController.syncPassRemaining(currentRem)
+        while (currentRem > 0L) {
+            delay(1_000L)
+            currentRem = passStore.getRemainingMs()
+            maskRevealController.syncPassRemaining(currentRem)
+        }
+    }
+
+    // Intent-based Rewarded Ad preload (online + flag ON + no active pass)
+    LaunchedEffect(isRewardedGateActive, isOnline, hasActivePass) {
+        if (isRewardedGateActive && isOnline && !hasActivePass) {
+            RewardedAdManager.preloadIfEligible(context = context, hasActivePass = false)
+        }
+    }
+
     val hasActiveRemoteBanners = remember(remoteFlags, remoteNoticesConfig, dismissedNoticeIds) {
         val nowMs = System.currentTimeMillis()
         remoteFlags.isMaintenanceBannerActive(nowMs) ||
@@ -182,6 +250,7 @@ fun HomeScreen(
     // in-screen deduction/expense sheets resize cleanly above bottomBar.
     val hasBlockingSheet = showLockedInfoDialog ||
         showUnlockConfirmDialog ||
+        pendingUnlockKey != null ||
         (showPaydayCountdown && showPaydayPickerDialog) ||
         (showPersonalExpenseCard && personalExpenseToDelete != null)
     LaunchedEffect(hasBlockingSheet) {
@@ -2770,4 +2839,85 @@ fun HomeScreen(
             onSetMonthLock(false)
         }
     )
+
+    // Opt-in Rewarded Ad Unlock Bottom Sheet (exact approved wireframe)
+    val unlockTargetKey = pendingUnlockKey
+    if (isRewardedGateActive && unlockTargetKey != null) {
+        RewardedUnlockSheet(
+            uiState = rewardedSheetState,
+            onDismiss = {
+                activeRewardedJob?.cancel()
+                activeRewardedJob = null
+                pendingUnlockKey = null
+                rewardedSheetState = RewardedSheetUiState.Ready
+            },
+            onWatchAdClick = {
+                if (rewardedSheetState is RewardedSheetUiState.Loading || activeRewardedJob?.isActive == true) {
+                    return@RewardedUnlockSheet
+                }
+                if (!NetworkMonitor.hasAnyInternetConnection(context)) {
+                    rewardedSheetState = RewardedSheetUiState.Offline
+                    return@RewardedUnlockSheet
+                }
+                activeRewardedJob = homeCoroutineScope.launch {
+                    try {
+                        rewardedSheetState = RewardedSheetUiState.Loading
+                        val outcome = RewardedAdManager.showAndAwaitOutcome(
+                            context = context,
+                            onLoadingChanged = { loading ->
+                                if (loading && pendingUnlockKey != null) {
+                                    rewardedSheetState = RewardedSheetUiState.Loading
+                                }
+                            }
+                        )
+                        when (outcome) {
+                            is RewardedOutcome.RewardEarnedAndDismissed -> {
+                                val granted = passStore.grantPass(RewardedAdGatePolicy.UNLOCK_PASS_DURATION_MS)
+                                val revealTarget = pendingUnlockKey ?: unlockTargetKey
+                                pendingUnlockKey = null
+                                rewardedSheetState = RewardedSheetUiState.Ready
+                                maskRevealController.syncPassRemaining(granted)
+                                AppToastManager.showSuccess(
+                                    localizedCtx.getString(R.string.rewarded_unlocked_toast),
+                                    isLong = true
+                                )
+                                maskRevealController.reveal(
+                                    key = revealTarget,
+                                    durationMs = granted,
+                                    isPassBacked = true,
+                                    ringTotalDurationMs = RewardedAdGatePolicy.UNLOCK_PASS_DURATION_MS
+                                )
+                            }
+                            RewardedOutcome.ClosedWithoutReward -> {
+                                rewardedSheetState = RewardedSheetUiState.Ready
+                                AppToastManager.showInfo(
+                                    localizedCtx.getString(R.string.rewarded_closed_early_toast)
+                                )
+                            }
+                            RewardedOutcome.SkippedOffline -> {
+                                rewardedSheetState = RewardedSheetUiState.Offline
+                            }
+                            RewardedOutcome.SkippedRemoteDisabled -> {
+                                pendingUnlockKey = null
+                                rewardedSheetState = RewardedSheetUiState.Ready
+                            }
+                            RewardedOutcome.SkippedNotResumed,
+                            RewardedOutcome.SkippedAlreadyShowing -> {
+                                rewardedSheetState = RewardedSheetUiState.Ready
+                            }
+                            RewardedOutcome.LoadTimedOut,
+                            is RewardedOutcome.LoadFailed,
+                            is RewardedOutcome.ShowFailed -> {
+                                rewardedSheetState = RewardedSheetUiState.NoFillError(
+                                    debugHint = RewardedAdGatePolicy.formatDebugDiagnostic(outcome)
+                                )
+                            }
+                        }
+                    } finally {
+                        activeRewardedJob = null
+                    }
+                }
+            }
+        )
+    }
 }

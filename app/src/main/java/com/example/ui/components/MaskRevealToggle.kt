@@ -36,23 +36,31 @@ import com.example.R
 import com.example.util.LaborLawCalculator
 import com.example.util.MaskCardState
 import com.example.util.MaskRevealController
+import com.example.util.MaskedCardKey
 import com.example.util.RewardedUnlockProvider
 
 /**
  * Remembers a [MaskRevealController] bound to the current composition scope and lifecycle.
- * Automatically re-masks all sensitive cards whenever the host moves to `ON_PAUSE` or `ON_STOP`.
+ * Automatically re-masks all sensitive cards whenever the host moves to `ON_PAUSE` or `ON_STOP`
+ * (while preserving any active 30-minute shared unlock pass).
  */
 @Composable
 fun rememberMaskRevealController(
     revealDurationMs: Long = MaskRevealController.DEFAULT_REVEAL_DURATION_MS,
-    unlockProvider: RewardedUnlockProvider = RewardedUnlockProvider.FreePeek
+    unlockProvider: RewardedUnlockProvider = RewardedUnlockProvider.FreePeek,
+    isStrictGateActive: Boolean = false,
+    activePassRemainingProvider: (() -> Long)? = null,
+    onUnlockRequired: ((MaskedCardKey) -> Unit)? = null
 ): MaskRevealController {
     val scope = rememberCoroutineScope()
-    val controller = remember(scope, revealDurationMs, unlockProvider) {
+    val controller = remember(scope, revealDurationMs, unlockProvider, isStrictGateActive, activePassRemainingProvider, onUnlockRequired) {
         MaskRevealController(
             scope = scope,
             defaultRevealDurationMs = revealDurationMs,
-            unlockProvider = unlockProvider
+            unlockProvider = unlockProvider,
+            isStrictGateActive = isStrictGateActive,
+            activePassRemainingProvider = activePassRemainingProvider,
+            onUnlockRequired = onUnlockRequired
         )
     }
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -72,8 +80,9 @@ fun rememberMaskRevealController(
 }
 
 /**
- * Accessible 48dp eye-icon toggle button with a subtle circular 3-second countdown ring
- * when revealed. Never shrinks its interactive touch target below Material 3's 48dp minimum.
+ * Accessible 48dp eye-icon toggle button with a subtle circular countdown ring when revealed
+ * or when a 30-minute Rewarded unlock pass is active. Never shrinks its interactive touch target
+ * below Material 3's 48dp minimum.
  */
 @Composable
 fun MaskRevealEyeButton(
@@ -83,18 +92,30 @@ fun MaskRevealEyeButton(
     testTag: String,
     modifier: Modifier = Modifier
 ) {
-    val secsStr = LaborLawCalculator.formatNumber(state.remainingSecondsCeil.toDouble(), isBnDigits, 0)
-    val contentDesc = if (state.isRevealed) {
-        stringResource(R.string.mask_hide_cd_fmt, secsStr)
-    } else {
-        stringResource(R.string.mask_reveal_cd)
+    val contentDesc = when {
+        state.isRevealed && state.remainingMs > 60_000L -> {
+            val minsStr = LaborLawCalculator.formatNumber(state.remainingMinutesCeil.toDouble(), isBnDigits, 0)
+            stringResource(R.string.mask_hide_cd_min_fmt, minsStr)
+        }
+        state.isRevealed -> {
+            val secsStr = LaborLawCalculator.formatNumber(state.remainingSecondsCeil.toDouble(), isBnDigits, 0)
+            stringResource(R.string.mask_hide_cd_fmt, secsStr)
+        }
+        state.hasActivePass -> stringResource(R.string.mask_reveal_pass_active_cd)
+        state.isStrictGateActive -> stringResource(R.string.mask_reveal_locked_cd)
+        else -> stringResource(R.string.mask_reveal_cd)
     }
-    val ringColor = MaterialTheme.colorScheme.primary
-    val trackColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
-    val iconTint = if (state.isRevealed) {
+    val showRing = state.isRevealed || state.hasActivePass
+    val ringColor = if (state.isRevealed) {
         MaterialTheme.colorScheme.primary
     } else {
-        MaterialTheme.colorScheme.onSurfaceVariant
+        MaterialTheme.colorScheme.primary.copy(alpha = 0.65f)
+    }
+    val trackColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
+    val iconTint = when {
+        state.isRevealed -> MaterialTheme.colorScheme.primary
+        state.hasActivePass -> MaterialTheme.colorScheme.primary.copy(alpha = 0.85f)
+        else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
 
     IconButton(
@@ -105,7 +126,7 @@ fun MaskRevealEyeButton(
             modifier = Modifier.size(32.dp),
             contentAlignment = Alignment.Center
         ) {
-            if (state.isRevealed) {
+            if (showRing) {
                 Canvas(modifier = Modifier.size(30.dp)) {
                     val strokePx = 2.dp.toPx()
                     val inset = strokePx / 2f

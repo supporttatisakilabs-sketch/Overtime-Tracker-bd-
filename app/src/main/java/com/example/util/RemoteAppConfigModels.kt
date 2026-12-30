@@ -814,6 +814,16 @@ object RemoteAppConfigPolicy {
         return true
     }
 
+    fun canShowRewardedAd(
+        flags: RemoteFlagsConfig,
+        firstInstallTimeMs: Long,
+        nowMs: Long
+    ): Boolean {
+        if (flags.adCrisisKillSwitch || !flags.adsEnabled || !flags.rewardedAdsEnabled) return false
+        if (isInNewUserAdGracePeriod(firstInstallTimeMs, nowMs, flags.newUserAdGraceDays)) return false
+        return true
+    }
+
     fun localDateKey(nowMs: Long = System.currentTimeMillis()): String {
         return SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(nowMs))
     }

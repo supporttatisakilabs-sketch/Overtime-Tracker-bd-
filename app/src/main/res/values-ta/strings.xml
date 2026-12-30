@@ -1364,4 +1364,25 @@
     <string name="mask_reveal_cd">மறைந்த மதிப்புகளை 3 விநாடிகளுக்குக் காட்டு</string>
     <string name="mask_hide_cd_fmt">இப்போதே மறை (%1$s விநாடி மீதம்)</string>
     <string name="mask_hidden_value_cd">மறைந்த மதிப்பு. காண கண் ஐகானைத் தட்டவும்.</string>
+    <string name="mask_reveal_pass_active_cd">மறைந்த மதிப்புகளைக் காட்டு (30 நிமிட பாஸ் செயலில்)</string>
+    <string name="mask_reveal_locked_cd">விளம்பரம் பார்த்து மறைந்த மதிப்புகளைத் திற</string>
+    <string name="mask_hide_cd_min_fmt">இப்போதே மறை (%1$s நி. மீதம்)</string>
+
+    <!-- Rewarded Ad Opt-In Unlock Sheet -->
+    <string name="rewarded_duration_pill">30நி.</string>
+    <string name="rewarded_sheet_title">அணுகலைத் திறக்கவும்</string>
+    <string name="rewarded_sheet_subtitle">30 நிமிட அணுகல்</string>
+    <string name="rewarded_benefit_earned_leave">ஈட்டிய விடுப்பு</string>
+    <string name="rewarded_benefit_leave_balance">விடுப்பு இருப்பு</string>
+    <string name="rewarded_benefit_sent_spent">செலவு / அனுப்பு</string>
+    <string name="rewarded_watch_ad_btn">விளம்பரம் பார்த்துத் திற</string>
+    <string name="rewarded_loading_ad">விளம்பரம் ஏற்றப்படுகிறது…</string>
+    <string name="rewarded_retry_btn">மீண்டும் முயற்சி</string>
+    <string name="rewarded_not_now">இப்போது இல்லை</string>
+    <string name="rewarded_footer_trust">விளம்பரம் முடிந்ததும் அணுகல் செயல்படும்.</string>
+    <string name="rewarded_offline_message">விளம்பரம் பார்க்க இணையத்தில் இணையவும்.</string>
+    <string name="rewarded_offline_toast">மறைந்த மதிப்புகளைத் திறக்க இணையத்தில் இணையவும்.</string>
+    <string name="rewarded_no_fill_message">இப்போது விளம்பரம் கிடைக்கவில்லை. சிறிது நேரத்தில் முயற்சிக்கவும்.</string>
+    <string name="rewarded_unlocked_toast">3 அட்டைகளும் 30 நிமிடங்களுக்குத் திறக்கப்பட்டன</string>
+    <string name="rewarded_closed_early_toast">அணுகலைத் திறக்க விளம்பரத்தை முழுமையாகப் பார்க்கவும்.</string>
 </resources>

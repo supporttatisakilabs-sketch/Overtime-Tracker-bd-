@@ -1384,4 +1384,25 @@
     <string name="mask_reveal_cd">৩ সেকেন্ডের জন্য লুকানো মান দেখুন</string>
     <string name="mask_hide_cd_fmt">এখনই লুকান (%1$s সেকেন্ড বাকি)</string>
     <string name="mask_hidden_value_cd">লুকানো মান। দেখতে চোখের আইকনে ট্যাপ করুন।</string>
+    <string name="mask_reveal_pass_active_cd">লুকানো মান দেখুন (৩০ মিনিটের পাস চালু আছে)</string>
+    <string name="mask_reveal_locked_cd">অ্যাড দেখে লুকানো মান আনলক করুন</string>
+    <string name="mask_hide_cd_min_fmt">এখনই লুকান (%1$s মি. বাকি)</string>
+
+    <!-- Rewarded Ad Opt-In Unlock Sheet -->
+    <string name="rewarded_duration_pill">৩০মি.</string>
+    <string name="rewarded_sheet_title">অ্যাক্সেস আনলক করুন</string>
+    <string name="rewarded_sheet_subtitle">৩০ মিনিটের অ্যাক্সেস</string>
+    <string name="rewarded_benefit_earned_leave">অর্জিত ছুটি</string>
+    <string name="rewarded_benefit_leave_balance">ছুটির ব্যালেন্স</string>
+    <string name="rewarded_benefit_sent_spent">খরচ / পাঠানো</string>
+    <string name="rewarded_watch_ad_btn">অ্যাড দেখে আনলক করুন</string>
+    <string name="rewarded_loading_ad">অ্যাড লোড হচ্ছে…</string>
+    <string name="rewarded_retry_btn">আবার চেষ্টা করুন</string>
+    <string name="rewarded_not_now">এখন নয়</string>
+    <string name="rewarded_footer_trust">অ্যাড সম্পূর্ণ হলেই অ্যাক্সেস চালু হবে।</string>
+    <string name="rewarded_offline_message">অ্যাড দেখতে ইন্টারনেটে সংযুক্ত হন।</string>
+    <string name="rewarded_offline_toast">লুকানো মান আনলক করতে ইন্টারনেটে সংযুক্ত হন।</string>
+    <string name="rewarded_no_fill_message">এই মুহূর্তে কোনো অ্যাড পাওয়া যায়নি। একটু পরে আবার চেষ্টা করুন।</string>
+    <string name="rewarded_unlocked_toast">৩টি কার্ডেই ৩০ মিনিটের জন্য আনলক হয়েছে</string>
+    <string name="rewarded_closed_early_toast">অ্যাক্সেস আনলক করতে অ্যাডটি সম্পূর্ণ দেখুন।</string>
 </resources>

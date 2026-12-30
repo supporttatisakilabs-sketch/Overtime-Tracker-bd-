@@ -310,6 +310,14 @@ object RemoteAppConfigManager {
                         ) {
                             GeneralInterstitialAdManager.clearCachedAdOnRemoteDisable()
                         }
+                        if (!RemoteAppConfigPolicy.canShowRewardedAd(
+                                parsed,
+                                getFirstInstallTimeMs(appContext),
+                                System.currentTimeMillis()
+                            )
+                        ) {
+                            RewardedAdManager.clearCachedAdOnRemoteDisable()
+                        }
                     }
                     DOC_IN_APP_NOTICES -> {
                         val parsed = RemoteAppConfigParser.parseInAppNotices(data)
@@ -480,6 +488,16 @@ object RemoteAppConfigManager {
             firstInstallTimeMs = getFirstInstallTimeMs(appContext),
             nowMs = nowMs,
             dailyShownCount = getDailyInterstitialCount(appContext, nowMs)
+        )
+    }
+
+    fun canShowRewardedAdNow(context: Context, nowMs: Long = System.currentTimeMillis()): Boolean {
+        val appContext = context.applicationContext
+        hydrate(appContext)
+        return RemoteAppConfigPolicy.canShowRewardedAd(
+            flags = _remoteFlags.value,
+            firstInstallTimeMs = getFirstInstallTimeMs(appContext),
+            nowMs = nowMs
         )
     }
 
