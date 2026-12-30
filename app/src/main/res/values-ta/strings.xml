@@ -848,7 +848,7 @@
     <string name="privacy_security_title">தனியுரிமை பாதுகாப்பு</string>
     <string name="privacy_security_status_off">ஆஃப் (இயல்பு நிலை)</string>
     <string name="privacy_security_status_on_fmt">ஆன் • %1$s</string>
-    <string name="privacy_security_dialog_desc">PIN பூட்டு இல்லாமல் சாதாரண கால்குலேட்டர் அல்லது செலவுக் கணக்கு செயலியாகத் திறக்கும். ரகசிய குறியீடு + = அழுத்தினால் உண்மையான செயலி திறக்கும்.</string>
+    <string name="privacy_security_dialog_desc">PIN பூட்டு இல்லாமல் சாதாரண கால்குலேட்டர் அல்லது செலவுக் கணக்கு செயலியாகத் திறக்கும். ரகசிய குறியீடு + = அழுத்தினால் %1$s திறக்கும்.</string>
     <string name="privacy_master_switch_label">தனியுரிமை பாதுகாப்பை இயக்கு</string>
     <string name="privacy_cover_type_title">மறைப்பு வகை</string>
     <string name="privacy_cover_calc">உண்மையான கால்குலேட்டர்</string>

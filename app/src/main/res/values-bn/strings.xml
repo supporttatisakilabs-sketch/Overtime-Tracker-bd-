@@ -868,7 +868,7 @@
     <string name="privacy_security_title">প্রাইভেসি সিকিউরিটি</string>
     <string name="privacy_security_status_off">বন্ধ (স্বাভাবিক মোড)</string>
     <string name="privacy_security_status_on_fmt">চালু • %1$s</string>
-    <string name="privacy_security_dialog_desc">কোনো পিন লক ছাড়াই অ্যাপটি স্বাভাবিক ক্যালকুলেটর বা খরচ খাতার ছদ্মবেশে চলবে। কভারে গোপন কোড লিখে = চাপলেই আসল অ্যাপ খুলবে। যেকোনো সময় এখান থেকে বন্ধ করলে আবার স্বাভাবিক অ্যাপ হয়ে যাবে।</string>
+    <string name="privacy_security_dialog_desc">কোনো পিন লক ছাড়াই অ্যাপটি স্বাভাবিক ক্যালকুলেটর বা খরচ খাতার ছদ্মবেশে চলবে। কভারে গোপন কোড লিখে = চাপলেই %1$s খুলবে। যেকোনো সময় এখান থেকে বন্ধ করলে আবার স্বাভাবিক অ্যাপ হয়ে যাবে।</string>
     <string name="privacy_master_switch_label">প্রাইভেসি সিকিউরিটি চালু করুন</string>
     <string name="privacy_cover_type_title">ছদ্মবেশের ধরন</string>
     <string name="privacy_cover_calc">রিয়েল ক্যালকুলেটর</string>

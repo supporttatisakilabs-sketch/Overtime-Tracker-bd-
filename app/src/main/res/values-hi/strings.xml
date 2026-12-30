@@ -848,7 +848,7 @@
     <string name="privacy_security_title">प्राइवेसी सिक्योरिटी</string>
     <string name="privacy_security_status_off">बंद (सामान्य मोड)</string>
     <string name="privacy_security_status_on_fmt">चालू • %1$s</string>
-    <string name="privacy_security_dialog_desc">बिना किसी PIN लॉक के ऐप सामान्य कैलकुलेटर या खर्च खाता बनकर खुलेगा। कवर में गुप्त कोड लिखकर = दबाने पर असली ऐप खुलेगा।</string>
+    <string name="privacy_security_dialog_desc">बिना किसी PIN लॉक के ऐप सामान्य कैलकुलेटर या खर्च खाता बनकर खुलेगा। कवर में गुप्त कोड लिखकर = दबाने पर %1$s खुलेगा।</string>
     <string name="privacy_master_switch_label">प्राइवेसी सिक्योरिटी चालू करें</string>
     <string name="privacy_cover_type_title">कवर ऐप चुनें</string>
     <string name="privacy_cover_calc">रियल कैलकुलेटर</string>

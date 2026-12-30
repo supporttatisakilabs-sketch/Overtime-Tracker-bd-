@@ -84,6 +84,8 @@ class R8ConfigurationGuardTest {
             "com.google.firebase.appcheck.playintegrity.PlayIntegrityAppCheckProviderFactory",
             "com.google.android.gms.ads.AdView",
             "com.google.android.gms.ads.interstitial.InterstitialAdLoadCallback",
+            "com.google.android.gms.ads.rewarded.RewardedAdLoadCallback",
+            "com.google.android.gms.ads.OnUserEarnedRewardListener",
             "com.google.android.gms.ads.FullScreenContentCallback",
             "androidx.credentials.CredentialManager",
             "com.google.android.libraries.identity.googleid.**"

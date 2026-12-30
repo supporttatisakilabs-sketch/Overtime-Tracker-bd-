@@ -848,7 +848,7 @@
     <string name="privacy_security_title">أمان الخصوصية</string>
     <string name="privacy_security_status_off">متوقف (الوضع العادي)</string>
     <string name="privacy_security_status_on_fmt">مفعل • %1$s</string>
-    <string name="privacy_security_dialog_desc">يفتح التطبيق كآلة حاسبة أو دفتر مصاريف عادي بدون شاشة قفل. أدخل رمزك السري ثم = لفتح التطبيق الحقيقي.</string>
+    <string name="privacy_security_dialog_desc">يفتح التطبيق كآلة حاسبة أو دفتر مصاريف عادي بدون شاشة قفل. أدخل رمزك السري ثم = لفتح %1$s.</string>
     <string name="privacy_master_switch_label">تفعيل أمان الخصوصية</string>
     <string name="privacy_cover_type_title">نوع الغطاء</string>
     <string name="privacy_cover_calc">آلة حاسبة حقيقية</string>

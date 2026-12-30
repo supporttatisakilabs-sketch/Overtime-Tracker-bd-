@@ -595,7 +595,7 @@
     <string name="salary_mode_custom_select_btn">Use Custom Mode</string>
     <string name="cd_salary_mode_help">Compare Automatic and Custom calculation modes</string>
     <string name="profile_running_month_scope_note">Changes apply to the running month &amp; future defaults; past or customized months stay unchanged.</string>
-    <string name="debug_open_ad_inspector">Debug: Open Ad Inspector</string>
+    <string name="debug_open_ad_inspector" translatable="false">Debug: Open Ad Inspector</string>
 
     <!-- RMG Info & Worker Hub ("Info" Tab) -->
     <string name="info_hub_title">RMG Info &amp; Tools</string>
