@@ -527,11 +527,14 @@ object RewardedAdManager {
 
             val appContext = activity.applicationContext
             rewardedAd.fullScreenContentCallback = object : FullScreenContentCallback() {
+                override fun onAdShowedFullScreenContent() {
+                    AdOrchestrator.recordRewardedShown(appContext)
+                }
+
                 override fun onAdDismissedFullScreenContent() {
+                    // Always start the 3-minute Interstitial cooldown from ad close (earned or early close)
+                    AdOrchestrator.recordFullScreenDismissed(appContext)
                     val outcome = tracker.resolveOnDismiss()
-                    if (outcome is RewardedOutcome.RewardEarnedAndDismissed) {
-                        AdOrchestrator.recordRewardedCompleted(appContext)
-                    }
                     finishOnce(outcome)
                 }
 

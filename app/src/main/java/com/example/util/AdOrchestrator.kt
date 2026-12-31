@@ -34,8 +34,6 @@ data class AdOrchestratorSnapshot(
     val lastBackgroundElapsedMs: Long = 0L,
     val dailyKey: String = "",
     val dailyInterstitialCount: Int = 0,
-    val rewardedShieldUntilWallMs: Long = 0L,
-    val rewardedShieldUntilElapsedMs: Long = 0L,
     val interstitialFailCount: Int = 0,
     val interstitialNextRetryWallMs: Long = 0L,
     val interstitialNextRetryElapsedMs: Long = 0L,
@@ -50,7 +48,6 @@ sealed class InterstitialGateResult {
     data object BlockedRemoteDisabled : InterstitialGateResult()
     data object BlockedNewUserGrace : InterstitialGateResult()
     data object BlockedColdStartWarmup : InterstitialGateResult()
-    data object BlockedRewardedShield : InterstitialGateResult()
     data object BlockedCooldown : InterstitialGateResult()
     data object BlockedSessionCap : InterstitialGateResult()
     data object BlockedDailyCap : InterstitialGateResult()
@@ -60,12 +57,15 @@ sealed class InterstitialGateResult {
 /**
  * Pure, testable international-standard AdMob pacing & policy engine (Balanced Revenue & Clean UX).
  *
- * Replaces legacy fragmented 60s / 6-per-day RAM-only timers with:
+ * Enforces:
  * - 3-day new-user grace for Interstitials (Banner + opt-in Rewarded stay allowed).
  * - 90-second cold-start session warmup before any Interstitial.
- * - 180-second (3 min) global full-screen cooldown persisted across close/reboot (hard floor >= 120s).
+ * - 180-second (3 min) global full-screen cooldown counted from when ANY full-screen ad closes
+ *   (Interstitial or Rewarded, including early-closed Rewarded), persisted across close/reboot
+ *   with a hard floor >= 120s.
+ * - Opt-in Rewarded ads remain available immediately (only guarded by cross-format mutex) and
+ *   NEVER create a 30-minute Interstitial shield.
  * - Max 2 Interstitials per session (30-min idle resets session) and max 4 per day (remote clamp 0..10).
- * - 30-minute Rewarded -> Interstitial shield after a completed Rewarded ad.
  * - Persistent exponential preload backoff: 15s -> 60s -> 5m -> 15m.
  */
 object AdOrchestratorPolicy {
@@ -85,6 +85,8 @@ object AdOrchestratorPolicy {
     const val DEFAULT_COLD_START_WARMUP_SEC = 90
     const val MAX_COLD_START_WARMUP_SEC = 600
 
+    // Retained solely for RemoteAppConfigModels schema backwards compatibility with OT Admin.
+    // No longer used to block Interstitial ads.
     const val DEFAULT_REWARDED_SHIELD_MINUTES = 30
     const val MAX_REWARDED_SHIELD_MINUTES = 180
 
@@ -113,10 +115,6 @@ object AdOrchestratorPolicy {
 
     fun resolveColdStartWarmupMs(remoteWarmupSec: Int): Long {
         return remoteWarmupSec.coerceIn(0, MAX_COLD_START_WARMUP_SEC) * 1_000L
-    }
-
-    fun resolveRewardedShieldMs(remoteShieldMinutes: Int): Long {
-        return remoteShieldMinutes.coerceIn(0, MAX_REWARDED_SHIELD_MINUTES) * 60_000L
     }
 
     fun computeBackoffMs(consecutiveFailures: Int): Long {
@@ -255,19 +253,6 @@ object AdOrchestratorPolicy {
         ) {
             return InterstitialGateResult.BlockedNewUserGrace
         }
-        val shieldBoundMs = resolveRewardedShieldMs(flags.rewardedShieldMinutes).coerceAtLeast(
-            DEFAULT_REWARDED_SHIELD_MINUTES * 60_000L
-        )
-        val shieldRemainingMs = computeRemainingMs(
-            expiresAtWallMs = snapshot.rewardedShieldUntilWallMs,
-            expiresAtElapsedMs = snapshot.rewardedShieldUntilElapsedMs,
-            nowWallMs = nowWallMs,
-            nowElapsedMs = nowElapsedMs,
-            maxBoundMs = shieldBoundMs
-        )
-        if (shieldRemainingMs > 0L) {
-            return InterstitialGateResult.BlockedRewardedShield
-        }
         val dailyCount = effectiveDailyCount(snapshot, nowWallMs)
         if (dailyCount >= dailyCap) {
             return InterstitialGateResult.BlockedDailyCap
@@ -324,8 +309,6 @@ class AdOrchestratorStore internal constructor(
             lastBackgroundElapsedMs = prefs.getLong(KEY_LAST_BG_ELAPSED, 0L),
             dailyKey = prefs.getString(KEY_DAILY_KEY, "").orEmpty(),
             dailyInterstitialCount = prefs.getInt(KEY_DAILY_INT_COUNT, 0).coerceAtLeast(0),
-            rewardedShieldUntilWallMs = prefs.getLong(KEY_SHIELD_UNTIL_WALL, 0L),
-            rewardedShieldUntilElapsedMs = prefs.getLong(KEY_SHIELD_UNTIL_ELAPSED, 0L),
             interstitialFailCount = prefs.getInt(KEY_INT_FAIL_COUNT, 0).coerceAtLeast(0),
             interstitialNextRetryWallMs = prefs.getLong(KEY_INT_NEXT_RETRY_WALL, 0L),
             interstitialNextRetryElapsedMs = prefs.getLong(KEY_INT_NEXT_RETRY_ELAPSED, 0L),
@@ -376,42 +359,43 @@ class AdOrchestratorStore internal constructor(
             .apply()
     }
 
-    fun recordRewardedCompleted(shieldDurationMs: Long) = synchronized(lock) {
+    /**
+     * Records a Rewarded full-screen impression (crash-safe cooldown anchor + backoff reset).
+     * Never modifies Interstitial daily/session counters and never writes a 30m shield.
+     */
+    fun recordRewardedShown() = synchronized(lock) {
         val nowWall = clock.wallTimeMs()
         val nowElapsed = clock.elapsedRealtimeMs()
-        val safeShield = shieldDurationMs.coerceIn(0L, AdOrchestratorPolicy.MAX_REWARDED_SHIELD_MINUTES * 60_000L)
-        val editor = prefs.edit()
+        prefs.edit()
             .putLong(KEY_LAST_FS_WALL, nowWall)
             .putLong(KEY_LAST_FS_ELAPSED, nowElapsed)
             .putInt(KEY_REW_FAIL_COUNT, 0)
             .putLong(KEY_REW_NEXT_RETRY_WALL, 0L)
             .putLong(KEY_REW_NEXT_RETRY_ELAPSED, 0L)
-        if (safeShield > 0L) {
-            editor
-                .putLong(KEY_SHIELD_UNTIL_WALL, nowWall + safeShield)
-                .putLong(KEY_SHIELD_UNTIL_ELAPSED, nowElapsed + safeShield)
-        }
-        editor.apply()
+            .apply()
     }
 
-    fun syncShieldIfLonger(remainingPassMs: Long) = synchronized(lock) {
-        if (remainingPassMs <= 0L) return@synchronized
+    /**
+     * Refreshes ONLY the global full-screen cooldown anchor when an Interstitial or Rewarded ad closes
+     * so the full 3-minute cooldown is counted from dismissal without double-counting impressions.
+     */
+    fun recordFullScreenDismissed() = synchronized(lock) {
         val nowWall = clock.wallTimeMs()
         val nowElapsed = clock.elapsedRealtimeMs()
-        val snap = readSnapshot()
-        val maxBound = AdOrchestratorPolicy.MAX_REWARDED_SHIELD_MINUTES * 60_000L
-        val currentShield = AdOrchestratorPolicy.computeRemainingMs(
-            expiresAtWallMs = snap.rewardedShieldUntilWallMs,
-            expiresAtElapsedMs = snap.rewardedShieldUntilElapsedMs,
-            nowWallMs = nowWall,
-            nowElapsedMs = nowElapsed,
-            maxBoundMs = maxBound
-        )
-        if (remainingPassMs > currentShield) {
-            val safe = remainingPassMs.coerceAtMost(maxBound)
+        prefs.edit()
+            .putLong(KEY_LAST_FS_WALL, nowWall)
+            .putLong(KEY_LAST_FS_ELAPSED, nowElapsed)
+            .apply()
+    }
+
+    /**
+     * Cleans up obsolete 30-minute Rewarded Shield keys left by older app versions.
+     */
+    fun clearLegacyShieldKeys() = synchronized(lock) {
+        if (prefs.contains(LEGACY_KEY_SHIELD_UNTIL_WALL) || prefs.contains(LEGACY_KEY_SHIELD_UNTIL_ELAPSED)) {
             prefs.edit()
-                .putLong(KEY_SHIELD_UNTIL_WALL, nowWall + safe)
-                .putLong(KEY_SHIELD_UNTIL_ELAPSED, nowElapsed + safe)
+                .remove(LEGACY_KEY_SHIELD_UNTIL_WALL)
+                .remove(LEGACY_KEY_SHIELD_UNTIL_ELAPSED)
                 .apply()
         }
     }
@@ -464,8 +448,8 @@ class AdOrchestratorStore internal constructor(
         private const val KEY_LAST_BG_ELAPSED = "last_bg_elapsed_ms"
         private const val KEY_DAILY_KEY = "daily_key"
         private const val KEY_DAILY_INT_COUNT = "daily_int_count"
-        private const val KEY_SHIELD_UNTIL_WALL = "shield_until_wall_ms"
-        private const val KEY_SHIELD_UNTIL_ELAPSED = "shield_until_elapsed_ms"
+        private const val LEGACY_KEY_SHIELD_UNTIL_WALL = "shield_until_wall_ms"
+        private const val LEGACY_KEY_SHIELD_UNTIL_ELAPSED = "shield_until_elapsed_ms"
         private const val KEY_INT_FAIL_COUNT = "int_fail_count"
         private const val KEY_INT_NEXT_RETRY_WALL = "int_next_retry_wall_ms"
         private const val KEY_INT_NEXT_RETRY_ELAPSED = "int_next_retry_elapsed_ms"
@@ -504,12 +488,8 @@ object AdOrchestrator {
     fun initialize(context: Context) {
         try {
             val s = store(context)
+            s.clearLegacyShieldKeys()
             s.onForeground()
-            // Ensure active Rewarded unlock pass from prior session also enforces the Interstitial shield
-            val passRemaining = RewardedUnlockPassStore.get(context).remainingMs.value
-            if (passRemaining > 0L) {
-                s.syncShieldIfLonger(passRemaining)
-            }
         } catch (e: Exception) {
             Log.w(TAG, "AdOrchestrator initialize failed safely: ${e.message}")
         }
@@ -621,21 +601,19 @@ object AdOrchestrator {
         }
     }
 
-    fun recordRewardedCompleted(context: Context) {
+    fun recordRewardedShown(context: Context) {
         try {
-            val flags = RemoteAppConfigManager.remoteFlags.value
-            val shieldMs = AdOrchestratorPolicy.resolveRewardedShieldMs(flags.rewardedShieldMinutes)
-            store(context).recordRewardedCompleted(shieldMs)
+            store(context).recordRewardedShown()
         } catch (e: Exception) {
-            Log.w(TAG, "recordRewardedCompleted failed safely: ${e.message}")
+            Log.w(TAG, "recordRewardedShown failed safely: ${e.message}")
         }
     }
 
-    fun syncRewardedShield(context: Context, remainingPassMs: Long) {
+    fun recordFullScreenDismissed(context: Context) {
         try {
-            store(context).syncShieldIfLonger(remainingPassMs)
+            store(context).recordFullScreenDismissed()
         } catch (e: Exception) {
-            Log.w(TAG, "syncRewardedShield failed safely: ${e.message}")
+            Log.w(TAG, "recordFullScreenDismissed failed safely: ${e.message}")
         }
     }
 

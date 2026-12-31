@@ -22,7 +22,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34])
+@Config(sdk = [36])
 class AdOrchestratorAndUmpTest {
 
     private class MutableAdClock(
@@ -60,7 +60,7 @@ class AdOrchestratorAndUmpTest {
     }
 
     @Test
-    fun interstitialGate_enforcesConsentGraceWarmupShieldCooldownSessionAndDailyCaps() {
+    fun interstitialGate_enforcesConsentGraceWarmupCooldownSessionAndDailyCaps() {
         val dayMs = 86_400_000L
         val installWall = 1_700_000_000_000L
         val nowWall = installWall + 5L * dayMs
@@ -127,24 +127,7 @@ class AdOrchestratorAndUmpTest {
             )
         )
 
-        // 5. 30-min Rewarded -> Interstitial Shield
-        assertEquals(
-            InterstitialGateResult.BlockedRewardedShield,
-            AdOrchestratorPolicy.evaluateInterstitial(
-                canRequestAds = true,
-                flags = flags,
-                firstInstallTimeMs = installWall,
-                snapshot = baseSnap.copy(
-                    rewardedShieldUntilWallMs = nowWall + 600_000L,
-                    rewardedShieldUntilElapsedMs = nowElapsed + 600_000L
-                ),
-                activeFormat = null,
-                nowWallMs = nowWall,
-                nowElapsedMs = nowElapsed
-            )
-        )
-
-        // 6. 90-second cold-start warmup
+        // 5. 90-second cold-start warmup (Rewarded Shield no longer blocks Interstitial)
         assertEquals(
             InterstitialGateResult.BlockedColdStartWarmup,
             AdOrchestratorPolicy.evaluateInterstitial(
@@ -281,13 +264,24 @@ class AdOrchestratorAndUmpTest {
     }
 
     @Test
-    fun persistentStore_exponentialBackoffAndRewardedShield() {
+    fun persistentStore_exponentialBackoffAndLegacyShieldCleanup() {
         val ctx = ApplicationProvider.getApplicationContext<Context>()
         val prefs = ctx.getSharedPreferences("test_ad_orchestrator_backoff", Context.MODE_PRIVATE)
-        prefs.edit().clear().commit()
+        prefs.edit()
+            .clear()
+            .putLong("shield_until_wall_ms", 1_750_001_800_000L)
+            .putLong("shield_until_elapsed_ms", 1_900_000L)
+            .commit()
 
         val clock = MutableAdClock(wall = 1_750_000_000_000L, elapsed = 100_000L)
         val store = AdOrchestratorStore(prefs, clock)
+
+        // Legacy 30m shield keys are removed cleanly on upgrade
+        assertTrue(prefs.contains("shield_until_wall_ms"))
+        assertTrue(prefs.contains("shield_until_elapsed_ms"))
+        store.clearLegacyShieldKeys()
+        assertFalse(prefs.contains("shield_until_wall_ms"))
+        assertFalse(prefs.contains("shield_until_elapsed_ms"))
 
         // Fail 1 -> 15s backoff
         store.recordLoadFailure(AdFormat.INTERSTITIAL)
@@ -306,26 +300,141 @@ class AdOrchestratorAndUmpTest {
             AdOrchestratorPolicy.isPreloadInBackoff(AdFormat.INTERSTITIAL, store.readSnapshot(), clock.wall, clock.elapsed)
         )
 
-        // Rewarded completion sets 30-min shield
-        store.recordRewardedCompleted(30L * 60_000L)
-        val remAfter10m = AdOrchestratorPolicy.computeRemainingMs(
-            expiresAtWallMs = store.readSnapshot().rewardedShieldUntilWallMs,
-            expiresAtElapsedMs = store.readSnapshot().rewardedShieldUntilElapsedMs,
-            nowWallMs = clock.wall + 10L * 60_000L,
-            nowElapsedMs = clock.elapsed + 10L * 60_000L,
-            maxBoundMs = 30L * 60_000L
-        )
-        assertEquals(20L * 60_000L, remAfter10m)
-
         // Backward clock jump never locks forever
         val remSkew = AdOrchestratorPolicy.computeRemainingMs(
-            expiresAtWallMs = store.readSnapshot().rewardedShieldUntilWallMs,
+            expiresAtWallMs = clock.wall + 600_000L,
             expiresAtElapsedMs = 0L,
             nowWallMs = clock.wall - 86_400_000L,
             nowElapsedMs = 1_000L,
             maxBoundMs = 30L * 60_000L
         )
         assertEquals(0L, remSkew)
+    }
+
+    @Test
+    fun dismissAnchoredCooldown_countsInterstitialOnceAndCountsFromClose() {
+        val ctx = ApplicationProvider.getApplicationContext<Context>()
+        val prefs = ctx.getSharedPreferences("test_ad_orchestrator_dismiss_int", Context.MODE_PRIVATE)
+        prefs.edit().clear().commit()
+
+        val installWall = 1_700_000_000_000L
+        val startWall = installWall + 5L * 86_400_000L
+        val clock = MutableAdClock(wall = startWall, elapsed = 200_000L)
+        val store = AdOrchestratorStore(prefs, clock)
+        val flags = RemoteFlagsConfig(adsEnabled = true, interstitialEnabled = true)
+
+        store.onForeground()
+        // Advance past 90s cold-start warmup
+        clock.wall += 100_000L
+        clock.elapsed += 100_000L
+
+        // Interstitial opens at T=0
+        store.recordInterstitialShown()
+        assertEquals(1, store.readSnapshot().dailyInterstitialCount)
+        assertEquals(1, store.readSnapshot().sessionInterstitialCount)
+
+        // Video plays for 25s, then closes at T=25s
+        clock.wall += 25_000L
+        clock.elapsed += 25_000L
+        store.recordFullScreenDismissed()
+
+        // Impression counts MUST NOT increment again on dismiss
+        assertEquals(1, store.readSnapshot().dailyInterstitialCount)
+        assertEquals(1, store.readSnapshot().sessionInterstitialCount)
+
+        // 179s after close (204s after open): still blocked by cooldown
+        clock.wall += 179_000L
+        clock.elapsed += 179_000L
+        assertEquals(
+            InterstitialGateResult.BlockedCooldown,
+            AdOrchestratorPolicy.evaluateInterstitial(
+                canRequestAds = true,
+                flags = flags,
+                firstInstallTimeMs = installWall,
+                snapshot = store.readSnapshot(),
+                activeFormat = null,
+                nowWallMs = clock.wall,
+                nowElapsedMs = clock.elapsed
+            )
+        )
+
+        // 180s after close: allowed
+        clock.wall += 1_000L
+        clock.elapsed += 1_000L
+        assertEquals(
+            InterstitialGateResult.Allowed,
+            AdOrchestratorPolicy.evaluateInterstitial(
+                canRequestAds = true,
+                flags = flags,
+                firstInstallTimeMs = installWall,
+                snapshot = store.readSnapshot(),
+                activeFormat = null,
+                nowWallMs = clock.wall,
+                nowElapsedMs = clock.elapsed
+            )
+        )
+    }
+
+    @Test
+    fun rewardedAd_enforces3mInterstitialWaitFromCloseWithout30mShieldOrCountIncrement() {
+        val ctx = ApplicationProvider.getApplicationContext<Context>()
+        val prefs = ctx.getSharedPreferences("test_ad_orchestrator_rewarded_decoupled", Context.MODE_PRIVATE)
+        prefs.edit().clear().commit()
+
+        val installWall = 1_700_000_000_000L
+        val startWall = installWall + 5L * 86_400_000L
+        val clock = MutableAdClock(wall = startWall, elapsed = 200_000L)
+        val store = AdOrchestratorStore(prefs, clock)
+        val flags = RemoteFlagsConfig(adsEnabled = true, interstitialEnabled = true)
+
+        store.onForeground()
+        clock.wall += 100_000L
+        clock.elapsed += 100_000L
+
+        // Simulate Rewarded load failure then show -> clears Rewarded backoff, leaves Interstitial counts at 0
+        store.recordLoadFailure(AdFormat.REWARDED)
+        assertTrue(AdOrchestratorPolicy.isPreloadInBackoff(AdFormat.REWARDED, store.readSnapshot(), clock.wall, clock.elapsed))
+        store.recordRewardedShown()
+        assertFalse(AdOrchestratorPolicy.isPreloadInBackoff(AdFormat.REWARDED, store.readSnapshot(), clock.wall, clock.elapsed))
+        assertEquals(0, store.readSnapshot().dailyInterstitialCount)
+        assertEquals(0, store.readSnapshot().sessionInterstitialCount)
+
+        // Simulate 30s ad playback followed by dismiss (earned OR early close)
+        clock.wall += 30_000L
+        clock.elapsed += 30_000L
+        store.recordFullScreenDismissed()
+
+        // 179s after close: Interstitial blocked by 3m cooldown
+        clock.wall += 179_000L
+        clock.elapsed += 179_000L
+        assertEquals(
+            InterstitialGateResult.BlockedCooldown,
+            AdOrchestratorPolicy.evaluateInterstitial(
+                canRequestAds = true,
+                flags = flags,
+                firstInstallTimeMs = installWall,
+                snapshot = store.readSnapshot(),
+                activeFormat = null,
+                nowWallMs = clock.wall,
+                nowElapsedMs = clock.elapsed
+            )
+        )
+
+        // 180s after close: Interstitial allowed immediately (NO 30-minute shield!)
+        clock.wall += 1_000L
+        clock.elapsed += 1_000L
+        assertEquals(
+            InterstitialGateResult.Allowed,
+            AdOrchestratorPolicy.evaluateInterstitial(
+                canRequestAds = true,
+                flags = flags,
+                firstInstallTimeMs = installWall,
+                snapshot = store.readSnapshot(),
+                activeFormat = null,
+                nowWallMs = clock.wall,
+                nowElapsedMs = clock.elapsed
+            )
+        )
     }
 
     @Test

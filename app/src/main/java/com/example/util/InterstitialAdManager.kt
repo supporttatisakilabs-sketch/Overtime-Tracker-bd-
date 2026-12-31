@@ -32,7 +32,6 @@ sealed class InterstitialOutcome {
     data object SkippedConsent : InterstitialOutcome()
     data object SkippedCooldown : InterstitialOutcome()
     data object SkippedColdStartWarmup : InterstitialOutcome()
-    data object SkippedRewardedShield : InterstitialOutcome()
     data object SkippedSessionCap : InterstitialOutcome()
     data object SkippedDailyCap : InterstitialOutcome()
     data object SkippedAnotherFormatActive : InterstitialOutcome()
@@ -139,7 +138,6 @@ object InterstitialAdGatePolicy {
             InterstitialOutcome.SkippedConsent -> "Debug AdInfo: Blocked until UMP consent allows ads"
             InterstitialOutcome.SkippedCooldown -> "Debug AdInfo: Global full-screen cooldown active (180s)"
             InterstitialOutcome.SkippedColdStartWarmup -> "Debug AdInfo: Cold-start warmup active (90s)"
-            InterstitialOutcome.SkippedRewardedShield -> "Debug AdInfo: Rewarded 30m Interstitial shield active"
             InterstitialOutcome.SkippedSessionCap -> "Debug AdInfo: Session Interstitial cap reached"
             InterstitialOutcome.SkippedDailyCap -> "Debug AdInfo: Daily Interstitial cap reached"
             InterstitialOutcome.SkippedAnotherFormatActive -> "Debug AdInfo: Another full-screen ad is active"
@@ -303,7 +301,6 @@ object GeneralInterstitialAdManager {
         InterstitialGateResult.BlockedRemoteDisabled,
         InterstitialGateResult.BlockedNewUserGrace -> InterstitialOutcome.SkippedRemoteDisabled
         InterstitialGateResult.BlockedColdStartWarmup -> InterstitialOutcome.SkippedColdStartWarmup
-        InterstitialGateResult.BlockedRewardedShield -> InterstitialOutcome.SkippedRewardedShield
         InterstitialGateResult.BlockedCooldown -> InterstitialOutcome.SkippedCooldown
         InterstitialGateResult.BlockedSessionCap -> InterstitialOutcome.SkippedSessionCap
         InterstitialGateResult.BlockedDailyCap -> InterstitialOutcome.SkippedDailyCap
@@ -546,6 +543,9 @@ object GeneralInterstitialAdManager {
                 }
 
                 override fun onAdDismissedFullScreenContent() {
+                    lastAdShownAtMs = System.currentTimeMillis()
+                    // Refresh global 3-minute cooldown anchor from close time without incrementing counts
+                    AdOrchestrator.recordFullScreenDismissed(appContext)
                     finishOnce(InterstitialOutcome.ShownAndDismissed)
                 }
 
