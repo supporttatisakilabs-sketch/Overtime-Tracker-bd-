@@ -1361,7 +1361,7 @@
     <string name="remote_maintenance_local_safe_note">Your offline work and local records remain 100% available.</string>
     <string name="remote_notice_dismiss_cd">Dismiss notice</string>
     <string name="remote_notice_open_link_default">Learn More</string>
-    <string name="remote_notice_check_again_btn">Check Again</string>
+    <string name="remote_notice_check_again_btn">Check Status Again</string>
     <string name="remote_notice_got_it_btn">Got It</string>
     <string name="remote_notice_checking_label">Checking…</string>
     <string name="remote_notice_offline_bypass_hint">Tip: You can keep using your local records offline without internet.</string>

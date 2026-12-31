@@ -137,7 +137,7 @@ object InterstitialAdGatePolicy {
             InterstitialOutcome.SkippedOffline -> "Debug AdInfo: Offline (no internet capability)"
             InterstitialOutcome.SkippedConsent -> "Debug AdInfo: Blocked until UMP consent allows ads"
             InterstitialOutcome.SkippedCooldown -> "Debug AdInfo: Global full-screen cooldown active (180s)"
-            InterstitialOutcome.SkippedColdStartWarmup -> "Debug AdInfo: Cold-start warmup active (90s)"
+            InterstitialOutcome.SkippedColdStartWarmup -> "Debug AdInfo: Cold-start warmup active"
             InterstitialOutcome.SkippedSessionCap -> "Debug AdInfo: Session Interstitial cap reached"
             InterstitialOutcome.SkippedDailyCap -> "Debug AdInfo: Daily Interstitial cap reached"
             InterstitialOutcome.SkippedAnotherFormatActive -> "Debug AdInfo: Another full-screen ad is active"

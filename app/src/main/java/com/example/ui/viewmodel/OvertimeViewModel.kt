@@ -1247,6 +1247,7 @@ class OvertimeViewModel(application: Application) : AndroidViewModel(application
     fun refreshUpdateCheckOnResumeIfNeeded() {
         if (!_isUpdateCheckSettled.value || _appUpdateInfo.value != null) return
         val app = getApplication<Application>()
+        if (com.example.util.RemoteAppConfigManager.hasSyncedManifest(app)) return
         if (!com.example.util.AppUpdateChecker.isNetworkAvailable(app)) return
         viewModelScope.launch {
             try {

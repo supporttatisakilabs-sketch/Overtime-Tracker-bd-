@@ -81,6 +81,7 @@ import com.example.util.NoticeDisplayMode
 import com.example.util.NoticePriorityResolver
 import com.example.util.RemoteAppConfigManager
 import com.example.util.RemoteAppConfigParser
+import com.example.util.RemoteFlagsConfig
 
 private fun launchSafeHttpsUrl(context: Context, rawUrl: String, errorMsg: String) {
     val safeUrl = RemoteAppConfigParser.sanitizeHttpsUrl(rawUrl)
@@ -150,22 +151,23 @@ private fun contentLayoutDirectionFor(langTag: String): LayoutDirection {
 @Composable
 fun RemoteNoticesStack(
     effectiveLang: String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    nowMs: Long = System.currentTimeMillis()
 ) {
     val context = LocalContext.current
     val flags by RemoteAppConfigManager.remoteFlags.collectAsStateWithLifecycle()
     val noticesConfig by RemoteAppConfigManager.inAppNotices.collectAsStateWithLifecycle()
     val dismissedIds by RemoteAppConfigManager.dismissedNoticeIds.collectAsStateWithLifecycle()
 
-    val nowMs = remember(flags, noticesConfig, dismissedIds) { System.currentTimeMillis() }
-    val showMaintenance = remember(flags, nowMs) {
-        flags.isMaintenanceBannerActive(nowMs)
+    val effectiveNowMs = remember(flags, noticesConfig, dismissedIds, nowMs) { nowMs }
+    val showMaintenance = remember(flags, effectiveNowMs) {
+        flags.isMaintenanceSoftBannerActive(effectiveNowMs)
     }
-    val visibleBanners = remember(noticesConfig, dismissedIds, nowMs) {
+    val visibleBanners = remember(noticesConfig, dismissedIds, effectiveNowMs) {
         NoticePriorityResolver.resolve(
             notices = noticesConfig.notices,
             versionCode = BuildConfig.VERSION_CODE,
-            nowMs = nowMs,
+            nowMs = effectiveNowMs,
             dismissedIds = dismissedIds,
             isInternetActive = true
         ).bannerNotices
@@ -184,10 +186,12 @@ fun RemoteNoticesStack(
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             if (showMaintenance) {
-                val remoteText = flags.resolveMaintenanceBannerText(effectiveLang)
+                val (msgLang, remoteText) = flags.resolveMaintenanceBannerTextWithLang(effectiveLang)
+                val useRemote = remoteText.isNotBlank()
                 MaintenanceNoticeBanner(
-                    message = remoteText.ifBlank { stringResource(R.string.remote_maintenance_fallback_body) },
-                    isMaintenanceMode = flags.maintenanceModeEnabled
+                    message = if (useRemote) remoteText else stringResource(R.string.remote_maintenance_fallback_body),
+                    isMaintenanceMode = false,
+                    contentLang = if (useRemote) msgLang else effectiveLang
                 )
             }
             visibleBanners.forEach { notice ->
@@ -205,7 +209,8 @@ fun RemoteNoticesStack(
 fun MaintenanceNoticeBanner(
     message: String,
     isMaintenanceMode: Boolean,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    contentLang: String = "en"
 ) {
     val bgColor = if (isMaintenanceMode) {
         MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.72f)
@@ -266,11 +271,14 @@ fun MaintenanceNoticeBanner(
                     fontWeight = FontWeight.Bold,
                     color = titleColor
                 )
-                Text(
-                    text = message,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = titleColor.copy(alpha = 0.92f)
-                )
+                CompositionLocalProvider(LocalLayoutDirection provides contentLayoutDirectionFor(contentLang)) {
+                    Text(
+                        text = message,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = titleColor.copy(alpha = 0.92f),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
                 Text(
                     text = stringResource(R.string.remote_maintenance_local_safe_note),
                     style = MaterialTheme.typography.labelSmall,
@@ -396,16 +404,14 @@ fun InAppNoticeCard(
 
 /**
  * Priority 2: Modal dialog notice (`display_mode == "dialog"`).
- * Renders at most 1 dialog at a time. When non-dismissible, back press and scrim
- * taps are blocked and a "Check Again" button lets users refresh status manually.
+ * Renders at most 1 dialog at a time. Always dismissible (close button, Got It,
+ * Back press, and outside tap) so only `fullscreen_blocking` locks online entry.
  */
 @Composable
 fun InAppNoticeModalDialog(
     notice: InAppNoticeItem,
     effectiveLang: String,
-    isChecking: Boolean,
-    onDismiss: (String) -> Unit,
-    onCheckAgain: () -> Unit
+    onDismiss: (String) -> Unit
 ) {
     val context = LocalContext.current
     val linkErrorText = stringResource(R.string.remote_link_open_error_toast)
@@ -414,13 +420,12 @@ fun InAppNoticeModalDialog(
     val body = notice.resolveBody(effectiveLang)
     val contentDir = contentLayoutDirectionFor(notice.resolvedContentLanguage(effectiveLang))
     val visuals = rememberNoticeVisuals(notice.severity, NoticeDisplayMode.DIALOG)
-    val dismissible = notice.effectiveDismissible
 
     Dialog(
-        onDismissRequest = { if (dismissible) onDismiss(notice.id) },
+        onDismissRequest = { onDismiss(notice.id) },
         properties = DialogProperties(
-            dismissOnBackPress = dismissible,
-            dismissOnClickOutside = dismissible,
+            dismissOnBackPress = true,
+            dismissOnClickOutside = true,
             usePlatformDefaultWidth = false
         )
     ) {
@@ -430,87 +435,101 @@ fun InAppNoticeModalDialog(
             tonalElevation = 6.dp,
             border = BorderStroke(1.dp, visuals.borderColor.copy(alpha = 0.5f)),
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 24.dp)
+                .fillMaxWidth(0.88f)
                 .widthIn(max = 420.dp)
                 .testTag("remote_notice_dialog_${notice.id}")
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Surface(
-                    shape = CircleShape,
-                    color = visuals.badgeBgColor,
-                    modifier = Modifier.size(60.dp)
+            Box(modifier = Modifier.fillMaxWidth()) {
+                IconButton(
+                    onClick = { onDismiss(notice.id) },
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(6.dp)
+                        .size(48.dp)
+                        .testTag("remote_notice_dialog_close_${notice.id}")
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = visuals.icon,
-                            contentDescription = null,
-                            tint = visuals.accentColor,
-                            modifier = Modifier.size(30.dp)
-                        )
-                    }
+                    Icon(
+                        imageVector = Icons.Default.Close,
+                        contentDescription = stringResource(R.string.remote_notice_dismiss_cd),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp)
+                    )
                 }
-                Spacer(modifier = Modifier.height(16.dp))
-                CompositionLocalProvider(LocalLayoutDirection provides contentDir) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(max = 280.dp)
-                            .verticalScroll(rememberScrollState()),
-                        horizontalAlignment = Alignment.CenterHorizontally
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 24.dp, end = 24.dp, top = 28.dp, bottom = 24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Surface(
+                        shape = CircleShape,
+                        color = visuals.badgeBgColor,
+                        modifier = Modifier.size(60.dp)
                     ) {
-                        if (title.isNotBlank()) {
-                            Text(
-                                text = title,
-                                style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                textAlign = TextAlign.Center,
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                        }
-                        if (body.isNotBlank()) {
-                            Spacer(modifier = Modifier.height(10.dp))
-                            Text(
-                                text = body,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                textAlign = TextAlign.Center,
-                                modifier = Modifier.fillMaxWidth()
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = visuals.icon,
+                                contentDescription = null,
+                                tint = visuals.accentColor,
+                                modifier = Modifier.size(30.dp)
                             )
                         }
                     }
-                }
-                Spacer(modifier = Modifier.height(20.dp))
-                if (safeCtaUrl != null) {
-                    Button(
-                        onClick = { launchSafeHttpsUrl(context, safeCtaUrl, linkErrorText) },
-                        shape = RoundedCornerShape(14.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = visuals.accentColor),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 48.dp)
-                            .testTag("remote_notice_dialog_cta_${notice.id}")
-                    ) {
-                        Text(
-                            text = notice.ctaLabel.ifBlank { stringResource(R.string.remote_notice_open_link_default) },
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.OpenInNew,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
-                        )
+                    Spacer(modifier = Modifier.height(16.dp))
+                    CompositionLocalProvider(LocalLayoutDirection provides contentDir) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(max = 280.dp)
+                                .verticalScroll(rememberScrollState()),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            if (title.isNotBlank()) {
+                                Text(
+                                    text = title,
+                                    style = MaterialTheme.typography.titleLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
+                            if (body.isNotBlank()) {
+                                Spacer(modifier = Modifier.height(10.dp))
+                                Text(
+                                    text = body,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
+                        }
                     }
-                    Spacer(modifier = Modifier.height(10.dp))
-                }
-                if (dismissible) {
+                    Spacer(modifier = Modifier.height(20.dp))
+                    if (safeCtaUrl != null) {
+                        Button(
+                            onClick = { launchSafeHttpsUrl(context, safeCtaUrl, linkErrorText) },
+                            shape = RoundedCornerShape(14.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = visuals.accentColor),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .testTag("remote_notice_dialog_cta_${notice.id}")
+                        ) {
+                            Text(
+                                text = notice.ctaLabel.ifBlank { stringResource(R.string.remote_notice_open_link_default) },
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.OpenInNew,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(10.dp))
+                    }
                     OutlinedButton(
                         onClick = { onDismiss(notice.id) },
                         shape = RoundedCornerShape(14.dp),
@@ -524,13 +543,128 @@ fun InAppNoticeModalDialog(
                             fontWeight = FontWeight.SemiBold
                         )
                     }
-                } else {
-                    CheckAgainActionButton(
-                        isChecking = isChecking,
-                        onClick = onCheckAgain,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("remote_notice_dialog_check_again_${notice.id}")
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Online-only full-screen maintenance lock (`maintenance_mode_enabled == true` within UTC window).
+ * Bypassed 100% offline so local overtime data stays usable.
+ */
+@Composable
+fun FullscreenMaintenanceOverlay(
+    flags: RemoteFlagsConfig,
+    effectiveLang: String,
+    isChecking: Boolean,
+    onCheckAgain: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    BackHandler(enabled = true) {
+        // Block back navigation while online maintenance mode lock is active.
+    }
+    val (msgLang, remoteText) = remember(flags, effectiveLang) {
+        flags.resolveMaintenanceBannerTextWithLang(effectiveLang)
+    }
+    val hasRemoteMessage = remoteText.isNotBlank()
+    val fallbackBody = stringResource(R.string.remote_maintenance_fallback_body)
+    val contentDir = if (hasRemoteMessage) contentLayoutDirectionFor(msgLang) else LocalLayoutDirection.current
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = {}
+            )
+            .windowInsetsPadding(WindowInsets.safeDrawing)
+            .testTag("remote_maintenance_fullscreen_lock"),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .widthIn(max = 460.dp)
+                .padding(horizontal = 28.dp, vertical = 24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.errorContainer,
+                modifier = Modifier.size(72.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Default.Build,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.size(36.dp)
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.height(22.dp))
+            Text(
+                text = stringResource(R.string.remote_maintenance_mode_title),
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onBackground,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth()
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+            CompositionLocalProvider(LocalLayoutDirection provides contentDir) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f, fill = false)
+                        .heightIn(max = 280.dp)
+                        .verticalScroll(rememberScrollState()),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        text = if (hasRemoteMessage) remoteText else fallbackBody,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.height(24.dp))
+            CheckAgainActionButton(
+                isChecking = isChecking,
+                onClick = onCheckAgain,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("remote_maintenance_check_again_btn")
+            )
+            Spacer(modifier = Modifier.height(18.dp))
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        text = stringResource(R.string.remote_maintenance_local_safe_note),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center
+                    )
+                    Text(
+                        text = stringResource(R.string.remote_notice_offline_bypass_hint),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.88f),
+                        textAlign = TextAlign.Center
                     )
                 }
             }

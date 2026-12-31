@@ -215,7 +215,7 @@ fun HomeScreen(
 
     val hasActiveRemoteBanners = remember(remoteFlags, remoteNoticesConfig, dismissedNoticeIds) {
         val nowMs = System.currentTimeMillis()
-        remoteFlags.isMaintenanceBannerActive(nowMs) ||
+        remoteFlags.isMaintenanceSoftBannerActive(nowMs) ||
             NoticePriorityResolver.resolve(
                 notices = remoteNoticesConfig.notices,
                 versionCode = BuildConfig.VERSION_CODE,

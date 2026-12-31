@@ -88,6 +88,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -120,6 +121,7 @@ import com.example.ui.components.AdmobBanner
 import com.example.ui.components.AppToastHost
 import com.example.ui.components.AutoFitSingleLineText
 import com.example.ui.components.FullscreenBlockingNoticeOverlay
+import com.example.ui.components.FullscreenMaintenanceOverlay
 import com.example.ui.components.InAppNoticeModalDialog
 import com.example.util.AdOrchestrator
 import com.example.util.AppToastManager
@@ -375,14 +377,18 @@ fun OvertimeApp(
     val remoteNoticesConfig by RemoteAppConfigManager.inAppNotices.collectAsStateWithLifecycle()
     val dismissedNoticeIds by RemoteAppConfigManager.dismissedNoticeIds.collectAsStateWithLifecycle()
     val isCheckingRemoteConfig by RemoteAppConfigManager.isChecking.collectAsStateWithLifecycle()
-    val resolvedRemoteNotices = remember(remoteNoticesConfig, dismissedNoticeIds, isInternetActive) {
+    var remoteWindowClockMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    val resolvedRemoteNotices = remember(remoteNoticesConfig, dismissedNoticeIds, isInternetActive, remoteWindowClockMs) {
         NoticePriorityResolver.resolve(
             notices = remoteNoticesConfig.notices,
             versionCode = BuildConfig.VERSION_CODE,
-            nowMs = System.currentTimeMillis(),
+            nowMs = remoteWindowClockMs,
             dismissedIds = dismissedNoticeIds,
             isInternetActive = isInternetActive
         )
+    }
+    val activeMaintenanceLock = isInternetActive && remember(remoteFlags, remoteWindowClockMs) {
+        remoteFlags.isMaintenanceLockActive(remoteWindowClockMs)
     }
     var wasInternetActiveForConfig by remember { mutableStateOf(isInternetActive) }
 
@@ -551,6 +557,7 @@ fun OvertimeApp(
                 viewModel.triggerAutoSyncOnForeground()
             }
             if (event == Lifecycle.Event.ON_RESUME) {
+                remoteWindowClockMs = System.currentTimeMillis()
                 viewModel.refreshMonthRolloverIfNeeded()
                 viewModel.refreshPaydayCalendarDate()
                 // Keep Android 13+ system App Language changes synced into UserProfile
@@ -817,6 +824,7 @@ fun OvertimeApp(
         pendingConsentUser != null ||
         shouldShowPostSignInGate ||
         currentUpdate != null ||
+        activeMaintenanceLock ||
         resolvedRemoteNotices.blockingNotice != null ||
         resolvedRemoteNotices.dialogNotice != null ||
         isUmpFormShowing ||
@@ -1879,17 +1887,34 @@ fun OvertimeApp(
     }
     }
 
-    // Priority 1: Fullscreen Blocking Notice Overlay (ONLY when active validated internet is confirmed).
+    // Priority 1a: Online-only Fullscreen Maintenance Lock (bypassed 100% offline).
     // Strictly ordered AFTER StealthLocked & ForceUpdateRequired; preserves workspace underneath.
     val canHostRemoteOverlays = topLevelGateKey != "stealth" && topLevelGateKey != "force_update"
     val activeBlockingNotice = resolvedRemoteNotices.blockingNotice
     val activeDialogNotice = resolvedRemoteNotices.dialogNotice
-    if (canHostRemoteOverlays && isInternetActive && activeBlockingNotice != null) {
+    if (canHostRemoteOverlays && activeMaintenanceLock) {
+        FullscreenMaintenanceOverlay(
+            flags = remoteFlags,
+            effectiveLang = effectiveLangTag,
+            isChecking = isCheckingRemoteConfig,
+            onCheckAgain = {
+                remoteWindowClockMs = System.currentTimeMillis()
+                coroutineScope.launch {
+                    RemoteAppConfigManager.refreshIfDue(
+                        context = context,
+                        force = true,
+                        triggerVersionCheck = { viewModel.refreshUpdateCheckFromManifest() }
+                    )
+                }
+            }
+        )
+    } else if (canHostRemoteOverlays && isInternetActive && activeBlockingNotice != null) {
         FullscreenBlockingNoticeOverlay(
             notice = activeBlockingNotice,
             effectiveLang = effectiveLangTag,
             isChecking = isCheckingRemoteConfig,
             onCheckAgain = {
+                remoteWindowClockMs = System.currentTimeMillis()
                 coroutineScope.launch {
                     RemoteAppConfigManager.refreshIfDue(
                         context = context,
@@ -1900,21 +1925,11 @@ fun OvertimeApp(
             }
         )
     } else if (canHostRemoteOverlays && !shouldShowPostSignInGate && activeDialogNotice != null) {
-        // Priority 2: Modal Dialog Notice (max 1 at a time, highest severity first).
+        // Priority 2: Always-dismissible Modal Dialog Notice (max 1 at a time, highest severity first).
         InAppNoticeModalDialog(
             notice = activeDialogNotice,
             effectiveLang = effectiveLangTag,
-            isChecking = isCheckingRemoteConfig,
-            onDismiss = { id -> RemoteAppConfigManager.dismissNotice(context, id) },
-            onCheckAgain = {
-                coroutineScope.launch {
-                    RemoteAppConfigManager.refreshIfDue(
-                        context = context,
-                        force = true,
-                        triggerVersionCheck = { viewModel.refreshUpdateCheckFromManifest() }
-                    )
-                }
-            }
+            onDismiss = { id -> RemoteAppConfigManager.dismissNotice(context, id) }
         )
     }
     }

@@ -54,6 +54,10 @@ class ExampleRobolectricTest {
     // Untrusted external or script URIs must fall back to safe market:// URI
     assertEquals(
       "market://details?id=com.overtime.bd",
+      resolveSafePlayStoreUri("http://play.google.com/store/apps/details?id=com.overtime.bd", pkg).toString()
+    )
+    assertEquals(
+      "market://details?id=com.overtime.bd",
       resolveSafePlayStoreUri("https://evil.example.com/update.apk", pkg).toString()
     )
     assertEquals(

@@ -1,5 +1,6 @@
 package com.example
 
+import com.example.util.AppUpdateChecker
 import com.example.util.GeneralInterstitialAdManager
 import com.example.util.InAppNoticeItem
 import com.example.util.InterstitialAdGatePolicy
@@ -126,6 +127,10 @@ class RemoteAppConfigTest {
         assertFalse(RemoteAppConfigParser.isWithinUtcWindow(now, "2026-12-26T10:00:00Z", "2026-12-26T11:00:00Z"))
         // Inverted window fails safe to inactive
         assertFalse(RemoteAppConfigParser.isWithinUtcWindow(now, "2026-12-26T15:00:00Z", "2026-12-26T10:00:00Z"))
+        // Malformed non-blank timestamps fail closed instead of staying active indefinitely
+        assertFalse(RemoteAppConfigParser.isWithinUtcWindow(now, "not-a-date", ""))
+        assertFalse(RemoteAppConfigParser.isWithinUtcWindow(now, "", "2026/12/26-bad"))
+        assertFalse(RemoteAppConfigParser.isWithinUtcWindow(now, "not-a-date", "2026-12-26T14:00:00Z"))
     }
 
     @Test
@@ -149,6 +154,22 @@ class RemoteAppConfigTest {
         )
         assertEquals(90, presets.defaultBackupReminderDays)
         assertEquals("{}", presets.holidayNotesJson)
+        assertEquals("1.5, 2.0, 2.5", presets.defaultOvertimeMultipliersCsv)
+
+        // OT Admin alias fallback when default_overtime_multipliers_csv is absent
+        val aliasPresets = RemoteAppConfigParser.parseDomainPresets(
+            mapOf("overtime_multipliers_csv" to "1.5, 2.0, 3.0")
+        )
+        assertEquals("1.5, 2.0, 3.0", aliasPresets.defaultOvertimeMultipliersCsv)
+
+        // Primary key wins when both are present
+        val bothPresets = RemoteAppConfigParser.parseDomainPresets(
+            mapOf(
+                "default_overtime_multipliers_csv" to "1.25, 2.0",
+                "overtime_multipliers_csv" to "9.9"
+            )
+        )
+        assertEquals("1.25, 2.0", bothPresets.defaultOvertimeMultipliersCsv)
     }
 
     @Test
@@ -398,5 +419,80 @@ class RemoteAppConfigTest {
         assertFalse(RemoteAppConfigManager.isValidJsonObject(""))
         assertFalse(RemoteAppConfigManager.isValidJsonObject("{broken"))
         assertTrue(RemoteAppConfigManager.isValidJsonObject("""{"ok":true}"""))
+    }
+
+    @Test
+    fun noticesJsonResult_rejectsWrongTypesAndCorruptJson_butAllowsEmptyArray() {
+        val wrongTypeList = RemoteAppConfigParser.parseInAppNoticesResult(
+            mapOf("notices_json" to listOf(mapOf("id" to "n1")))
+        )
+        assertFalse(wrongTypeList.isValid)
+
+        val wrongTypeNumber = RemoteAppConfigParser.parseInAppNoticesResult(
+            mapOf("notices_json" to 123L)
+        )
+        assertFalse(wrongTypeNumber.isValid)
+
+        val corruptString = RemoteAppConfigParser.parseInAppNoticesResult(
+            mapOf("notices_json" to "{not_an_array")
+        )
+        assertFalse(corruptString.isValid)
+
+        val emptyArray = RemoteAppConfigParser.parseInAppNoticesResult(
+            mapOf("notices_json" to "[]", "active_count" to 0L)
+        )
+        assertTrue(emptyArray.isValid)
+        assertTrue(emptyArray.config.notices.isEmpty())
+
+        val missingKey = RemoteAppConfigParser.parseInAppNoticesResult(emptyMap())
+        assertTrue(missingKey.isValid)
+        assertTrue(missingKey.config.notices.isEmpty())
+    }
+
+    @Test
+    fun maintenanceHelpers_separateFullscreenLockFromSoftBanner_andResolveArabicLang() {
+        val now = RemoteAppConfigParser.parseIsoUtcMillis("2026-12-26T12:00:00Z")!!
+        val lockFlags = RemoteFlagsConfig(
+            maintenanceModeEnabled = true,
+            maintenanceBannerEnabled = true,
+            maintenanceStartUtc = "2026-12-26T10:00:00Z",
+            maintenanceEndUtc = "2026-12-26T14:00:00Z",
+            maintenanceBannerTexts = mapOf("ar" to "صيانة مجدولة", "en" to "Scheduled maintenance")
+        )
+        assertTrue(lockFlags.isMaintenanceLockActive(now))
+        assertFalse(lockFlags.isMaintenanceSoftBannerActive(now))
+
+        val (arLang, arText) = lockFlags.resolveMaintenanceBannerTextWithLang("ar")
+        assertEquals("ar", arLang)
+        assertEquals("صيانة مجدولة", arText)
+
+        // Missing requested language falls back to "en" with language tag "en"
+        val (enLang, enText) = lockFlags.resolveMaintenanceBannerTextWithLang("hi")
+        assertEquals("en", enLang)
+        assertEquals("Scheduled maintenance", enText)
+
+        // Missing requested & "en" falls back to first non-empty (preserving its lang for RTL)
+        val arOnly = lockFlags.copy(maintenanceBannerTexts = mapOf("ar" to "توقف مؤقت"))
+        val (fallbackLang, fallbackText) = arOnly.resolveMaintenanceBannerTextWithLang("bn")
+        assertEquals("ar", fallbackLang)
+        assertEquals("توقف مؤقت", fallbackText)
+
+        // Soft banner only activates when maintenanceModeEnabled == false && maintenanceBannerEnabled == true
+        val softFlags = lockFlags.copy(maintenanceModeEnabled = false)
+        assertFalse(softFlags.isMaintenanceLockActive(now))
+        assertTrue(softFlags.isMaintenanceSoftBannerActive(now))
+
+        // Outside UTC window both lock and soft banner are inactive
+        val afterWindow = RemoteAppConfigParser.parseIsoUtcMillis("2026-12-26T15:00:00Z")!!
+        assertFalse(lockFlags.isMaintenanceLockActive(afterWindow))
+        assertFalse(softFlags.isMaintenanceSoftBannerActive(afterWindow))
+    }
+
+    @Test
+    fun mandatoryUpdate_requiresStrictlyCurrentBelowMinVersion() {
+        assertTrue(AppUpdateChecker.isMandatoryUpdateRequired(currentVersionCode = 47L, minVersionCode = 48L))
+        assertFalse(AppUpdateChecker.isMandatoryUpdateRequired(currentVersionCode = 48L, minVersionCode = 48L))
+        assertFalse(AppUpdateChecker.isMandatoryUpdateRequired(currentVersionCode = 49L, minVersionCode = 48L))
+        assertFalse(AppUpdateChecker.isMandatoryUpdateRequired(currentVersionCode = 48L, minVersionCode = 0L))
     }
 }

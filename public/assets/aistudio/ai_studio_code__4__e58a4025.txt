@@ -1,0 +1,69 @@
+You are auditing the existing Overtime Tracker BD Android Main App (`com.overtime.bd`, baseline `v1.1.16` / `versionCode 48`) for 100% compatibility, reliability, and smooth UX with our companion admin console (`OT Admin`, `com.overtime.bd.admin`).
+
+STRICT PHASE 1 RULE (AUDIT FIRST — ZERO CODE CHANGES):
+- Do NOT edit, create, delete, or rename any file yet.
+- Do NOT change `applicationId`, `namespace`, package name, signing configs, app icon, Firestore security rules, or existing user data schemas (`users/{uid}/...`).
+- Do NOT activate currently reserved/inactive features or deprecated keys (keep the `v1.1.16` contract; fix bugs, parsing, sync, safety, and UX only).
+- Inspect the ENTIRE codebase for every item below, produce a structured audit report + 100% precise fix plan + risk-mitigation table, and STOP to wait for my explicit approval before modifying any code.
+
+AUDIT CHECKLIST:
+
+1. `app_config/sync_manifest` & Spark Free Tier Read Efficiency
+   - Safely parse all revision keys as `Long` (handle missing fields, `Int`, `Long`, or invalid types without crashing):
+     `version_control_rev`, `remote_flags_rev`, `in_app_notices_rev`, `support_links_rev`, `domain_presets_rev`, `global_rev`, `updated_at_ms`, `updated_by`.
+   - Fetch an `app_config/<doc>` ONLY when its remote rev > locally cached rev (no redundant full reads on every launch/resume).
+   - Advance local cached rev ONLY AFTER the target doc is fetched and parsed cleanly.
+   - Report the actual sync/refresh interval (`~2–4 min`, launch/resume throttle, etc.) and any risk of excessive reads or stuck stale cache.
+
+2. `app_config/in_app_notices` (Parsing, Anti-Annoyance & Dismissal UX)
+   - Parse `notices_json` strictly as a JSON Array string (max 10 items); corrupt/wrong-type payloads must fail safely without crashing or wiping cached valid notices.
+   - Verify exact schema: `id`, `severity` (`info`/`warning`/`critical`), `display_mode` (`banner`/`dialog`/`fullscreen_blocking`), `enabled`, `dismissible`, `target_min_version`, `target_max_version`, `start_utc`, `end_utc`, `titles` (`en`,`bn`,`hi`,`ta`,`ar`), `bodies` (`en`,`bn`,`hi`,`ta`,`ar`), `cta_label`, `cta_url`.
+   - Fallback when `display_mode` is blank: infer `dialog` if `dismissible == false`, else `banner`; force `dismissible = false` for `fullscreen_blocking`.
+   - Outside-tap & Dismissal UX:
+     * For `banner` and `dialog` when `dismissible == true`: tapping outside the card (`dismissOnClickOutside = true`), pressing Back (`dismissOnBackPress = true`), tapping `X`, or tapping `Got It` (`বুঝেছি`) MUST close cleanly and persist dismissal by notice `id`.
+     * Verify no full-screen opaque backdrop blocks outside taps on dismissible dialogs.
+     * For `fullscreen_blocking`: lock online entry (`Back`/`Close`/outside-tap disabled), bypass cleanly offline, and show a clear re-check button labeled `"Check Status Again"` / `"স্ট্যাটাস আবার যাচাই করুন"` (only in blocking mode, never on normal `banner` or `dialog`).
+   - Check UTC window (`start_utc`/`end_utc`, ISO-8601 `yyyy-MM-dd'T'HH:mm:ss'Z'`), version range (`target_min_version <= versionCode <= target_max_version`), RTL for `ar`, `en` fallback, HTTPS-only `cta_url` with safe Intent handling, and same-`id` edit staying dismissed.
+
+3. `app_config/remote_flags` — Maintenance Mode, Window & Banners
+   - Confirm exact non-inverted booleans:
+     * `maintenance_mode_enabled == true` locks during the UTC window (`maintenance_start_utc` / `maintenance_end_utc`); `false` keeps the app open even if a window is saved.
+     * `maintenance_banner_enabled == true` shows the soft banner from `maintenance_banner_text_{en,bn,hi,ta,ar}`.
+   - Check edge cases: empty `end_utc` while enabled (indefinite lockout until disabled), `start_utc > end_utc`, malformed timestamps (must not crash or permanently lock users), clock skew, offline access safety, and smooth recovery after `end_utc`.
+
+4. `app_config/remote_flags` — Ads, Kill-Switch, Caps & Feature Flags (`v1.1.16`)
+   - Verify active keys, exact non-inverted logic, defaults & clamps:
+     * `ads_enabled` (master switch)
+     * `ad_crisis_kill_switch` (`true` immediately mutes ALL ads)
+     * `banner_ads_enabled`, `interstitial_enabled`
+     * `interstitial_cooldown_sec` (default 180, clamp 120..3600)
+     * `max_interstitials_per_day` (default 4, clamp 0..10)
+     * `max_interstitials_per_session` (default 2, clamp 0..5)
+     * `cold_start_warmup_sec` (default 0, clamp 0..600)
+     * `new_user_ad_grace_days` (default 3, clamp 0..30)
+     * `feature_piece_rate_enabled` (active)
+   - Keep these reserved/deprecated keys inactive (verify safe parsing only, zero crashes):
+     * Reserved: `feature_cloud_sync_enabled`, `feature_pdf_export_enabled`, `native_ads_enabled`, `app_open_ads_enabled`, `rewarded_ads_enabled`, `app_open_cooldown_hours` (clamp 1..72).
+     * Deprecated: `rewarded_shield_minutes`.
+
+5. `app_config/version_control` (Update Gate)
+   - Verify `min_version_code`, `latest_version_code`, `force_update`, `update_url`, `play_store_url`, and 5-language `update_title_*`, `update_desc_*`, `update_btn_text_*`, `dismiss_btn_text_*`.
+   - `force_update == true` blocks ONLY when `currentVersionCode < min_version_code`; optional updates allow dismiss/later and outside tap cleanly. Accept `https://` and `market://` safely without crashing or update loops.
+   - Keep `recommended_version_code`, `review_prompt_min_sessions`, `review_prompt_cooldown_days` reserved.
+
+6. `app_config/support_links` & `domain_presets`
+   - Verify `support_whatsapp_url`, `support_telegram_url`, `facebook_page_url`, `youtube_tutorial_url`, `privacy_policy_url`, `terms_url`, `faq_url`, `support_email` hide/disable gracefully when empty, allow HTTPS / `mailto:` safely, and catch missing browser/email apps.
+   - Confirm `domain_presets` (`overtime_multipliers_csv`, `currency_defaults_csv`, `default_backup_reminder_days`, `holiday_notes_json`) fails safely if empty or updated.
+
+7. Offline Safety, Localization & Security
+   - Zero crashes/freezes when offline, slow, permission-denied, or missing docs.
+   - Clean 5-language rendering (`en`, `bn`, `hi`, `ta`, `ar` RTL), no stuck dialogs across rotation/process death.
+   - No admin write logic, hardcoded secrets, or broad storage permissions.
+   - Remote-config errors must never wipe or corrupt `users/{uid}/overtime_records`, `piece_rate_records`, `monthly_salary_settings`, `deduction_records`, `trash_records`, `festival_bonuses`, `deleted_records`, `personal_expenses`, `cleared_months`, or local records.
+
+REQUIRED PHASE 1 OUTPUT (STOP BEFORE EDITING):
+1. Status table (`PASS` / `WARNING` / `BUG`) for Sections 1–7 with exact file paths, line numbers, and root causes.
+2. Risk list + concrete mitigation for every risk (sync quota, permanent lockout, stuck dialogs, bad JSON, user data safety).
+3. Minimal surgical Phase 2 fix plan (bugs & UX only; no reserved feature activation or unrelated refactors).
+4. Verification plan (unit tests + build command).
+5. Wait for my explicit approval ("Proceed") before changing any file.

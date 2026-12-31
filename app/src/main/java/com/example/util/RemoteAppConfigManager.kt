@@ -320,7 +320,12 @@ object RemoteAppConfigManager {
                         }
                     }
                     DOC_IN_APP_NOTICES -> {
-                        val parsed = RemoteAppConfigParser.parseInAppNotices(data)
+                        val result = RemoteAppConfigParser.parseInAppNoticesResult(data)
+                        if (!result.isValid) {
+                            Log.w(TAG, "Ignoring invalid/corrupt app_config/$docId payload; preserving cached notices and rev.")
+                            return false
+                        }
+                        val parsed = result.config
                         val serialized = parsed.toJsonString()
                         _inAppNotices.value = parsed
                         editor.putString(KEY_IN_APP_NOTICES_JSON, serialized)
@@ -382,6 +387,19 @@ object RemoteAppConfigManager {
         return try {
             JSONObject(raw)
             true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    /**
+     * Returns true once `app_config/sync_manifest` has been fetched and cached locally,
+     * allowing callers to avoid redundant direct `version_control` reads.
+     */
+    fun hasSyncedManifest(context: Context): Boolean {
+        return try {
+            val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            isValidJsonObject(prefs.getString(KEY_SYNC_MANIFEST_JSON, null))
         } catch (_: Exception) {
             false
         }

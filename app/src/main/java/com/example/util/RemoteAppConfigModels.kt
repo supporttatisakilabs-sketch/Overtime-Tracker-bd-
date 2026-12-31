@@ -38,11 +38,39 @@ data class RemoteFlagsConfig(
     val featurePdfExportEnabled: Boolean = true,
     val featurePieceRateEnabled: Boolean = true
 ) {
-    fun resolveMaintenanceBannerText(langTag: String): String {
+    fun resolveMaintenanceBannerTextWithLang(langTag: String): Pair<String, String> {
         val tag = LanguageManager.resolveSupportedTag(langTag)
         val localized = maintenanceBannerTexts[tag]?.trim().orEmpty()
-        if (localized.isNotEmpty()) return localized
-        return maintenanceBannerTexts["en"]?.trim().orEmpty()
+        if (localized.isNotEmpty()) return tag to localized
+        val english = maintenanceBannerTexts["en"]?.trim().orEmpty()
+        if (english.isNotEmpty()) return "en" to english
+        val firstAvailable = maintenanceBannerTexts.entries.firstOrNull { it.value.isNotBlank() }
+        return if (firstAvailable != null) {
+            firstAvailable.key to firstAvailable.value.trim()
+        } else {
+            tag to ""
+        }
+    }
+
+    fun resolveMaintenanceBannerText(langTag: String): String =
+        resolveMaintenanceBannerTextWithLang(langTag).second
+
+    fun isMaintenanceLockActive(nowMs: Long): Boolean {
+        if (!maintenanceModeEnabled) return false
+        return RemoteAppConfigParser.isWithinUtcWindow(
+            nowMs = nowMs,
+            startUtc = maintenanceStartUtc,
+            endUtc = maintenanceEndUtc
+        )
+    }
+
+    fun isMaintenanceSoftBannerActive(nowMs: Long): Boolean {
+        if (maintenanceModeEnabled || !maintenanceBannerEnabled) return false
+        return RemoteAppConfigParser.isWithinUtcWindow(
+            nowMs = nowMs,
+            startUtc = maintenanceStartUtc,
+            endUtc = maintenanceEndUtc
+        )
     }
 
     fun isMaintenanceBannerActive(nowMs: Long): Boolean {
@@ -300,6 +328,11 @@ data class InAppNoticesConfig(
     }
 }
 
+data class InAppNoticesParseResult(
+    val config: InAppNoticesConfig,
+    val isValid: Boolean
+)
+
 data class SupportLinksConfig(
     val supportWhatsappUrl: String = "",
     val supportTelegramUrl: String = "",
@@ -456,8 +489,13 @@ object RemoteAppConfigParser {
     }
 
     fun isWithinUtcWindow(nowMs: Long, startUtc: String, endUtc: String): Boolean {
-        val startMs = parseIsoUtcMillis(startUtc)
-        val endMs = parseIsoUtcMillis(endUtc)
+        val cleanStart = startUtc.trim()
+        val cleanEnd = endUtc.trim()
+        val startMs = parseIsoUtcMillis(cleanStart)
+        val endMs = parseIsoUtcMillis(cleanEnd)
+        // Malformed non-blank timestamp fails closed so broken windows never lock/linger indefinitely.
+        if (cleanStart.isNotEmpty() && startMs == null) return false
+        if (cleanEnd.isNotEmpty() && endMs == null) return false
         if (startMs != null && endMs != null && startMs > endMs) {
             // Inverted window: treat safely as inactive rather than locking indefinitely
             return false
@@ -544,11 +582,46 @@ object RemoteAppConfigParser {
         }
     }
 
+    fun parseInAppNoticesResult(data: Map<String, Any?>): InAppNoticesParseResult {
+        val rawValue = data["notices_json"]
+        if (rawValue == null) {
+            return InAppNoticesParseResult(
+                config = InAppNoticesConfig(notices = emptyList(), activeCount = 0),
+                isValid = true
+            )
+        }
+        if (rawValue !is String) {
+            return InAppNoticesParseResult(
+                config = InAppNoticesConfig(),
+                isValid = false
+            )
+        }
+        val clean = stripControlChars(rawValue)
+        if (clean.isEmpty()) {
+            return InAppNoticesParseResult(
+                config = InAppNoticesConfig(notices = emptyList(), activeCount = 0),
+                isValid = true
+            )
+        }
+        return try {
+            // Validate strictly that notices_json is a JSON array before accepting.
+            JSONArray(clean)
+            val items = parseNoticesJsonArray(clean)
+            val activeCount = readInt(data, "active_count", items.count { it.enabled }, min = 0, max = MAX_IN_APP_NOTICES)
+            InAppNoticesParseResult(
+                config = InAppNoticesConfig(notices = items, activeCount = activeCount),
+                isValid = true
+            )
+        } catch (_: Exception) {
+            InAppNoticesParseResult(
+                config = InAppNoticesConfig(),
+                isValid = false
+            )
+        }
+    }
+
     fun parseInAppNotices(data: Map<String, Any?>): InAppNoticesConfig {
-        val rawArrayStr = readString(data, "notices_json")
-        val items = parseNoticesJsonArray(rawArrayStr)
-        val activeCount = readInt(data, "active_count", items.count { it.enabled }, min = 0, max = MAX_IN_APP_NOTICES)
-        return InAppNoticesConfig(notices = items, activeCount = activeCount)
+        return parseInAppNoticesResult(data).config
     }
 
     fun parseInAppNoticesJson(rawJson: String?): InAppNoticesConfig {
@@ -652,9 +725,11 @@ object RemoteAppConfigParser {
         } catch (_: Exception) {
             "{}"
         }
+        val multipliersCsv = readString(data, "default_overtime_multipliers_csv")
+            .ifEmpty { readString(data, "overtime_multipliers_csv") }
+            .ifEmpty { "1.5, 2.0, 2.5" }
         return DomainPresetsConfig(
-            defaultOvertimeMultipliersCsv = readString(data, "default_overtime_multipliers_csv", "1.5, 2.0, 2.5")
-                .ifEmpty { "1.5, 2.0, 2.5" },
+            defaultOvertimeMultipliersCsv = multipliersCsv,
             defaultBackupReminderDays = readInt(data, "default_backup_reminder_days", 7, min = 1, max = 90),
             currencyDefaultsCsv = readString(data, "currency_defaults_csv", "BDT, INR, SAR, AED, MYR")
                 .ifEmpty { "BDT, INR, SAR, AED, MYR" },

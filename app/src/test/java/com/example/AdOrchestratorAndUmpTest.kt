@@ -47,7 +47,7 @@ class AdOrchestratorAndUmpTest {
         assertEquals(180, defaults.interstitialCooldownSec)
         assertEquals(4, defaults.maxInterstitialsPerDay)
         assertEquals(2, defaults.maxInterstitialsPerSession)
-        assertEquals(90, defaults.coldStartWarmupSec)
+        assertEquals(0, defaults.coldStartWarmupSec)
         assertEquals(30, defaults.rewardedShieldMinutes)
 
         assertEquals(120_000L, AdOrchestratorPolicy.resolveEffectiveCooldownMs(0))
@@ -127,12 +127,12 @@ class AdOrchestratorAndUmpTest {
             )
         )
 
-        // 5. 90-second cold-start warmup (Rewarded Shield no longer blocks Interstitial)
+        // 5. Cold-start warmup when explicitly enabled via Remote Config (default is 0s)
         assertEquals(
             InterstitialGateResult.BlockedColdStartWarmup,
             AdOrchestratorPolicy.evaluateInterstitial(
                 canRequestAds = true,
-                flags = flags,
+                flags = flags.copy(coldStartWarmupSec = 90),
                 firstInstallTimeMs = installWall,
                 snapshot = AdOrchestratorSnapshot(
                     sessionStartWallMs = nowWall - 30_000L,
@@ -143,6 +143,25 @@ class AdOrchestratorAndUmpTest {
                 nowElapsedMs = nowElapsed
             )
         )
+
+        // 5b. Default 0s warmup allows Interstitial immediately after cold start (1s, 5s, 10s)
+        for (elapsedSinceStartMs in longArrayOf(1_000L, 5_000L, 10_000L)) {
+            assertEquals(
+                InterstitialGateResult.Allowed,
+                AdOrchestratorPolicy.evaluateInterstitial(
+                    canRequestAds = true,
+                    flags = flags,
+                    firstInstallTimeMs = installWall,
+                    snapshot = AdOrchestratorSnapshot(
+                        sessionStartWallMs = nowWall - elapsedSinceStartMs,
+                        sessionStartElapsedMs = nowElapsed - elapsedSinceStartMs
+                    ),
+                    activeFormat = null,
+                    nowWallMs = nowWall,
+                    nowElapsedMs = nowElapsed
+                )
+            )
+        }
 
         // 7. 180-second persistent global cooldown
         assertEquals(

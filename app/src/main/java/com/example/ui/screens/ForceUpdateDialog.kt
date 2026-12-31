@@ -200,7 +200,7 @@ internal fun resolveSafePlayStoreUri(customUrl: String, packageName: String): Ur
         val host = parsed.host?.lowercase() ?: ""
         when {
             scheme == "market" -> parsed
-            (scheme == "https" || scheme == "http") && (host == "play.google.com" || host == "www.play.google.com") -> parsed
+            scheme == "https" && (host == "play.google.com" || host == "www.play.google.com") -> parsed
             else -> fallback
         }
     } catch (_: Exception) {

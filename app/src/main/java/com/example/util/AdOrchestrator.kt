@@ -59,7 +59,7 @@ sealed class InterstitialGateResult {
  *
  * Enforces:
  * - 3-day new-user grace for Interstitials (Banner + opt-in Rewarded stay allowed).
- * - 90-second cold-start session warmup before any Interstitial.
+ * - Optional cold-start session warmup before Interstitial (default 0s; remotely configurable).
  * - 180-second (3 min) global full-screen cooldown counted from when ANY full-screen ad closes
  *   (Interstitial or Rewarded, including early-closed Rewarded), persisted across close/reboot
  *   with a hard floor >= 120s.
@@ -82,7 +82,7 @@ object AdOrchestratorPolicy {
     const val DEFAULT_MAX_INTERSTITIALS_PER_SESSION = 2
     const val MAX_REMOTE_INTERSTITIALS_PER_SESSION = 5
 
-    const val DEFAULT_COLD_START_WARMUP_SEC = 90
+    const val DEFAULT_COLD_START_WARMUP_SEC = 0
     const val MAX_COLD_START_WARMUP_SEC = 600
 
     // Retained solely for RemoteAppConfigModels schema backwards compatibility with OT Admin.

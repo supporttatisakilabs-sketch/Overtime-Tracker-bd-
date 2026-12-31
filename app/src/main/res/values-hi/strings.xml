@@ -1340,7 +1340,7 @@
     <string name="remote_maintenance_local_safe_note">आपका ऑफ़लाइन कार्य और लोकल डेटा 100% सुरक्षित व उपलब्ध है।</string>
     <string name="remote_notice_dismiss_cd">सूचना बंद करें</string>
     <string name="remote_notice_open_link_default">और जानें</string>
-    <string name="remote_notice_check_again_btn">फिर से जांचें</string>
+    <string name="remote_notice_check_again_btn">स्थिति फिर से जांचें</string>
     <string name="remote_notice_got_it_btn">समझ गया</string>
     <string name="remote_notice_checking_label">जांच हो रही है…</string>
     <string name="remote_notice_offline_bypass_hint">सुझाव: बिना इंटरनेट ऑफ़लाइन रहकर आप अपने लोकल रिकॉर्ड उपयोग कर सकते हैं।</string>

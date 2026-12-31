@@ -131,6 +131,11 @@ object AppUpdateChecker {
     private const val KEY_LAST_CHECK_TIME = "last_update_check_time"
     private const val UPDATE_CHECK_COOLDOWN_MILLIS = 2 * 60 * 60 * 1000L // 2 hours cooldown between version control reads
 
+    internal fun isMandatoryUpdateRequired(
+        currentVersionCode: Long,
+        minVersionCode: Long
+    ): Boolean = currentVersionCode < minVersionCode
+
     fun shouldCheckUpdate(context: Context, force: Boolean = false): Boolean {
         if (force) return true
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -226,8 +231,8 @@ object AppUpdateChecker {
 
                 Log.d(TAG, "Installed: $currentVersionCode, MinRequired: $minVersionCode, Latest: $latestVersionCode, ForceFlag: $isForceUpdateFlag")
 
-                // 1. Mandatory / Force update condition
-                val isMandatory = (currentVersionCode < minVersionCode) || (isForceUpdateFlag && currentVersionCode < latestVersionCode)
+                // 1. Mandatory / Force update condition (strictly current < min_version_code)
+                val isMandatory = isMandatoryUpdateRequired(currentVersionCode, minVersionCode)
 
                 // 2. Optional / Flexible update condition
                 val isOptional = !isMandatory && (currentVersionCode < latestVersionCode)
