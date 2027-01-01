@@ -349,8 +349,8 @@ android {
     applicationId = "com.overtime.bd"
     minSdk = 24
     targetSdk = 36
-    versionCode = 48
-    versionName = "1.1.16"
+    versionCode = 49
+    versionName = "1.1.17"
 
     buildConfigField("String", "APP_NAME", "\"${escapeJavaString(appCanonicalName)}\"")
     buildConfigField("String", "APP_DISPLAY_NAME_EN", "\"${escapeJavaString(appDisplayNameEn)}\"")
